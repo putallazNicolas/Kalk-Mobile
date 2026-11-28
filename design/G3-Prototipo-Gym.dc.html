@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prototipo · agregar en el gym y series por tiempo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050505}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+button{font-family:'Barlow',sans-serif;cursor:pointer;color:inherit}
+input{font:inherit;color:inherit;background:none;border:0;outline:none;padding:0;margin:0;width:100%}
+input::placeholder{color:#7C7C82}
+.scroll::-webkit-scrollbar{display:none}
+@keyframes sheetin{0%{transform:translateY(40px);opacity:0}100%{transform:none;opacity:1}}
+.sheetin{animation:sheetin 240ms cubic-bezier(0.22,1,0.36,1)}
+@keyframes cardin{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
+.cardin{animation:cardin 300ms cubic-bezier(0.22,1,0.36,1)}
+</style>
+</helmet>
+<div style="width:393px;height:852px;box-sizing:border-box;padding-top:58px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;position:relative;overflow:hidden">
+
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 16px 12px">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">ENTRENANDO · LIBRE</span>
+      <h1 class="num" style="margin:0;font-size:38px;line-height:0.95;font-weight:800;text-transform:uppercase">Entreno libre</h1>
+    </div>
+    <button onClick="{{reset}}" style="height:44px;padding:0 14px;box-sizing:border-box;border-radius:12px;border:1.5px solid #3A3A3F;background:transparent;color:#C9C9CC;font-weight:700;font-size:14px">Reiniciar</button>
+  </div>
+
+  <div class="scroll" style="position:absolute;top:130px;left:0;right:0;bottom:0;overflow-y:auto;padding:0 16px 140px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px">
+    <sc-for list="{{exercises}}" as="e" hint-placeholder-count="2">
+      <sc-if value="{{e.isDone}}" hint-placeholder-val="{{true}}">
+        <div style="flex:none;height:56px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:rgba(61,220,132,0.10);border:1px solid rgba(61,220,132,0.30);display:flex;align-items:center;gap:10px">
+          <span class="num" style="flex:1;font-size:22px;font-weight:700;color:#3DDC84;text-transform:uppercase">{{e.name}}</span>
+          <span style="font-size:13px;color:#9A9A9F">{{e.doneLabel}}</span>
+        </div>
+      </sc-if>
+      <sc-if value="{{e.isCur}}" hint-placeholder-val="{{false}}">
+        <section class="cardin" style="flex:none;padding:14px 8px 10px;border-radius:16px;background:#141416;border:1px solid rgba(255,91,31,0.45)">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 6px 4px">
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">{{e.kindLabel}}</span>
+              <h2 class="num" style="margin:0;font-size:27px;line-height:1.02;font-weight:700;text-transform:uppercase">{{e.name}}</h2>
+            </div>
+            <span class="num" style="padding:3px 10px;border-radius:8px;background:#1C1C1F;border:1px solid #2A2A2E;font-size:21px;font-weight:700">{{e.planLabel}}</span>
+          </div>
+          <div style="padding:2px 6px 10px;font-size:13px;color:#9A9A9F">{{e.sub}}</div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <sc-for list="{{e.rows}}" as="r" hint-placeholder-count="3">
+              <sc-if value="{{r.isDone}}" hint-placeholder-val="{{false}}">
+                <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 56px;gap:8px;align-items:center;height:52px;padding:0 8px;border-radius:10px;background:rgba(61,220,132,0.12)">
+                  <span class="num" style="font-size:20px;font-weight:700;color:#3DDC84">{{r.n}}</span>
+                  <span class="num" style="font-size:24px;font-weight:700">{{r.value}}</span>
+                  <span style="justify-self:center;width:44px;height:44px;border-radius:10px;background:#3DDC84;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B0B0C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+                </div>
+              </sc-if>
+              <sc-if value="{{r.isFocusReps}}" hint-placeholder-val="{{false}}">
+                <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 56px;gap:8px;align-items:center;height:56px;padding:0 8px;border-radius:10px;background:#1C1C1F;box-shadow:inset 0 0 0 1.5px #FF5B1F">
+                  <span class="num" style="font-size:20px;font-weight:700;color:#FF5B1F">{{r.n}}</span>
+                  <span class="num" style="font-size:24px;font-weight:700;color:#5E5E64">{{r.value}}</span>
+                  <button onClick="{{r.act}}" aria-label="Completar serie" style="justify-self:center;width:44px;height:44px;box-sizing:border-box;border-radius:10px;border:1.5px solid #FF5B1F;background:rgba(255,91,31,0.10);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5B1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+                </div>
+              </sc-if>
+              <sc-if value="{{r.isFocusTime}}" hint-placeholder-val="{{false}}">
+                <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 56px;gap:8px;align-items:center;height:56px;padding:0 8px;border-radius:10px;background:#1C1C1F;box-shadow:inset 0 0 0 1.5px #FF5B1F">
+                  <span class="num" style="font-size:20px;font-weight:700;color:#FF5B1F">{{r.n}}</span>
+                  <span style="display:flex;align-items:baseline;gap:8px"><span class="num" style="font-size:24px;font-weight:700;color:#5E5E64">{{r.value}}</span><span style="font-size:12px;color:#7C7C82">objetivo</span></span>
+                  <button onClick="{{r.act}}" aria-label="Arrancar serie" style="justify-self:center;width:56px;height:44px;box-sizing:border-box;border-radius:10px;border:1.5px solid #FF5B1F;background:rgba(255,91,31,0.10);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="#FF5B1F" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg></button>
+                </div>
+              </sc-if>
+              <sc-if value="{{r.isRunning}}" hint-placeholder-val="{{false}}">
+                <div style="padding:10px 8px 12px;border-radius:10px;background:#1C1C1F;box-shadow:inset 0 0 0 2px #FF5B1F;display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <span class="num" style="width:24px;font-size:20px;font-weight:700;color:#FF5B1F">{{r.n}}</span>
+                    <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:{{r.runColor}}">{{r.runLabel}}</span><span class="num" style="font-size:44px;font-weight:700;line-height:1">{{r.elapsed}}</span></div>
+                    <button onClick="{{r.act}}" style="height:52px;padding:0 18px;border:0;border-radius:12px;background:#FF5B1F;color:#0B0B0C;font-size:17px;font-weight:800">Listo</button>
+                  </div>
+                  <div style="height:6px;border-radius:3px;background:#2A2A2E;overflow:hidden"><div style="width:{{r.pct}}%;height:6px;background:{{r.runColor}}"></div></div>
+                </div>
+              </sc-if>
+              <sc-if value="{{r.isPending}}" hint-placeholder-val="{{true}}">
+                <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 56px;gap:8px;align-items:center;height:52px;padding:0 8px;border-radius:10px;opacity:{{r.op}}">
+                  <span class="num" style="font-size:20px;font-weight:700;color:#7C7C82">{{r.n}}</span>
+                  <span class="num" style="font-size:24px;font-weight:600;color:#5E5E64">{{r.value}}</span>
+                  <span></span>
+                </div>
+              </sc-if>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+      <sc-if value="{{e.isLater}}" hint-placeholder-val="{{false}}">
+        <div style="flex:none;height:56px;box-sizing:border-box;padding:0 14px;border-radius:14px;border:1px solid #1F1F22;display:flex;align-items:center;gap:10px">
+          <span class="num" style="flex:1;font-size:21px;font-weight:600;text-transform:uppercase;color:#7C7C82">{{e.name}}</span>
+          <span class="num" style="font-size:19px;font-weight:600;color:#7C7C82">{{e.planLabel}}</span>
+        </div>
+      </sc-if>
+    </sc-for>
+    <button onClick="{{openSheet}}" style="flex:none;height:52px;box-sizing:border-box;border-radius:14px;border:1.5px dashed #3A3A3F;background:transparent;color:#C9C9CC;font-size:16px;font-weight:700">+ Agregar ejercicio</button>
+    <span style="flex:none;font-size:12px;line-height:1.45;color:#7C7C82;padding:2px">Probá: agregá Plancha (por tiempo) o Zancadas desde Recientes, o buscá algo que no existe para crearlo.</span>
+  </div>
+
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
+    <div role="status" style="position:absolute;left:12px;right:12px;top:66px;height:52px;box-sizing:border-box;padding:0 16px;border-radius:16px;background:#1C1C1F;border:1px solid rgba(61,220,132,0.30);box-shadow:0 16px 40px rgba(0,0,0,0.7);display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{toast}}
+    </div>
+  </sc-if>
+
+  <sc-if value="{{restOn}}" hint-placeholder-val="{{false}}">
+    <div role="timer" aria-label="Descanso" style="position:absolute;left:12px;right:12px;bottom:30px;height:68px;box-sizing:border-box;padding:0 8px 0 12px;border-radius:20px;background:#1C1C1F;border:1px solid #2F2F33;box-shadow:0 16px 40px rgba(0,0,0,0.7);display:flex;align-items:center;gap:12px">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="#2F2F33" stroke-width="4"></circle><circle cx="22" cy="22" r="18" fill="none" stroke="{{restColor}}" stroke-width="4" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="{{restOffset}}" transform="rotate(-90 22 22)"></circle></svg>
+      <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">{{restTitle}}</span><span class="num" style="font-size:30px;font-weight:700;line-height:1">{{restLabel}}</span></div>
+      <button onClick="{{closeRest}}" aria-label="Descartar descanso" style="width:44px;height:44px;border:0;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A9A9F" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sheetOn}}" hint-placeholder-val="{{false}}">
+    <div onClick="{{closeSheet}}" style="position:absolute;inset:0;background:rgba(0,0,0,0.66)"></div>
+    <div class="sheetin" role="dialog" aria-label="Agregar ejercicio" style="position:absolute;left:0;right:0;bottom:0;top:150px;padding:8px 16px 30px;border-radius:24px 24px 0 0;background:#1C1C1F;border-top:1px solid #2F2F33;display:flex;flex-direction:column;gap:10px">
+      <span style="align-self:center;width:36px;height:5px;border-radius:3px;background:#3A3A3F"></span>
+      <div style="display:flex;align-items:center;justify-content:space-between"><span class="num" style="font-size:27px;font-weight:700;text-transform:uppercase">Agregar ejercicio</span>
+        <button onClick="{{closeSheet}}" style="height:44px;padding:0 4px;border:0;background:transparent;font-size:15px;font-weight:700;color:#C9C9CC">Cerrar</button></div>
+      <label style="height:48px;padding:0 14px;border-radius:12px;background:#0B0B0C;box-shadow:inset 0 0 0 2px #FF5B1F;display:flex;align-items:center;gap:10px;font-size:16px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A9A9F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input type="search" value="{{q}}" onChange="{{onQ}}" placeholder="Buscar o crear" aria-label="Buscar o crear ejercicio">
+      </label>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F;margin-top:4px">{{listLabel}}</span>
+      <div class="scroll" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+        <sc-for list="{{results}}" as="x" hint-placeholder-count="3">
+          <button onClick="{{x.add}}" style="flex:none;width:100%;height:58px;padding:0 10px 0 14px;border:0;border-radius:12px;background:#141416;color:#F4F4F2;display:flex;align-items:center;gap:12px;text-align:left">
+            <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:600">{{x.name}}</span><span style="font-size:13px;color:#9A9A9F">{{x.sub}}</span></span>
+            <span style="font-size:12px;color:#7C7C82">{{x.when}}</span>
+            <span style="width:32px;height:32px;border-radius:10px;background:#0B0B0C;box-shadow:inset 0 0 0 1px #3A3A3F;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700">+</span>
+          </button>
+        </sc-for>
+        <sc-if value="{{canCreate}}" hint-placeholder-val="{{false}}">
+          <button onClick="{{create}}" style="flex:none;width:100%;height:58px;padding:0 14px;border-radius:12px;border:1.5px dashed rgba(255,91,31,0.6);background:rgba(255,91,31,0.08);color:#F4F4F2;display:flex;align-items:center;gap:12px;text-align:left">
+            <span style="font-size:22px;font-weight:700;color:#FF5B1F">+</span>
+            <span style="display:flex;flex-direction:column"><span style="font-size:16px;font-weight:700">Crear «{{q}}»</span><span style="font-size:13px;color:#9A9A9F">Por repeticiones. El grupo y el tipo se completan después</span></span>
+          </button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+var CATALOG = [
+  { name: 'Zancadas caminando', type: 'reps', kg: 30, reps: 10, sets: 3, when: 'jue 8', recent: true, group: 'Piernas' },
+  { name: 'Plancha', type: 'time', dur: 45, sets: 3, when: 'lun 12', recent: true, group: 'Core' },
+  { name: 'Hip thrust', type: 'reps', kg: 100, reps: 8, sets: 4, when: 'jue 8', recent: true, group: 'Piernas' },
+  { name: 'Plancha lateral', type: 'time', dur: 30, sets: 0, group: 'Core' },
+  { name: 'Remo con barra', type: 'reps', kg: 60, reps: 10, sets: 0, group: 'Espalda' },
+  { name: 'Dominadas', type: 'reps', kg: 0, reps: 8, sets: 0, group: 'Espalda' },
+  { name: 'Camilla femoral', type: 'reps', kg: 45, reps: 12, sets: 0, group: 'Piernas' }
+];
+function mmss(s) { s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function initial() {
+  return [{ name: 'Sentadilla trasera', type: 'reps', kg: 140, reps: 5, sets: [1, 1, 1, 1].map(function () { return { done: true, val: '140 × 5' }; }) }];
+}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ex: initial(), sheet: false, q: '', run: null, restEnd: 0, restTotal: 0, toast: '', toastEnd: 0, now: Date.now() };
+  }
+  componentDidMount() { this.t = setInterval(() => this.setState({ now: Date.now() }), 250); }
+  componentWillUnmount() { clearInterval(this.t); }
+  clone() { return this.state.ex.map(function (e) { return Object.assign({}, e, { sets: e.sets.map(function (s) { return Object.assign({}, s); }) }); }); }
+  cur(ex) { return ex.findIndex(function (e) { return e.sets.some(function (s) { return !s.done; }); }); }
+  add(c, isNew) {
+    var ex = this.clone();
+    var n = c.sets > 0 ? c.sets : 1;
+    var sets = [];
+    for (var i = 0; i < n; i++) sets.push({ done: false, val: '' });
+    var item = { name: c.name, type: c.type, kg: c.kg, reps: c.reps, dur: c.dur, sets: sets, isNew: isNew };
+    var ci = this.cur(ex);
+    ex.splice(ci < 0 ? ex.length : ci + 1, 0, item);
+    var msg = isNew ? c.name + ' creado y agregado' : (c.sets > 0 ? c.name + ': ' + n + ' series como el ' + c.when : c.name + ': 1 serie, sumá con + Serie');
+    this.setState({ ex: ex, sheet: false, q: '', toast: msg, toastEnd: Date.now() + 2600 });
+  }
+  act(ei, si) {
+    var ex = this.clone(), e = ex[ei], now = Date.now();
+    if (e.type === 'reps') {
+      e.sets[si].done = true; e.sets[si].val = (e.kg ? e.kg + ' × ' : '') + e.reps + (e.kg ? '' : ' reps');
+      this.setState({ ex: ex, restEnd: now + 90000, restTotal: 90 });
+      return;
+    }
+    var run = this.state.run;
+    if (run && run.ei === ei && run.si === si) {
+      var secs = Math.max(1, Math.round((now - run.start) / 1000));
+      e.sets[si].done = true; e.sets[si].val = mmss(secs);
+      this.setState({ ex: ex, run: null, restEnd: now + 60000, restTotal: 60 });
+    } else {
+      this.setState({ run: { ei: ei, si: si, start: now }, restEnd: 0 });
+    }
+  }
+  renderVals() {
+    var s = this.state, self = this, ex = s.ex, now = s.now;
+    var ci = this.cur(ex);
+    var exercises = ex.map(function (e, ei) {
+      var dc = e.sets.filter(function (x) { return x.done; }).length;
+      var focus = ei === ci ? e.sets.findIndex(function (x) { return !x.done; }) : -1;
+      var plan = e.type === 'time' ? e.sets.length + ' × ' + mmss(e.dur) : e.sets.length + ' × ' + e.reps;
+      return {
+        name: e.name, planLabel: plan,
+        kindLabel: e.type === 'time' ? 'EN CURSO · POR TIEMPO' : 'EN CURSO',
+        sub: e.isNew ? 'Ejercicio nuevo · se completa después' : (e.type === 'time' ? 'Tocá ▶ para arrancar; «Listo» guarda el tiempo' : 'Como la última vez · ✓ confirma'),
+        isDone: dc === e.sets.length, isCur: ei === ci, isLater: dc < e.sets.length && ei !== ci,
+        doneLabel: dc + '/' + e.sets.length,
+        rows: e.sets.map(function (x, si) {
+          var running = s.run && s.run.ei === ei && s.run.si === si;
+          var el = running ? (now - s.run.start) / 1000 : 0;
+          var reached = running && el >= e.dur;
+          var isFocus = si === focus && !running;
+          return {
+            n: si + 1,
+            value: x.done ? x.val : (e.type === 'time' ? mmss(e.dur) : (e.kg ? e.kg + ' × ' : '') + e.reps + (e.kg ? '' : ' reps')),
+            isDone: x.done, isRunning: running,
+            isFocusReps: isFocus && e.type === 'reps', isFocusTime: isFocus && e.type === 'time',
+            isPending: !x.done && si !== focus,
+            op: s.run && s.run.ei === ei ? 0.6 : 1,
+            elapsed: mmss(el), pct: running ? Math.min(100, (el / e.dur) * 100) : 0,
+            runLabel: reached ? 'OBJETIVO CUMPLIDO · SEGUÍ SI PODÉS' : 'EN SERIE · OBJETIVO ' + mmss(e.dur),
+            runColor: reached ? '#3DDC84' : '#FF5B1F',
+            act: function () { self.act(ei, si); }
+          };
+        })
+      };
+    });
+    var q = norm(s.q.trim());
+    var results = (q ? CATALOG.filter(function (c) { return norm(c.name).indexOf(q) >= 0; }) : CATALOG.filter(function (c) { return c.recent; }))
+      .filter(function (c) { return !ex.some(function (e) { return e.name === c.name; }); })
+      .map(function (c) {
+        return {
+          name: c.name,
+          sub: c.sets > 0 ? (c.type === 'time' ? c.sets + ' × ' + mmss(c.dur) + ' · por tiempo' : c.sets + ' × ' + c.reps + ' · ' + c.kg + ' kg') : c.group + (c.type === 'time' ? ' · por tiempo' : ''),
+          when: c.when || '',
+          add: function () { self.add(c, false); }
+        };
+      });
+    var exact = CATALOG.some(function (c) { return norm(c.name) === q; });
+    var restLeft = s.restEnd ? Math.max(0, (s.restEnd - now) / 1000) : 0;
+    return {
+      exercises: exercises,
+      sheetOn: s.sheet, q: s.q,
+      onQ: function (ev) { self.setState({ q: ev.target.value }); },
+      listLabel: q ? 'COINCIDENCIAS' : 'RECIENTES',
+      results: results,
+      canCreate: q.length > 1 && !exact,
+      create: function () { self.add({ name: s.q.trim().charAt(0).toUpperCase() + s.q.trim().slice(1), type: 'reps', kg: 0, reps: 10, sets: 0 }, true); },
+      openSheet: function () { self.setState({ sheet: true, q: '' }); },
+      closeSheet: function () { self.setState({ sheet: false }); },
+      toastOn: s.toastEnd > now, toast: s.toast,
+      restOn: !!s.restEnd && !s.run && now < s.restEnd + 5000,
+      restTitle: restLeft === 0 ? 'A LA BARRA' : 'DESCANSO',
+      restLabel: mmss(restLeft),
+      restColor: restLeft === 0 ? '#3DDC84' : '#FF5B1F',
+      restOffset: s.restTotal ? 113.1 * (1 - restLeft / s.restTotal) : 0,
+      closeRest: function () { self.setState({ restEnd: 0 }); },
+      reset: function () { self.setState({ ex: initial(), sheet: false, q: '', run: null, restEnd: 0, toastEnd: 0 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

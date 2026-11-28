@@ -105,6 +105,31 @@ Diseño: `design/S6-Notas-Flexibilidad.dc.html` §3–§5.
   `planSnapshot` (no hay diff hacia atrás); sus ejercicios `origin = 'planned'`; sus series
   `source = 'planned'`. Ningún resultado cambia.
 
+## v4 · En el gym (2026-11-28)
+
+Diseño: `design/S7-Notas-Gym.dc.html` §3–§4.
+
+- **`Exercise`:** `trackingType: 'reps' | 'time'` (todo lo anterior es `'reps'`) y `usesLoad?` (solo en
+  `'time'`: la serie por tiempo también guarda kg). `NewExerciseInput` los acepta.
+- **`PlannedSet`:** `durationSeconds?` (5–600, de a 5) en los ejercicios por tiempo. `reps` sigue siendo
+  `string`: en los de tiempo va `""` (así el código y los archivos viejos siguen andando).
+- **`WorkoutExercise`:** `plannedSetDurations?` (copia al empezar, como `plannedSetReps`).
+- **`WorkoutSet`:** `durationSeconds?` (1–3600). En los de tiempo `reps` va vacío y `weightKg` solo si
+  `usesLoad`.
+- **Constantes:** `TRACKING_TYPES`, `SET_DURATION_MAX_SECONDS`, `PLANNED_DURATION_MIN/MAX_SECONDS`,
+  `DURATION_STEP_SECONDS`, `DEFAULT_SET_DURATION_SECONDS` (30).
+- **Servicios:** `addExercisesToWorkout` arranca con las series de la última vez (1 si es nuevo);
+  `completeSet` acepta `durationSeconds`; `getRecentExercises(limit)`, `getRepeatableFreeWorkouts(limit)`,
+  `repeatFreeWorkout`, `countCompletedSets`, `changeTrackingType` (convierte el historial, también en el
+  catálogo).
+- **Récords de tiempo** (`PersonalRecordType` suma `'time'`, `BestTimeSet`): sin peso, el mayor tiempo; con
+  peso, nadie antes con ≥ peso y ≥ tiempo. El volumen solo suma series de reps; el Resumen suma
+  `timedSecondsTotal` ("En series por tiempo"). `ExerciseProgressPoint.bestTimeSet`,
+  `DeletionImpactRecord.previousTime`.
+- **Export v4.** Importa v1–v4; una fila inválida se informa (`ImportResult.skipped`) y se saltea.
+- **Migración SQLite:** columnas nuevas opcionales, `trackingType = 'reps'` para todo lo existente; el seed
+  pasa a tiempo solo los ejercicios sin series registradas e inserta los que faltan.
+
 ## Historial de cambios
 
 - v1 (M0): contrato inicial. Agregados respecto del brief: `WorkoutExercise.skipped`, `restSeconds` y

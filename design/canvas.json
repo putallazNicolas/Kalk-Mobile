@@ -2,80 +2,6 @@
   "v": 3,
   "attachments": {},
   "boards": {
-    "F1-Entrenamiento-Flexible.dc.html": {
-      "h": 6300,
-      "page": "flexibilidad",
-      "title": "F1 · Entrenamiento flexible: borrar, libre, modificar y aviso de descanso · aprobado 24 nov",
-      "w": 2300,
-      "x": 0,
-      "y": 0
-    },
-    "F1b-Prototipo-Flexible.dc.html": {
-      "h": 852,
-      "is_interactive": true,
-      "page": "flexibilidad",
-      "radius": 44,
-      "title": "F1b · Prototipo: + Serie, quitar, agregar ejercicio y Finalizar",
-      "w": 393,
-      "x": 2380,
-      "y": 0
-    },
-    "S6-Notas-Flexibilidad.dc.html": {
-      "h": 4300,
-      "page": "flexibilidad",
-      "title": "S6 · Notas de flexibilidad para el desarrollador (aprobado 24 nov)",
-      "w": 1100,
-      "x": 2380,
-      "y": 972
-    },
-    "L5-Hoy-y-Navegacion.dc.html": {
-      "h": 6300,
-      "page": "ajustes-hoy",
-      "title": "L5 · Hoy (B actual + 2 opciones) y navegación de stack (2 opciones) · esperan elección",
-      "w": 1400,
-      "x": 0,
-      "y": 0
-    },
-    "L4-Marca-en-Hoy.dc.html": {
-      "h": 2860,
-      "page": "marca",
-      "title": "L4 · Marca en Hoy: actual + 3 opciones (esperan aprobación)",
-      "w": 1840,
-      "x": 0,
-      "y": 5820
-    },
-    "L1-Revision-Logo.dc.html": {
-      "h": 2560,
-      "page": "marca",
-      "title": "L1 · Revisión del logo B3 contra «A · Plataforma»",
-      "w": 1600,
-      "x": 0,
-      "y": 0
-    },
-    "L2-Icono-y-Splash.dc.html": {
-      "h": 1460,
-      "page": "marca",
-      "title": "L2 · Ícono y splash (tras la aprobación)",
-      "w": 1600,
-      "x": 0,
-      "y": 3000
-    },
-    "L3-Marca-en-la-App.dc.html": {
-      "h": 1460,
-      "page": "marca",
-      "title": "L3 · Marca dentro de la app: dónde sí y dónde no",
-      "w": 1600,
-      "x": 1680,
-      "y": 3000
-    },
-    "S5-Notas-Marca.dc.html": {
-      "h": 3800,
-      "page": "marca",
-      "title": "S5 · Notas de marca para el desarrollador",
-      "w": 1100,
-      "x": 3360,
-      "y": 3000
-    },
     "A-Ficha.dc.html": {
       "h": 640,
       "page": "direcciones",
@@ -117,6 +43,90 @@
       "w": 393,
       "x": 946,
       "y": 972
+    },
+    "F1-Entrenamiento-Flexible.dc.html": {
+      "h": 6300,
+      "page": "flexibilidad",
+      "title": "F1 · Entrenamiento flexible: borrar, libre, modificar y aviso de descanso · aprobado 24 nov",
+      "w": 2300,
+      "x": 0,
+      "y": 0
+    },
+    "F1b-Prototipo-Flexible.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "page": "flexibilidad",
+      "radius": 44,
+      "title": "F1b · Prototipo: + Serie, quitar, agregar ejercicio y Finalizar",
+      "w": 393,
+      "x": 2380,
+      "y": 0
+    },
+    "G1-Agregar-en-el-gym.dc.html": {
+      "h": 2850,
+      "page": "en-el-gym",
+      "title": "G1 · Agregar un ejercicio entre series: hoy vs propuesta · aprobado 28 nov",
+      "w": 2300,
+      "x": 0,
+      "y": 0
+    },
+    "G2-Ejercicios-por-tiempo.dc.html": {
+      "h": 2850,
+      "page": "en-el-gym",
+      "title": "G2 · Ejercicios por tiempo · aprobado 28 nov",
+      "w": 2300,
+      "x": 0,
+      "y": 2970
+    },
+    "G3-Prototipo-Gym.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "page": "en-el-gym",
+      "radius": 44,
+      "title": "G3 · Prototipo: agregar rápido y cronómetro por serie",
+      "w": 393,
+      "x": 2380,
+      "y": 0
+    },
+    "L1-Revision-Logo.dc.html": {
+      "h": 2560,
+      "page": "marca",
+      "title": "L1 · Revisión del logo B3 contra «A · Plataforma»",
+      "w": 1600,
+      "x": 0,
+      "y": 0
+    },
+    "L2-Icono-y-Splash.dc.html": {
+      "h": 1460,
+      "page": "marca",
+      "title": "L2 · Ícono y splash (tras la aprobación)",
+      "w": 1600,
+      "x": 0,
+      "y": 3000
+    },
+    "L3-Marca-en-la-App.dc.html": {
+      "h": 1460,
+      "page": "marca",
+      "title": "L3 · Marca dentro de la app: dónde sí y dónde no",
+      "w": 1600,
+      "x": 1680,
+      "y": 3000
+    },
+    "L4-Marca-en-Hoy.dc.html": {
+      "h": 2860,
+      "page": "marca",
+      "title": "L4 · Marca en Hoy: actual + 3 opciones (esperan aprobación)",
+      "w": 1840,
+      "x": 0,
+      "y": 5820
+    },
+    "L5-Hoy-y-Navegacion.dc.html": {
+      "h": 6300,
+      "page": "ajustes-hoy",
+      "title": "L5 · Hoy (B actual + 2 opciones) y navegación de stack (2 opciones) · esperan elección",
+      "w": 1400,
+      "x": 0,
+      "y": 0
     },
     "Main.dc.html": {
       "h": 852,
@@ -353,6 +363,30 @@
       "w": 1100,
       "x": 946,
       "y": 2780
+    },
+    "S5-Notas-Marca.dc.html": {
+      "h": 3800,
+      "page": "marca",
+      "title": "S5 · Notas de marca para el desarrollador",
+      "w": 1100,
+      "x": 3360,
+      "y": 3000
+    },
+    "S6-Notas-Flexibilidad.dc.html": {
+      "h": 4300,
+      "page": "flexibilidad",
+      "title": "S6 · Notas de flexibilidad para el desarrollador (aprobado 24 nov)",
+      "w": 1100,
+      "x": 2380,
+      "y": 972
+    },
+    "S7-Notas-Gym.dc.html": {
+      "h": 4500,
+      "page": "en-el-gym",
+      "title": "S7 · Notas para el gym (aprobado 28 nov)",
+      "w": 1100,
+      "x": 2380,
+      "y": 972
     }
   },
   "createdOnFiles": {
@@ -365,22 +399,6 @@
     "view": "canvas"
   },
   "notes": {
-    "marcaA": {
-      "kind": "title1",
-      "maxW": 1600,
-      "page": "marca",
-      "text": "Kalk · Parte 1: revisión del logo B3",
-      "x": 0,
-      "y": -260
-    },
-    "marcaB": {
-      "kind": "title1",
-      "maxW": 4460,
-      "page": "marca",
-      "text": "Kalk · Parte 2: integración en la app (cuando se apruebe)",
-      "x": 0,
-      "y": 2740
-    },
     "filaA": {
       "kind": "title1",
       "maxW": 1812,
@@ -416,6 +434,24 @@
       "w": 240,
       "x": 0,
       "y": 4980
+    },
+    "marcaA": {
+      "kind": "title1",
+      "maxW": 1600,
+      "page": "marca",
+      "text": "Kalk · Parte 1: revisión del logo B3",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "marcaB": {
+      "kind": "title1",
+      "maxW": 4460,
+      "page": "marca",
+      "text": "Kalk · Parte 2: integración en la app (cuando se apruebe)",
+      "w": 240,
+      "x": 0,
+      "y": 2740
     },
     "titulo": {
       "kind": "title1",
@@ -493,7 +529,11 @@
     "L5-Hoy-y-Navegacion.dc.html",
     "F1-Entrenamiento-Flexible.dc.html",
     "F1b-Prototipo-Flexible.dc.html",
-    "S6-Notas-Flexibilidad.dc.html"
+    "S6-Notas-Flexibilidad.dc.html",
+    "G1-Agregar-en-el-gym.dc.html",
+    "G2-Ejercicios-por-tiempo.dc.html",
+    "G3-Prototipo-Gym.dc.html",
+    "S7-Notas-Gym.dc.html"
   ],
   "pages": [
     {
@@ -519,6 +559,10 @@
     {
       "id": "flexibilidad",
       "name": "Flexibilidad"
+    },
+    {
+      "id": "en-el-gym",
+      "name": "En el gym"
     }
   ],
   "title": "Gym App Rediseño"

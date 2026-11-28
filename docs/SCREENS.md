@@ -101,6 +101,35 @@ Las hojas de edición no llevan este header.
   una notificación local; se cancela si el descanso se cierra, se completa otra serie, o se finaliza o descarta el
   entreno. Con la app abierta no se muestra (ya están el haptic y "A LA BARRA").
 
+### En el gym (`design/S7`, `G1`, `G2`, `G3`; se suma a lo de arriba, que no cambia)
+
+- **Agregar ejercicio = `QuickAddSheet`** (solo en Entrenando; P08 sigue igual para armar rutinas): hoja con
+  buscador **enfocado y teclado abierto**; sin texto, "Recientes" (hasta 8, `RecentExerciseRow` de 58 pt: nombre,
+  cómo lo hiciste la última vez —"3 × 10 · 30 kg" o "3 × 0:45"—, cuándo —"jue 8"— y un + de 32 pt; toda la fila es
+  el botón; tag TIEMPO en los de tiempo). Con texto, coincidencias sin acentos ni mayúsculas y "Crear «…»" si no hay
+  una exacta. **Un toque agrega y cierra**, con las series de la última vez (o una si es nuevo). "Varios" abre P08.
+- **Crear sin salir** (`QuickCreateInline`): card dentro de la hoja con el nombre ya escrito, chips de grupo
+  opcionales, `TrackingTypeControl` y "Crear y agregar". Crea un ejercicio PROPIO.
+- **Toast "agregado"**: "Zancadas: 3 series como el jue 8" + "Deshacer" (saca el ejercicio), 3 s.
+- **Después de agregar** (S7 §5): entra después del actual; si el actual está terminado, el agregado pasa a ser el
+  actual (FadeInDown, scrollTo, primera serie en foco con la última vez como placeholder, sin abrir el teclado). Si
+  el actual tiene series pendientes, queda como "Siguiente".
+- **Entreno libre** arranca con la `QuickAddSheet` abierta y, mientras no tenga ejercicios, "Repetir un entreno
+  libre" (`RepeatFreeWorkoutRow`, los últimos dos: carga sus ejercicios con la cantidad de series que tuvieron).
+- **Ejercicios por tiempo** (`TimeSetRow`): columnas # · ANTERIOR · (KG si suma peso) · TIEMPO · botón. Estados:
+  pendiente, lista (▶ 56 × 44), corriendo (la fila crece, cuenta hacia arriba en 44 pt, barra hacia el objetivo y
+  "Listo" naranja lleno) y hecha (verde). Se mide con marcas de tiempo (`Date.now()`), no con ticks. Al llegar al
+  objetivo: `notificationAsync(Success)`, barra y label en verde ("OBJETIVO CUMPLIDO"), sigue contando; con el aviso
+  de S6 activo y el teléfono bloqueado, notificación local "Objetivo cumplido · Plancha 0:45" / "Target reached ·
+  Plank 0:45". "Listo" guarda, completa y arranca el descanso. Mientras corre, las demás series del ejercicio quedan
+  al 60 % y no se tocan. Tocar la celda TIEMPO abre `TimeInput` (number-pad que acomoda los dígitos: 5 → 0:05,
+  52 → 0:52, 130 → 1:30, hasta 59:59; vacío vuelve al anterior).
+- **Un solo reloj a la vez:** `RestTimer.start(seconds, reason)` (`reason: 'set'` por ahora). Si arranca un
+  cronómetro de serie, el descanso se cierra y se cancela su notificación.
+- Tiempo siempre en **m:ss** (0:45, 1:30, 12:05), nunca "45 s".
+- **Superseries: no entran.** Queda el lugar (S7 §7): `reason` en el RestTimer, encabezado de grupo posible arriba
+  de la card, el cronómetro vive en la fila.
+
 ## 4.3 Resumen post-entreno
 
 - Duración, series completadas, volumen total y cantidad de ejercicios.
@@ -113,6 +142,8 @@ Las hojas de edición no llevan este header.
   como está" (ghost). Sin modal; si no se elige, la rutina no cambia. Si la rutina se editó mientras entrenabas: "La
   rutina cambió mientras entrenabas. Editala en Rutinas".
 - **Eliminar** el entreno (con el mismo diálogo de récords y "Deshacer").
+- **En series por tiempo** (S7 §3): si hubo series por tiempo, el Resumen suma su duración total (m:ss) y el récord
+  de tiempo aparece con los demás. El volumen solo suma las series de reps.
 
 ## 4.4 Mis rutinas (tab Rutinas)
 
@@ -159,6 +190,9 @@ Las hojas de edición no llevan este header.
   - **"Quitar del día"** va dentro de la hoja.
   - Cada cambio se persiste al instante.
 - Botón **"Agregar ejercicio"**, que abre Elegir ejercicio.
+- **Ejercicios por tiempo** (`design/G2`, S7 §2): en la hoja, en lugar de las reps, `DurationPicker` como el
+  `RestPicker`: lectura m:ss de 76 pt entre −5 s y +5 s (mantener apretado repite), presets 0:20 · 0:30 · 0:45 ·
+  1:00 · 1:30 · 2:00, rango 5–600 s; "Igual en todas" y "Por serie". El resumen de la fila dice "3 × 0:45".
 
 ## 4.7 Elegir ejercicio
 
@@ -167,7 +201,10 @@ Las hojas de edición no llevan este header.
 - **Crear ejercicio progresivo** (`design/P08b`, `CreateExerciseScreen`, pantalla modal): nombre + grupo
   muscular y ya se puede guardar (botón Guardar fijo abajo, deshabilitado hasta que sea válido). El resto
   (grupos secundarios, equipo, notas) va dentro de **"Más detalles"**, cerrado por defecto. Los campos
-  marcados "(propuesta)" en el diseño (tipo de registro, unilateral) **no se implementan** todavía.
+  marcados "(propuesta)" en el diseño (unilateral) **no se implementan** todavía. El **tipo de registro** sí
+  (S7, `TrackingTypeControl`): "Repeticiones" / "Tiempo", y con "Tiempo" el switch "Suma peso". Cambiar el tipo
+  de un ejercicio con historial abre el diálogo de conversión ("Tus 12 series de Plancha guardaron reps. ¿Las
+  tomamos como segundos?"); si se cancela, no cambia.
 - Al guardar, el ejercicio nuevo queda **preseleccionado y resaltado** en la lista, y aparece un toast con la
   acción **"Editar"** (`design/P08c`).
 - Ejercicios propios (`design/P08c`): tag **"PROPIO"**, menú ⋯ (Editar / Eliminar) y chip de filtro
@@ -180,6 +217,8 @@ Las hojas de edición no llevan este header.
 - Selector de ejercicio y un gráfico del mejor peso y del e1RM por sesión a lo largo del tiempo (con
   `react-native-svg`, simple).
 - Historial de sesiones de ese ejercicio.
+- **Ejercicio por tiempo** (G2): una sola línea, el mejor tiempo de cada sesión ("MEJOR TIEMPO 0:52", "ANTES
+  0:50", PR); sin e1RM. Con peso, la lectura dice "10 kg · 0:40".
 - **(propuesta)** Resumen general: entrenamientos por semana y volumen semanal.
 - Estados vacíos claros.
 
