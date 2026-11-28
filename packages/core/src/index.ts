@@ -4,6 +4,8 @@
 export * from './contracts';
 export * from './utils';
 export {
+  clampPlannedDuration,
+  formatDurationLabel,
   normalizeReps,
   plannedRepsForSet,
   plannedRepsToNumber,

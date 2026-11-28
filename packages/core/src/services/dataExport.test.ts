@@ -123,6 +123,7 @@ function validPayload(): ExportPayload {
         secondaryMuscleGroups: ['biceps'],
         equipment: 'cable',
         notes: 'cue',
+        trackingType: 'reps',
         isCustom: true,
         archived: true,
         createdAt: ts,

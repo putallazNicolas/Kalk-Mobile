@@ -2,19 +2,28 @@
  * Pure comparison of a routine workout against its planSnapshot (design/S6 §5). Shared by
  * `getPlanChanges` (what the card shows) and `applyPlanChanges` (what gets written).
  */
-import type {
-  ID,
-  PlanChangeItem,
-  PlanSnapshotItem,
-  RoutineDayDetail,
-  WorkoutDetail,
-  WorkoutExerciseDetail,
-  WorkoutSet,
+import {
+  DEFAULT_SET_DURATION_SECONDS,
+  type ID,
+  type PlanChangeItem,
+  type PlanSnapshotItem,
+  type RoutineDayDetail,
+  type WorkoutDetail,
+  type WorkoutExerciseDetail,
+  type WorkoutSet,
 } from '../contracts';
+import { clampPlannedDuration, formatDurationLabel } from '../plan';
 
 export interface PlanDiff {
   setsChanged: { plannedExerciseId: ID; exerciseId: ID; from: number; to: number }[];
-  added: { workoutExerciseId: ID; exerciseId: ID; sets: number; reps: string }[];
+  /** `durationSeconds` is set for timed exercises (then `reps` is only the label, "0:45"). */
+  added: {
+    workoutExerciseId: ID;
+    exerciseId: ID;
+    sets: number;
+    reps: string;
+    durationSeconds?: number;
+  }[];
   /** Planned exercises that were removed (or ended with no sets). */
   removed: { plannedExerciseId: ID; exerciseId: ID }[];
   reordered: boolean;
@@ -33,6 +42,20 @@ export function mostRepeatedReps(sets: WorkoutSet[]): string {
   let best: { reps: number; count: number } | undefined;
   for (const [reps, count] of counts) if (!best || count > best.count) best = { reps, count };
   return best ? String(best.reps) : '10';
+}
+
+/** The most repeated duration among completed timed sets, 0:30 if there are none. */
+export function mostRepeatedDuration(sets: WorkoutSet[]): number {
+  const counts = new Map<number, number>();
+  for (const s of sets) {
+    if (s.completed && s.durationSeconds !== undefined) {
+      const d = clampPlannedDuration(s.durationSeconds);
+      counts.set(d, (counts.get(d) ?? 0) + 1);
+    }
+  }
+  let best: { seconds: number; count: number } | undefined;
+  for (const [seconds, count] of counts) if (!best || count > best.count) best = { seconds, count };
+  return best ? best.seconds : DEFAULT_SET_DURATION_SECONDS;
 }
 
 const bySnapshotOrder = (a: PlanSnapshotItem, b: PlanSnapshotItem): number => a.order - b.order;
@@ -68,11 +91,19 @@ export function diffPlan(workout: WorkoutDetail, snapshot: PlanSnapshotItem[]): 
       planned.set(we.plannedExerciseId, we);
       finalOrder.push({ plannedExerciseId: we.plannedExerciseId, workoutExerciseId: we.id });
     } else if (we.origin === 'added') {
+      const timed =
+        we.plannedSetDurations !== undefined ||
+        we.sets.some((s) => s.durationSeconds !== undefined);
+      const durationSeconds = timed ? mostRepeatedDuration(we.sets) : undefined;
       added.push({
         workoutExerciseId: we.id,
         exerciseId: we.exerciseId,
         sets: we.sets.length,
-        reps: mostRepeatedReps(we.sets),
+        reps:
+          durationSeconds !== undefined
+            ? formatDurationLabel(durationSeconds)
+            : mostRepeatedReps(we.sets),
+        ...(durationSeconds !== undefined ? { durationSeconds } : {}),
       });
       finalOrder.push({ workoutExerciseId: we.id });
     }

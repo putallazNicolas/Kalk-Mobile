@@ -162,7 +162,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
   });
 
   describe('addExercisesToWorkout', () => {
-    it('adds 3 prefilled sets per exercise right after afterOrder', async () => {
+    it('adds the sets of the last time (1 if new), prefilled, right after afterOrder', async () => {
       const ctx = await setup();
       const fx = await routineFixture(ctx);
       const x = await ctx.exercise('X', 'chest');
@@ -171,6 +171,8 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       // history for X: 40, 42.5 kg
       const free = await ctx.services.startFreeWorkout();
       await ctx.services.addExercisesToWorkout(free.id, [x]);
+      const [added] = (await ctx.repos.workouts.getById(free.id))!.exercises;
+      await ctx.repos.workouts.addSet(added!.id);
       const [only] = (await ctx.repos.workouts.getById(free.id))!.exercises;
       await complete(ctx, only!.sets[0]!.id, 40, 10);
       await complete(ctx, only!.sets[1]!.id, 42.5, 8);
@@ -188,17 +190,19 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
         [4, fx.ids.c, 'planned'],
       ]);
       const [, ax, ay] = updated.exercises;
+      // G1-1: the last time had 2 completed sets (10 and 8 reps); reps are placeholders
       expect(ax).toMatchObject({
-        plannedSets: 3,
-        plannedReps: '10',
-        plannedSetReps: ['10', '10', '10'],
+        plannedSets: 2,
+        plannedReps: '10 · 8',
+        plannedSetReps: ['10', '8'],
       });
+      expect(ay).toMatchObject({ plannedSets: 1, plannedReps: '1 × 10', plannedSetReps: ['10'] });
+      expect(ay!.sets).toHaveLength(1);
       expect('plannedExerciseId' in ax!).toBe(false);
       // same setIndex, else the last previous set; reps empty; "planned" source
       expect(ax!.sets.map((s) => [s.setIndex, s.weightKg, s.reps, s.completed, s.source])).toEqual([
         [0, 40, undefined, false, 'planned'],
         [1, 42.5, undefined, false, 'planned'],
-        [2, 42.5, undefined, false, 'planned'],
       ]);
       expect(ay!.sets.every((s) => s.weightKg === undefined)).toBe(true);
     });
@@ -229,7 +233,12 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       const w = await ctx.services.startFreeWorkout();
       const ids: string[] = [];
       for (const e of exercises) ids.push(await ctx.exercise(e.name, e.group));
-      const detail = await ctx.services.addExercisesToWorkout(w.id, ids);
+      const added = await ctx.services.addExercisesToWorkout(w.id, ids);
+      for (const [i, e] of exercises.entries()) {
+        // a new exercise starts with one set: "+ Serie" for the rest
+        for (let n = 1; n < e.done; n++) await ctx.repos.workouts.addSet(added.exercises[i]!.id);
+      }
+      const detail = (await ctx.repos.workouts.getById(w.id))!;
       for (const [i, e] of exercises.entries()) {
         for (const set of detail.exercises[i]!.sets.slice(0, e.done)) {
           await complete(ctx, set.id, 20, 10);
@@ -316,7 +325,11 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       await repos.workouts.removeWorkoutExercise(wc!.id);
       const x = await ctx.exercise('X', 'chest');
       const withX = await services.addExercisesToWorkout(fx.w.id, [x], { afterOrder: 0 });
-      const xe = withX.exercises[1]!;
+      const addedX = withX.exercises[1]!;
+      // a new exercise starts with one set: "+ Serie" twice
+      await repos.workouts.addSet(addedX.id);
+      await repos.workouts.addSet(addedX.id);
+      const xe = (await repos.workouts.getById(fx.w.id))!.exercises[1]!;
       await complete(ctx, xe.sets[0]!.id, 30, 8);
       await complete(ctx, xe.sets[1]!.id, 30, 8);
       await complete(ctx, xe.sets[2]!.id, 30, 10);
@@ -680,7 +693,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
   });
 
   describe('export', () => {
-    it('exports version 3 without soft-deleted workouts, exercises or sets', async () => {
+    it('exports version 4 without soft-deleted workouts, exercises or sets', async () => {
       const ctx = await setup();
       const fx = await routineFixture(ctx);
       const done = async () => {
@@ -696,7 +709,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       await ctx.repos.workouts.softDelete(gone);
 
       const payload = await ctx.services.exportAllData();
-      expect(payload.version).toBe(3);
+      expect(payload.version).toBe(4);
       expect(payload.data.workouts.map((w) => w.id)).toEqual([keep]);
       expect(new Set(payload.data.workoutExercises.map((e) => e.workoutId))).toEqual(
         new Set([keep]),

@@ -77,6 +77,18 @@ export function migrateExportV2ToV3(payload: Row): Row {
   return { ...payload, data };
 }
 
+/**
+ * v3 -> v4: exercises get `trackingType` "reps" (what everything was before); sets and plans have
+ * no durations. Rows that are malformed are passed through untouched so validation reports them.
+ */
+export function migrateExportV3ToV4(payload: Row): Row {
+  const data = mapRows(isRow(payload.data) ? payload.data : {}, 'exercises', (row) => ({
+    trackingType: 'reps',
+    ...row,
+  }));
+  return { ...payload, data };
+}
+
 /** A step upgrading a payload from version N to N + 1. Receives and returns the whole envelope. */
 export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<string, unknown>;
 
@@ -88,6 +100,7 @@ export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<s
 export const EXPORT_MIGRATIONS: Record<number, ExportMigrationStep> = {
   1: migrateExportV1ToV2,
   2: migrateExportV2ToV3,
+  3: migrateExportV3ToV4,
 };
 
 /**

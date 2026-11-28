@@ -27,6 +27,8 @@ export const EXERCISES: TableSpec<Exercise> = {
     'secondaryMuscleGroups',
     'equipment',
     'notes',
+    'trackingType',
+    'usesLoad',
     'isCustom',
     'archived',
     'createdAt',
@@ -34,7 +36,7 @@ export const EXERCISES: TableSpec<Exercise> = {
     'ownerId',
     'createdBy',
   ],
-  bools: ['isCustom', 'archived'],
+  bools: ['isCustom', 'usesLoad', 'archived'],
   json: ['secondaryMuscleGroups'],
 };
 export const ROUTINES: TableSpec<Routine> = {
@@ -85,12 +87,13 @@ export const WORKOUT_EXERCISES: TableSpec<WorkoutExercise> = {
     'plannedSets',
     'plannedReps',
     'plannedSetReps',
+    'plannedSetDurations',
     'restSeconds',
     'notes',
     'skipped',
   ],
   bools: ['skipped'],
-  json: ['plannedSetReps'],
+  json: ['plannedSetReps', 'plannedSetDurations'],
 };
 export const WORKOUT_SETS: TableSpec<WorkoutSet> = {
   table: 'workout_sets',
@@ -101,6 +104,7 @@ export const WORKOUT_SETS: TableSpec<WorkoutSet> = {
     'source',
     'weightKg',
     'reps',
+    'durationSeconds',
     'completed',
     'completedAt',
   ],

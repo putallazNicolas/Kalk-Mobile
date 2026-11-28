@@ -13,6 +13,7 @@ import {
 } from '../contracts';
 import {
   applyPatch,
+  assertDurationSeconds,
   assertNonNegativeInt,
   assertNonNegativeNumber,
   assertPositiveInt,
@@ -308,6 +309,9 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
       }
       if (patch.reps !== undefined && patch.reps !== null) {
         assertNonNegativeInt(patch.reps, 'reps');
+      }
+      if (patch.durationSeconds !== undefined && patch.durationSeconds !== null) {
+        assertDurationSeconds(patch.durationSeconds);
       }
       const next = applyPatch(current, patch);
       await updateRow(db, WORKOUT_SETS, next);

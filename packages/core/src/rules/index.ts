@@ -8,6 +8,8 @@ import {
   MUSCLE_GROUPS,
   NAME_MAX_LENGTH,
   REST_NOTIFICATION_STATES,
+  SET_DURATION_MAX_SECONDS,
+  TRACKING_TYPES,
   WORKOUT_NAME_MAX_LENGTH,
   ValidationError,
   type Equipment,
@@ -22,6 +24,7 @@ import {
   type PlannedExercise,
   type PlannedExercisePatch,
   type Settings,
+  type TrackingType,
   type Workout,
   type WorkoutExercise,
   type WorkoutItemOrigin,
@@ -87,6 +90,42 @@ export function normalizeNotes(value: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+export function assertTrackingType(value: unknown): TrackingType {
+  if (!TRACKING_TYPES.includes(value as TrackingType)) {
+    throw new ValidationError(`invalid trackingType: ${String(value)}`);
+  }
+  return value as TrackingType;
+}
+
+/** `trackingType` plus `usesLoad`, which only exists (as true) for "time" exercises. */
+export function trackingFields(
+  trackingType: unknown,
+  usesLoad: unknown,
+): { trackingType: TrackingType; usesLoad?: true } {
+  const type = assertTrackingType(trackingType);
+  if (usesLoad !== undefined && usesLoad !== null && typeof usesLoad !== 'boolean') {
+    throw new ValidationError('usesLoad must be a boolean');
+  }
+  return type === 'time' && usesLoad === true
+    ? { trackingType: type, usesLoad }
+    : { trackingType: type };
+}
+
+/** A done timed set: whole seconds, 1..SET_DURATION_MAX_SECONDS. */
+export function assertDurationSeconds(value: unknown, label = 'durationSeconds'): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > SET_DURATION_MAX_SECONDS
+  ) {
+    throw new ValidationError(
+      `${label} must be an integer between 1 and ${SET_DURATION_MAX_SECONDS}`,
+    );
+  }
+  return value;
+}
+
 /** Builds a new custom exercise (everything validated and normalized). */
 export function buildCustomExercise(
   input: NewExerciseInput,
@@ -100,6 +139,7 @@ export function buildCustomExercise(
     secondaryMuscleGroups: normalizeSecondary(input.secondaryMuscleGroups, muscleGroup),
     equipment: input.equipment === undefined ? undefined : assertEquipment(input.equipment),
     notes: normalizeNotes(input.notes),
+    ...trackingFields(input.trackingType ?? 'reps', input.usesLoad),
     isCustom: true,
     createdAt: fixed.now,
     updatedAt: fixed.now,
@@ -123,8 +163,17 @@ export function patchCustomExercise(
       : patch.secondaryMuscleGroups;
   const equipment = patch.equipment === undefined ? current.equipment : patch.equipment;
   const notes = patch.notes === undefined ? current.notes : patch.notes;
+  const trackingType = patch.trackingType ?? current.trackingType;
+  const usesLoad =
+    patch.usesLoad === undefined
+      ? current.usesLoad
+      : patch.usesLoad === null
+        ? false
+        : patch.usesLoad;
   return compact({
     ...current,
+    usesLoad: undefined,
+    ...trackingFields(trackingType, usesLoad),
     name:
       patch.name === undefined
         ? current.name
@@ -152,7 +201,11 @@ export function cloneWorkout(w: Workout): Workout {
 }
 
 export function cloneWorkoutExercise(w: WorkoutExercise): WorkoutExercise {
-  return { ...w, plannedSetReps: [...w.plannedSetReps] };
+  return {
+    ...w,
+    plannedSetReps: [...w.plannedSetReps],
+    ...(w.plannedSetDurations ? { plannedSetDurations: [...w.plannedSetDurations] } : {}),
+  };
 }
 
 export function assertMuscleGroup(value: unknown): MuscleGroup {
@@ -202,10 +255,21 @@ export function assertSetRepsList(value: unknown): string[] {
 export function assertWorkoutExerciseInput(e: NewWorkoutExerciseInput): void {
   assertNonNegativeInt(e.plannedSets, 'plannedSets');
   assertSetRepsList(e.plannedSetReps);
+  if (e.plannedSetDurations !== undefined) {
+    if (!Array.isArray(e.plannedSetDurations)) {
+      throw new ValidationError('plannedSetDurations must be an array of numbers');
+    }
+    for (const d of e.plannedSetDurations) assertDurationSeconds(d, 'plannedSetDurations[]');
+  }
   if (e.restSeconds !== undefined) assertNonNegativeInt(e.restSeconds, 'restSeconds');
   for (const s of e.sets) {
     if (s.weightKg !== undefined) assertNonNegativeNumber(s.weightKg, 'weightKg');
     if (s.reps !== undefined) assertNonNegativeInt(s.reps, 'reps');
+    if (s.durationSeconds !== undefined) {
+      assertDurationSeconds(s.durationSeconds);
+      if (s.reps !== undefined)
+        throw new ValidationError('a set cannot have reps and durationSeconds');
+    }
   }
 }
 
@@ -226,6 +290,7 @@ export function buildWorkoutExercise(
     plannedSets: input.plannedSets,
     plannedReps: input.plannedReps,
     plannedSetReps: [...input.plannedSetReps],
+    plannedSetDurations: input.plannedSetDurations ? [...input.plannedSetDurations] : undefined,
     restSeconds: input.restSeconds,
     notes: input.notes,
     skipped: false,
@@ -238,6 +303,7 @@ export function buildWorkoutExercise(
       source: 'planned',
       weightKg: s.weightKg,
       reps: s.reps,
+      durationSeconds: s.durationSeconds,
       completed: false,
     }),
   );
@@ -314,16 +380,22 @@ export function assertSameIds(expected: ID[], ordered: ID[], label: string): voi
 }
 
 /** Validated plan fields for a new planned exercise (defaults to 3 × "10", "same"). */
-export function buildPlannedFields(input: NewPlannedExerciseInput): {
+export function buildPlannedFields(
+  input: NewPlannedExerciseInput,
+  trackingType: TrackingType = 'reps',
+): {
   repsMode: PlannedExercise['repsMode'];
   plannedSets: PlannedExercise['plannedSets'];
   restSeconds: number | undefined;
   notes: string | undefined;
 } {
-  const plan = normalizePlan({
-    repsMode: input.repsMode ?? 'same',
-    plannedSets: input.plannedSets ?? defaultPlan().plannedSets,
-  });
+  const plan = normalizePlan(
+    {
+      repsMode: input.repsMode ?? 'same',
+      plannedSets: input.plannedSets ?? defaultPlan(trackingType).plannedSets,
+    },
+    trackingType,
+  );
   return {
     ...plan,
     restSeconds: assertRestSeconds(input.restSeconds),
@@ -338,11 +410,15 @@ export function buildPlannedFields(input: NewPlannedExerciseInput): {
 export function patchPlannedExercise(
   current: PlannedExercise,
   patch: PlannedExercisePatch,
+  trackingType: TrackingType = 'reps',
 ): PlannedExercise {
-  const plan = normalizePlan({
-    repsMode: patch.repsMode ?? current.repsMode,
-    plannedSets: patch.plannedSets ?? current.plannedSets,
-  });
+  const plan = normalizePlan(
+    {
+      repsMode: patch.repsMode ?? current.repsMode,
+      plannedSets: patch.plannedSets ?? current.plannedSets,
+    },
+    trackingType,
+  );
   if (patch.restSeconds !== undefined && patch.restSeconds !== null) {
     assertRestSeconds(patch.restSeconds);
   }
