@@ -1,5 +1,13 @@
 # Progreso
 
+## Regla de consumo vigente (2026-11-28)
+
+`CLAUDE.md` → "Requisitos permanentes" → "Consumo": subagentes siempre con `model` explícito (`sonnet` por
+defecto, `haiku` para lo mecánico, nunca `opus`/`fable`), máximo 2 a la vez, reusar con `SendMessage`, prompts
+cortos, máximo 2 rondas de feedback por PR y una línea de consumo al final de cada tarea.
+
+Subagentes: 0 (tarea hecha por el orquestador).
+
 ## Arreglos: ✓ que borraba una serie, kg vacíos, aviso de descanso y card final (2026-11-25)
 
 Rama `fix/set-swipe`. Qué pasaba y qué cambió está en `docs/DECISIONS.md` (las líneas del 2026-11-25 que
