@@ -47,3 +47,23 @@ Valen para todas las tareas, incluidos los prompts que se les pasan a los subage
   viene de una dependencia de terceros sin arreglo), se documenta en `docs/DECISIONS.md`: cuál es, por qué no
   se puede eliminar y qué haría falta para sacarlo.
 - **Nunca bajar de versión** para esquivar un problema sin anotarlo en `docs/DECISIONS.md`.
+
+### Consumo
+
+El dueño tiene el plan Pro: el costo es un requisito más, como los tests o los warnings.
+
+1. **Subagentes con modelo barato, siempre explícito** (`model` en cada llamada a Agent):
+   `"sonnet"` por defecto (código de front y back); `"haiku"` para lo mecánico (renombres, seed, textos,
+   mover archivos, docs, correr chequeos). Nunca `opus` ni `fable` en un subagente: sin `model` hereda el
+   modelo caro del orquestador.
+2. **Máximo 2 subagentes a la vez.** Si entra en un PR chico, un solo subagente, o el orquestador si son
+   pocas líneas.
+3. **Reusar antes que lanzar:** las correcciones van al mismo subagente con `SendMessage`.
+4. **Prompts cortos y precisos:** archivos a tocar, artboard o sección de `S*` a seguir y definición de
+   terminado. Nada de "leé todo el repo".
+5. **El orquestador no reimplementa:** revisa el diff y corre los chequeos; solo hace arreglos chicos.
+6. **Leer lo justo:** `grep` y solo las partes necesarias; no releer archivos grandes ni el diseño entero.
+   Del canvas, solo las artboards de la tarea.
+7. **Máximo 2 rondas de feedback por PR.** Si no converge, partirlo o arreglarlo el orquestador.
+8. **Reportes breves:** en `PROGRESS.md`, lo necesario para retomar, no un relato.
+9. **Al final de cada tarea**, una línea en `PROGRESS.md` con cuántos subagentes se lanzaron y con qué modelo.
