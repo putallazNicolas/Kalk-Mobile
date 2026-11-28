@@ -176,12 +176,19 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
       'SELECT * FROM workout_exercises ORDER BY id',
     );
     expect(exercises).toEqual(
-      before.exercises.map((row) => ({ ...row, origin: 'planned', plannedExerciseId: null })),
+      before.exercises.map((row) => ({
+        ...row,
+        origin: 'planned',
+        plannedExerciseId: null,
+        plannedSetDurations: null, // v4
+      })),
     );
     const sets = await driver.all<Record<string, unknown>>(
       'SELECT * FROM workout_sets ORDER BY id',
     );
-    expect(sets).toEqual(before.sets.map((row) => ({ ...row, source: 'planned' })));
+    expect(sets).toEqual(
+      before.sets.map((row) => ({ ...row, source: 'planned', durationSeconds: null })), // v4
+    );
     expect(await driver.all('SELECT * FROM settings ORDER BY key')).toEqual(before.settings);
     expect(await driver.all('SELECT * FROM planned_exercises ORDER BY id')).toEqual(before.planned);
   });
@@ -337,7 +344,7 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
   it('exports every old workout as a v3 file', async () => {
     const repos = await createSqliteRepositories(await buildV2Database(), { seed: false });
     const payload = await createDomainServices(repos, { now: clock }).exportAllData();
-    expect(payload.version).toBe(3);
+    expect(payload.version).toBe(4);
     expect(payload.data.workouts.map((w) => [w.id, w.kind, w.name])).toEqual([
       ['w1', 'routine', 'Piernas'],
       ['w2', 'routine', 'Empuje'],

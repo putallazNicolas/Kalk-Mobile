@@ -1,4 +1,4 @@
-import type { BestSet, WorkoutSet } from '../contracts';
+import type { BestSet, BestTimeSet, WorkoutSet } from '../contracts';
 import { epley } from '../utils';
 
 /** A completed set that carries both weight and reps (usable for volume / e1RM). */
@@ -46,6 +46,81 @@ export function maxWeightOf(sets: WorkoutSet[]): number {
 
 export function maxE1rmOf(sets: WorkoutSet[]): number {
   return bestSetOf(sets)?.e1rmKg ?? 0;
+}
+
+/** A completed timed set (S7 §3): it has seconds. */
+export interface TimedSet {
+  durationSeconds: number;
+  weightKg: number;
+}
+
+/** Completed sets that carry seconds. `weightKg` is 0 unless the exercise `usesLoad`. */
+export function timedSetsOf(sets: WorkoutSet[], usesLoad: boolean): TimedSet[] {
+  const result: TimedSet[] = [];
+  for (const s of sets) {
+    if (s.completed && s.durationSeconds !== undefined) {
+      result.push({
+        durationSeconds: s.durationSeconds,
+        weightKg: usesLoad ? (s.weightKg ?? 0) : 0,
+      });
+    }
+  }
+  return result;
+}
+
+/** Σ durationSeconds over completed timed sets. */
+export function timedSecondsOf(sets: WorkoutSet[]): number {
+  return timedSetsOf(sets, false).reduce((sum, s) => sum + s.durationSeconds, 0);
+}
+
+function toBestTimeSet(s: TimedSet, usesLoad: boolean): BestTimeSet {
+  return usesLoad
+    ? { durationSeconds: s.durationSeconds, weightKg: s.weightKg }
+    : { durationSeconds: s.durationSeconds };
+}
+
+/** The longest timed set (ties: heavier). */
+function longestOf(sets: TimedSet[]): TimedSet | undefined {
+  let best: TimedSet | undefined;
+  for (const s of sets) {
+    if (
+      !best ||
+      s.durationSeconds > best.durationSeconds ||
+      (s.durationSeconds === best.durationSeconds && s.weightKg > best.weightKg)
+    ) {
+      best = s;
+    }
+  }
+  return best;
+}
+
+/** Best completed timed set of `sets`: the longest (ties: heavier). */
+export function bestTimeSetOf(sets: WorkoutSet[], usesLoad: boolean): BestTimeSet | undefined {
+  const best = longestOf(timedSetsOf(sets, usesLoad));
+  return best ? toBestTimeSet(best, usesLoad) : undefined;
+}
+
+/**
+ * Time record (S7 §3, G2-3a): a current timed set is a record unless some earlier set has
+ * weight >= and duration >= (without load only the duration counts). Among the record sets the
+ * best one (longest, ties heavier) is returned together with the previous best. Undefined when
+ * there is no earlier timed set or nothing beats the earlier ones.
+ */
+export function timeRecordOf(
+  current: WorkoutSet[],
+  previous: WorkoutSet[],
+  usesLoad: boolean,
+): { record: BestTimeSet; previous: BestTimeSet } | undefined {
+  const before = timedSetsOf(previous, usesLoad);
+  const previousBest = longestOf(before);
+  if (!previousBest) return undefined;
+  const records = timedSetsOf(current, usesLoad).filter(
+    (s) => !before.some((e) => e.weightKg >= s.weightKg && e.durationSeconds >= s.durationSeconds),
+  );
+  const best = longestOf(records);
+  return best
+    ? { record: toBestTimeSet(best, usesLoad), previous: toBestTimeSet(previousBest, usesLoad) }
+    : undefined;
 }
 
 export function durationSeconds(startIso: string, endIso: string): number {

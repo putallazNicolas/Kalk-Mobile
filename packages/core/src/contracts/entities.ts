@@ -56,6 +56,22 @@ export const NAME_MAX_LENGTH = 40;
 /** Max length of a custom exercise name. */
 export const EXERCISE_NAME_MAX_LENGTH = 60;
 
+export const TRACKING_TYPES = ['reps', 'time'] as const;
+/**
+ * How an exercise's sets are logged (design/S7 §3, G2-1c): "reps" (weight × reps, the classic set)
+ * or "time" (seconds, e.g. a plank; optionally with a load when `usesLoad`).
+ */
+export type TrackingType = (typeof TRACKING_TYPES)[number];
+
+/** A done timed set: whole seconds, 1..SET_DURATION_MAX_SECONDS. */
+export const SET_DURATION_MAX_SECONDS = 3600;
+/** Planned duration of a timed set (DurationPicker): 5..600 s, in steps of 5 s (G2-4). */
+export const PLANNED_DURATION_MIN_SECONDS = 5;
+export const PLANNED_DURATION_MAX_SECONDS = 600;
+export const DURATION_STEP_SECONDS = 5;
+/** Target of a timed set that has no plan and no history yet (a new exercise added in the gym). */
+export const DEFAULT_SET_DURATION_SECONDS = 30;
+
 export interface Exercise extends Owned {
   id: ID;
   /** Display name, in Spanish for the seeded catalog (e.g. "Sentadilla"). */
@@ -73,9 +89,15 @@ export interface Exercise extends Owned {
    * workout archives it instead, so history keeps working.
    */
   archived?: boolean;
+  /** "reps" for everything that existed before contracts v4. */
+  trackingType: TrackingType;
+  /**
+   * Only meaningful for "time": the timed set also records a weight (plank with a plate, farmer's
+   * walk). Undefined/false = no KG column. With "reps" the KG column is always there.
+   */
+  usesLoad?: boolean;
   createdAt: ISODateString;
   updatedAt: ISODateString;
-  // (propuesta, NOT in V1 until the owner approves) trackingType?: 'weight_reps' | 'bodyweight_load' | 'time';
   // (propuesta, NOT in V1 until the owner approves) unilateral?: boolean;
 }
 
@@ -110,8 +132,17 @@ export const REST_STEP_SECONDS = 15;
 
 /** One planned set. */
 export interface PlannedSet {
-  /** Free text on purpose: "5", "8-10", "AMRAP". Normalized: trimmed, uppercase, no spaces around "-". */
+  /**
+   * "reps" exercises: free text on purpose ("5", "8-10", "AMRAP"). Normalized: trimmed, uppercase,
+   * no spaces around "-". "time" exercises: always "" (kept as a string so older code and files
+   * keep working; design/S7 §3 "never both").
+   */
   reps: string;
+  /**
+   * "time" exercises only: target seconds, integer PLANNED_DURATION_MIN..MAX_SECONDS, multiple of
+   * DURATION_STEP_SECONDS. Undefined for "reps" exercises.
+   */
+  durationSeconds?: number;
   // Reserved for V4 (per-set load planning). V1 never reads or writes it:
   // load?: PlannedLoad;
 }
@@ -217,6 +248,11 @@ export interface WorkoutExercise {
    * workout in progress. A set added beyond the plan uses the last value as its placeholder.
    */
   plannedSetReps: string[];
+  /**
+   * Snapshot (v4): target seconds per set for "time" exercises, by setIndex, like plannedSetReps.
+   * Undefined for "reps" exercises and for workouts started before v4.
+   */
+  plannedSetDurations?: number[];
   /** Snapshot of PlannedExercise.restSeconds (drives the rest timer; 0 = no timer). */
   restSeconds?: number;
   /** Snapshot of PlannedExercise.notes. */
@@ -232,8 +268,12 @@ export interface WorkoutSet {
   setIndex: number;
   /** "added": created with "+ Serie" during the workout (shows AGREGADA while pending). */
   source: WorkoutItemOrigin;
+  /** "time" exercises: only when the exercise `usesLoad`. */
   weightKg?: number;
+  /** "reps" exercises only (undefined on timed sets). */
   reps?: number;
+  /** "time" exercises only (v4): whole seconds, 1..SET_DURATION_MAX_SECONDS. */
+  durationSeconds?: number;
   completed: boolean;
   completedAt?: ISODateString;
 }

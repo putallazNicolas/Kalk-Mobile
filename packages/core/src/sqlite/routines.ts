@@ -22,10 +22,10 @@ import { newId } from '../utils';
 import type { SqliteContext } from './context';
 import { inTransaction } from './driver';
 import {
+  EXERCISES,
   PLANNED_EXERCISES,
   ROUTINES,
   ROUTINE_DAYS,
-  exists,
   fromRow,
   insertRow,
   selectAll,
@@ -243,10 +243,9 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
         fields: ReturnType<typeof buildPlannedFields>;
       }[] = [];
       for (const input of inputs) {
-        if (!(await exists(db, 'exercises', input.exerciseId))) {
-          throw new NotFoundError('Exercise', input.exerciseId);
-        }
-        rows.push({ input, fields: buildPlannedFields(input) });
+        const exercise = await selectById(db, EXERCISES, input.exerciseId);
+        if (!exercise) throw new NotFoundError('Exercise', input.exerciseId);
+        rows.push({ input, fields: buildPlannedFields(input, exercise.trackingType) });
       }
       return inTransaction(db, async () => {
         const start = (await plannedOf(dayId)).length;
@@ -269,10 +268,10 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async updatePlannedExercise(id, patch) {
       const current = await getPlanned(id);
-      if (patch.exerciseId !== undefined && !(await exists(db, 'exercises', patch.exerciseId))) {
-        throw new NotFoundError('Exercise', patch.exerciseId);
-      }
-      const next = patchPlannedExercise(current, patch);
+      const exerciseId = patch.exerciseId ?? current.exerciseId;
+      const exercise = await selectById(db, EXERCISES, exerciseId);
+      if (!exercise) throw new NotFoundError('Exercise', exerciseId);
+      const next = patchPlannedExercise(current, patch, exercise.trackingType);
       const day = await selectById(db, ROUTINE_DAYS, next.dayId);
       await inTransaction(db, async () => {
         await updateRow(db, PLANNED_EXERCISES, next);

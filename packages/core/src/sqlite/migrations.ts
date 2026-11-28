@@ -1,4 +1,6 @@
+import { LOCAL_USER_ID, type PlannedSet } from '../contracts';
 import { legacyPlan, legacyRestSeconds, legacySetReps } from '../legacy';
+import { convertPlannedSets } from '../trackingConversion';
 import type { SqlDriver } from './driver';
 
 /** A SQL statement, or a function for data conversions that are easier in code than in SQL. */
@@ -84,6 +86,70 @@ async function convertWorkoutExercises(db: SqlDriver): Promise<void> {
  * - `settings` is a key/value table: `restNotifications` falls back to its default 'unasked'.
  * Runs in the same transaction as the `user_version` bump.
  */
+
+/**
+ * v4 (contracts "En el gym"): exercises tracked by time.
+ *
+ * Design (only ADD COLUMN, every new column nullable except `trackingType`, which defaults to
+ * 'reps' so every existing row reads exactly as before; no row is rewritten by the ALTERs):
+ * - `exercises`: ADD `trackingType` (DEFAULT 'reps') and `usesLoad` (NULL).
+ * - `workout_exercises`: ADD `plannedSetDurations` (JSON array of seconds, NULL).
+ * - `workout_sets`: ADD `durationSeconds` (NULL).
+ * Seed v4 (docs/DECISIONS.md), only when the catalog is installed (some `seed-%` exercise exists;
+ * a fresh install gets it from the seed instead): `seed-plank` becomes 'time' and
+ * `seed-farmer-walk` 'time' + usesLoad, each ONLY if it has no workout sets; their planned
+ * exercises (if any) are converted with the same rules as `changeTrackingType` so the plan stays
+ * valid. The five new timed exercises are inserted when missing (by id).
+ */
+const SEED_V4_NEW: [id: string, name: string, group: string, secondary: string | null][] = [
+  ['seed-side-plank', 'Plancha lateral por lado', 'core', null],
+  ['seed-hollow-hold', 'Hollow hold', 'core', null],
+  ['seed-wall-sit', 'Sentadilla isométrica en pared', 'quads', null],
+  ['seed-dead-hang', 'Colgado en barra', 'back', JSON.stringify(['forearms'])],
+  ['seed-l-sit', 'L-sit', 'core', null],
+];
+
+async function applySeedV4(db: SqlDriver): Promise<void> {
+  const installed = await db.first(
+    `SELECT 1 AS one FROM exercises WHERE "id" LIKE 'seed-%' LIMIT 1`,
+  );
+  if (!installed) return;
+  const at = new Date().toISOString();
+  for (const [id, usesLoad] of [
+    ['seed-plank', null],
+    ['seed-farmer-walk', 1],
+  ] as const) {
+    const hasSets = await db.first(
+      `SELECT 1 AS one FROM workout_sets ws JOIN workout_exercises we ON we."id" = ws."workoutExerciseId"
+       WHERE we."exerciseId" = ? LIMIT 1`,
+      [id],
+    );
+    if (hasSets) continue;
+    await db.run(
+      `UPDATE exercises SET "trackingType" = 'time', "usesLoad" = ?, "updatedAt" = ? WHERE "id" = ?`,
+      [usesLoad, at, id],
+    );
+    const planned = await db.all<{ id: string; plannedSets: string }>(
+      'SELECT "id","plannedSets" FROM planned_exercises WHERE "exerciseId" = ?',
+      [id],
+    );
+    for (const row of planned) {
+      const plannedSets = convertPlannedSets(JSON.parse(row.plannedSets) as PlannedSet[], 'time');
+      await db.run('UPDATE planned_exercises SET "plannedSets" = ? WHERE "id" = ?', [
+        JSON.stringify(plannedSets),
+        row.id,
+      ]);
+    }
+  }
+  for (const [id, name, group, secondary] of SEED_V4_NEW) {
+    await db.run(
+      `INSERT OR IGNORE INTO exercises
+         ("id","name","muscleGroup","secondaryMuscleGroups","equipment","trackingType","isCustom","createdAt","updatedAt","ownerId","createdBy")
+       VALUES (?,?,?,?,'bodyweight','time',0,?,?,?,?)`,
+      [id, name, group, secondary, at, at, LOCAL_USER_ID, LOCAL_USER_ID],
+    );
+  }
+}
 
 /**
  * Schema history. Never edit an applied migration: append a new one.
@@ -216,6 +282,16 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE workout_exercises ADD COLUMN "origin" TEXT NOT NULL DEFAULT 'planned'`,
       `ALTER TABLE workout_exercises ADD COLUMN "plannedExerciseId" TEXT`,
       `ALTER TABLE workout_sets ADD COLUMN "source" TEXT NOT NULL DEFAULT 'planned'`,
+    ],
+  },
+  {
+    version: 4,
+    up: [
+      `ALTER TABLE exercises ADD COLUMN "trackingType" TEXT NOT NULL DEFAULT 'reps'`,
+      `ALTER TABLE exercises ADD COLUMN "usesLoad" INTEGER`,
+      `ALTER TABLE workout_exercises ADD COLUMN "plannedSetDurations" TEXT`,
+      `ALTER TABLE workout_sets ADD COLUMN "durationSeconds" INTEGER`,
+      applySeedV4,
     ],
   },
 ];

@@ -1,4 +1,4 @@
-import type { Equipment, MuscleGroup } from '../contracts';
+import type { Equipment, MuscleGroup, TrackingType } from '../contracts';
 
 export interface ExerciseSeedItem {
   /** Stable slug. The stored id is `seed-<key>`. */
@@ -6,9 +6,25 @@ export interface ExerciseSeedItem {
   name: string;
   muscleGroup: MuscleGroup;
   equipment: Equipment;
+  /** Absent = "reps". */
+  trackingType?: TrackingType;
+  /** "time" exercises that also record a weight (Seed v4: the farmer's walk). */
+  usesLoad?: boolean;
+  secondaryMuscleGroups?: MuscleGroup[];
 }
 
 type Row = [key: string, name: string, muscleGroup: MuscleGroup, equipment: Equipment];
+
+/** Exercises that are timed (Seed v4, docs/DECISIONS.md). Everything else is "reps". */
+const TIMED: Record<string, { usesLoad?: boolean; secondaryMuscleGroups?: MuscleGroup[] }> = {
+  plank: {},
+  'farmer-walk': { usesLoad: true },
+  'side-plank': {},
+  'hollow-hold': {},
+  'wall-sit': {},
+  'dead-hang': { secondaryMuscleGroups: ['forearms'] },
+  'l-sit': {},
+};
 
 const ROWS: Row[] = [
   // chest
@@ -29,6 +45,7 @@ const ROWS: Row[] = [
   ['t-bar-row', 'Remo en barra T', 'back', 'barbell'],
   ['deadlift', 'Peso muerto', 'back', 'barbell'],
   ['back-extension', 'Hiperextensiones', 'back', 'bodyweight'],
+  ['dead-hang', 'Colgado en barra', 'back', 'bodyweight'],
   // shoulders
   ['overhead-press', 'Press militar', 'shoulders', 'barbell'],
   ['dumbbell-shoulder-press', 'Press de hombros con mancuernas', 'shoulders', 'dumbbell'],
@@ -62,6 +79,7 @@ const ROWS: Row[] = [
   ['bulgarian-split-squat', 'Sentadilla búlgara', 'quads', 'dumbbell'],
   ['lunge', 'Zancadas', 'quads', 'dumbbell'],
   ['hack-squat', 'Sentadilla hack', 'quads', 'machine'],
+  ['wall-sit', 'Sentadilla isométrica en pared', 'quads', 'bodyweight'],
   // hamstrings
   ['romanian-deadlift', 'Peso muerto rumano', 'hamstrings', 'barbell'],
   ['leg-curl', 'Curl femoral acostado', 'hamstrings', 'machine'],
@@ -79,6 +97,9 @@ const ROWS: Row[] = [
   ['donkey-calf-raise', 'Elevación de talones en prensa', 'calves', 'machine'],
   // core
   ['plank', 'Plancha', 'core', 'bodyweight'],
+  ['side-plank', 'Plancha lateral por lado', 'core', 'bodyweight'],
+  ['hollow-hold', 'Hollow hold', 'core', 'bodyweight'],
+  ['l-sit', 'L-sit', 'core', 'bodyweight'],
   ['crunch', 'Abdominales crunch', 'core', 'bodyweight'],
   ['hanging-leg-raise', 'Elevación de piernas colgado', 'core', 'bodyweight'],
   ['cable-crunch', 'Crunch en polea', 'core', 'cable'],
@@ -99,8 +120,34 @@ const ROWS: Row[] = [
 ];
 
 export const EXERCISE_SEED: readonly ExerciseSeedItem[] = ROWS.map(
-  ([key, name, muscleGroup, equipment]) => ({ key, name, muscleGroup, equipment }),
+  ([key, name, muscleGroup, equipment]): ExerciseSeedItem => {
+    const timed = TIMED[key];
+    return {
+      key,
+      name,
+      muscleGroup,
+      equipment,
+      ...(timed
+        ? {
+            trackingType: 'time' as const,
+            ...(timed.usesLoad ? { usesLoad: true } : {}),
+            ...(timed.secondaryMuscleGroups
+              ? { secondaryMuscleGroups: timed.secondaryMuscleGroups }
+              : {}),
+          }
+        : {}),
+    };
+  },
 );
+
+/** The catalog exercises added in Seed v4 (inserted by migration v4 if missing). */
+export const SEED_V4_ADDED_KEYS = [
+  'side-plank',
+  'hollow-hold',
+  'wall-sit',
+  'dead-hang',
+  'l-sit',
+] as const;
 
 export const SEED_ID_PREFIX = 'seed-';
 

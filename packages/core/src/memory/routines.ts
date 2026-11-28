@@ -234,10 +234,9 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
       const day = getDayRow(dayId);
       // Validate everything before mutating so the call is all-or-nothing.
       const rows = inputs.map((input) => {
-        if (!state.exercises.has(input.exerciseId)) {
-          throw new NotFoundError('Exercise', input.exerciseId);
-        }
-        return { input, fields: buildPlannedFields(input) };
+        const exercise = state.exercises.get(input.exerciseId);
+        if (!exercise) throw new NotFoundError('Exercise', input.exerciseId);
+        return { input, fields: buildPlannedFields(input, exercise.trackingType) };
       });
       const start = plannedOf(dayId).length;
       const created = rows.map(({ input, fields }, i): PlannedExercise => {
@@ -257,10 +256,9 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async updatePlannedExercise(id, patch) {
       const current = getPlanned(id);
-      if (patch.exerciseId !== undefined && !state.exercises.has(patch.exerciseId)) {
-        throw new NotFoundError('Exercise', patch.exerciseId);
-      }
-      const next = patchPlannedExercise(current, patch);
+      const exercise = state.exercises.get(patch.exerciseId ?? current.exerciseId);
+      if (!exercise) throw new NotFoundError('Exercise', patch.exerciseId ?? current.exerciseId);
+      const next = patchPlannedExercise(current, patch, exercise.trackingType);
       state.plannedExercises.set(id, next);
       const day = state.routineDays.get(next.dayId);
       if (day) touch(day.routineId);

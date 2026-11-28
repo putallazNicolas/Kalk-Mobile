@@ -23,6 +23,7 @@ import type {
   Routine,
   RoutineDay,
   Settings,
+  TrackingType,
   Workout,
   WorkoutExercise,
   WorkoutItemOrigin,
@@ -69,6 +70,10 @@ export interface NewExerciseInput {
   secondaryMuscleGroups?: MuscleGroup[];
   equipment?: Equipment;
   notes?: string;
+  /** Defaults to "reps". Changing it on an exercise with history goes through DomainServices.changeTrackingType. */
+  trackingType?: TrackingType;
+  /** Only stored for "time" (false/undefined otherwise). */
+  usesLoad?: boolean;
 }
 
 export interface ExerciseRepo {
@@ -187,10 +192,12 @@ export interface NewWorkoutExerciseInput {
   plannedReps: string;
   /** Planned reps per set (snapshot of PlannedExercise.plannedSets). */
   plannedSetReps: string[];
+  /** Planned seconds per set ("time" exercises, v4). */
+  plannedSetDurations?: number[];
   restSeconds?: number;
   notes?: string;
   /** One entry per set; length is usually plannedSets. Sets are created with source "planned". */
-  sets: { weightKg?: number; reps?: number }[];
+  sets: { weightKg?: number; reps?: number; durationSeconds?: number }[];
 }
 
 export interface NewWorkoutInput {
@@ -214,7 +221,7 @@ export interface ExerciseHistoryEntry {
 }
 
 export type WorkoutSetPatch = Patch<
-  Pick<WorkoutSet, 'weightKg' | 'reps' | 'completed' | 'completedAt'>
+  Pick<WorkoutSet, 'weightKg' | 'reps' | 'durationSeconds' | 'completed' | 'completedAt'>
 >;
 
 export type WorkoutPatch = Patch<

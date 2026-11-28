@@ -69,7 +69,11 @@ export function createExerciseRepo({ state, now }: MemoryContext): ExerciseRepo 
     },
 
     async update(id, patch) {
-      const next = patchCustomExercise(get(id), patch, now());
+      const current = get(id);
+      const next = patchCustomExercise(current, patch, now());
+      if (next.trackingType !== current.trackingType && isUsed(id)) {
+        throw new ValidationError('use changeTrackingType to change an exercise with history');
+      }
       state.exercises.set(id, next);
       return cloneExercise(next);
     },

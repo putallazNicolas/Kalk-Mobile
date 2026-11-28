@@ -1,9 +1,11 @@
 import {
+  DEFAULT_SET_DURATION_SECONDS,
   FREE_WORKOUT_DEFAULT_NAME,
   MAX_PLANNED_SETS,
   NotFoundError,
   ValidationError,
   type CreateDomainServices,
+  type DataSnapshot,
   type DeletionImpactRecord,
   type Exercise,
   type ExerciseProgressPoint,
@@ -13,13 +15,20 @@ import {
   type PlanChanges,
   type PlannedSet,
   type PreviousPerformance,
+  type RecentExercise,
+  type RepeatableFreeWorkout,
+  type TrackingType,
   type WeeklyStat,
   type WorkoutDetail,
+  type WorkoutExercise,
   type WorkoutListItem,
+  type WorkoutSet,
   type WorkoutSummary,
   type WorkoutSummaryExercise,
 } from '../contracts';
 import { summarizePlannedSets } from '../plan';
+import { trackingFields } from '../rules';
+import { convertPlannedSets, repsListToDurations, repsToSeconds } from '../trackingConversion';
 import {
   buildExportPayload,
   importResultOf,
@@ -30,13 +39,74 @@ import { freeWorkoutName } from './muscleRegions';
 import { dayMatchesSnapshot, diffPlan, hasChanges, planChangeItems } from './planChanges';
 import {
   bestSetOf,
+  bestTimeSetOf,
   completedSets,
   durationSeconds,
   maxE1rmOf,
   maxWeightOf,
+  timeRecordOf,
+  timedSecondsOf,
   volumeOf,
   weekStartOf,
 } from './stats';
+
+/** "3 × 10" when every set is the same, "10 · 8 · 6" otherwise. */
+function summarizeList(plannedSets: PlannedSet[]): string {
+  const first = plannedSets[0];
+  const same = plannedSets.every(
+    (p) => p.reps === first?.reps && p.durationSeconds === first?.durationSeconds,
+  );
+  return summarizePlannedSets({ repsMode: same ? 'same' : 'perSet', plannedSets });
+}
+
+/**
+ * Rewrites, in place, everything that depends on how `exercise` is tracked (S7 §4): its planned
+ * sets, the snapshots of its workout exercises and the values of their sets. `exercise` already
+ * has the new `trackingType`.
+ */
+function convertHistory(data: DataSnapshot, exercise: Exercise): void {
+  const to: TrackingType = exercise.trackingType;
+  data.plannedExercises = data.plannedExercises.map((p) =>
+    p.exerciseId === exercise.id ? { ...p, plannedSets: convertPlannedSets(p.plannedSets, to) } : p,
+  );
+  const converted = new Set<ID>();
+  data.workoutExercises = data.workoutExercises.map((we): WorkoutExercise => {
+    if (we.exerciseId !== exercise.id) return we;
+    converted.add(we.id);
+    const { plannedSetDurations, ...rest } = we;
+    if (to === 'time') {
+      const durations = repsListToDurations(we.plannedSetReps);
+      return {
+        ...rest,
+        plannedReps: summarizeList(durations.map((d) => ({ reps: '', durationSeconds: d }))),
+        plannedSetReps: durations.map(() => ''),
+        plannedSetDurations: durations,
+      };
+    }
+    const reps = plannedSetDurations ? plannedSetDurations.map(String) : we.plannedSetReps;
+    return {
+      ...rest,
+      plannedReps: summarizeList(reps.map((r) => ({ reps: r }))),
+      plannedSetReps: reps,
+    };
+  });
+  data.workoutSets = data.workoutSets.map((s): WorkoutSet => {
+    if (!converted.has(s.workoutExerciseId)) return s;
+    const { reps, durationSeconds, weightKg, ...rest } = s;
+    if (to === 'time') {
+      return {
+        ...rest,
+        ...(reps !== undefined ? { durationSeconds: repsToSeconds(reps) } : {}),
+        ...(exercise.usesLoad && weightKg !== undefined ? { weightKg } : {}),
+      };
+    }
+    return {
+      ...rest,
+      ...(weightKg !== undefined ? { weightKg } : {}),
+      ...(durationSeconds !== undefined ? { reps: durationSeconds } : {}),
+    };
+  });
+}
 
 export const createDomainServices: CreateDomainServices = (repos, options = {}) => {
   const clock = options.now ?? (() => new Date());
@@ -68,6 +138,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           setIndex: s.setIndex,
           ...(s.weightKg !== undefined ? { weightKg: s.weightKg } : {}),
           ...(s.reps !== undefined ? { reps: s.reps } : {}),
+          ...(s.durationSeconds !== undefined ? { durationSeconds: s.durationSeconds } : {}),
         })),
       };
     }
@@ -80,6 +151,54 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     return Array.from({ length: count }, (_, i) => {
       const match = prevSets.find((s) => s.setIndex === i) ?? prevSets[prevSets.length - 1];
       return match?.weightKg !== undefined ? { weightKg: match.weightKg } : {};
+    });
+  };
+
+  /**
+   * An exercise added in the gym (G1-1): `setCount` sets (default: as many as its last session
+   * had, 1 if it is new), each prefilled from that session by position; the reps / seconds of that
+   * session become the placeholders (`plannedSetReps` / `plannedSetDurations`).
+   */
+  const addedExerciseInput = async (
+    exercise: Exercise,
+    setCount?: number,
+  ): Promise<NewWorkoutExerciseInput> => {
+    const prevSets = (await getPreviousPerformance(exercise.id))?.sets ?? [];
+    const count = Math.min(Math.max(setCount ?? prevSets.length, 1), MAX_PLANNED_SETS);
+    const previous = Array.from(
+      { length: count },
+      (_, i) => prevSets[i] ?? prevSets[prevSets.length - 1],
+    );
+    const sets = previous.map((p) => (p?.weightKg !== undefined ? { weightKg: p.weightKg } : {}));
+    if (exercise.trackingType === 'time') {
+      const durations = previous.map((p) => p?.durationSeconds ?? DEFAULT_SET_DURATION_SECONDS);
+      return {
+        exerciseId: exercise.id,
+        plannedSets: count,
+        plannedReps: summarizeList(durations.map((d) => ({ reps: '', durationSeconds: d }))),
+        plannedSetReps: durations.map(() => ''),
+        plannedSetDurations: durations,
+        sets,
+      };
+    }
+    const reps = previous.map((p) =>
+      p?.reps !== undefined && p.reps >= 1 ? String(p.reps) : '10',
+    );
+    return {
+      exerciseId: exercise.id,
+      plannedSets: count,
+      plannedReps: summarizeList(reps.map((r) => ({ reps: r }))),
+      plannedSetReps: reps,
+      sets,
+    };
+  };
+
+  const requireExercises = async (ids: ID[]): Promise<Exercise[]> => {
+    const catalog = await exerciseCatalog(ids);
+    return ids.map((id) => {
+      const found = catalog.get(id);
+      if (!found) throw new NotFoundError('Exercise', id);
+      return found;
     });
   };
 
@@ -111,7 +230,22 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         .filter((h) => h.workout.startedAt < detail.startedAt)
         .flatMap((h) => completedSets(h.sets));
       if (previous.length === 0) continue;
-      const exerciseName = catalog.get(exerciseId)?.name ?? '';
+      const exercise = catalog.get(exerciseId);
+      const exerciseName = exercise?.name ?? '';
+      if (exercise?.trackingType === 'time') {
+        const result = timeRecordOf(current, previous, exercise.usesLoad === true);
+        if (result) {
+          personalRecords.push({
+            exerciseId,
+            exerciseName,
+            type: 'time',
+            valueKg: result.record.weightKg ?? 0,
+            durationSeconds: result.record.durationSeconds,
+            previousTime: result.previous,
+          });
+        }
+        continue;
+      }
       const checks = [
         { type: 'weight' as const, now: maxWeightOf(current), before: maxWeightOf(previous) },
         { type: 'e1rm' as const, now: maxE1rmOf(current), before: maxE1rmOf(previous) },
@@ -165,14 +299,23 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         throw new ValidationError('another workout is already in progress');
       }
       const exercises: NewWorkoutExerciseInput[] = [];
+      const catalog = await exerciseCatalog(day.exercises.map((p) => p.exerciseId));
       for (const planned of day.exercises) {
         const plannedSetReps = planned.plannedSets.map((set) => set.reps);
+        const timed = catalog.get(planned.exerciseId)?.trackingType === 'time';
         exercises.push({
           exerciseId: planned.exerciseId,
           plannedExerciseId: planned.id,
           plannedSets: plannedSetReps.length,
           plannedReps: summarizePlannedSets(planned),
           plannedSetReps,
+          ...(timed
+            ? {
+                plannedSetDurations: planned.plannedSets.map(
+                  (set) => set.durationSeconds ?? DEFAULT_SET_DURATION_SECONDS,
+                ),
+              }
+            : {}),
           restSeconds: planned.restSeconds,
           notes: planned.notes,
           sets: await prefilledSets(planned.exerciseId, plannedSetReps.length),
@@ -209,17 +352,117 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     async addExercisesToWorkout(workoutId, exerciseIds, options) {
       await requireInProgress(workoutId);
       const inputs: NewWorkoutExerciseInput[] = [];
-      for (const exerciseId of exerciseIds) {
-        inputs.push({
-          exerciseId,
-          plannedSets: 3,
-          plannedReps: '10',
-          plannedSetReps: ['10', '10', '10'],
-          sets: await prefilledSets(exerciseId, 3),
-        });
+      for (const exercise of await requireExercises(exerciseIds)) {
+        inputs.push(await addedExerciseInput(exercise));
       }
       await repos.workouts.addWorkoutExercises(workoutId, inputs, options);
       return requireWorkout(workoutId);
+    },
+
+    async getRecentExercises(limit) {
+      const count = Math.floor(limit);
+      if (!(count > 0)) return [];
+      const found: RecentExercise[] = [];
+      for (const exercise of await repos.exercises.list()) {
+        const [last] = await repos.workouts.getExerciseHistory(exercise.id, {
+          limit: 1,
+          includeInProgress: true,
+        });
+        if (!last) continue;
+        const done = completedSets(last.sets);
+        found.push({
+          exercise,
+          lastDate: last.workout.startedAt,
+          lastSets: done.map((s) => ({
+            setIndex: s.setIndex,
+            ...(s.weightKg !== undefined ? { weightKg: s.weightKg } : {}),
+            ...(s.reps !== undefined ? { reps: s.reps } : {}),
+            ...(s.durationSeconds !== undefined ? { durationSeconds: s.durationSeconds } : {}),
+          })),
+        });
+      }
+      // Newest first; the exercises come sorted by name, and the sort is stable for equal dates.
+      return found
+        .sort((a, b) => (a.lastDate < b.lastDate ? 1 : a.lastDate > b.lastDate ? -1 : 0))
+        .slice(0, count);
+    },
+
+    async getRepeatableFreeWorkouts(limit) {
+      const count = Math.floor(limit);
+      if (!(count > 0)) return [];
+      const catalog = new Map<ID, Exercise>();
+      const result: RepeatableFreeWorkout[] = [];
+      const pageSize = 20;
+      for (let offset = 0; result.length < count; offset += pageSize) {
+        const page = await repos.workouts.listFinished({ limit: pageSize, offset });
+        for (const workout of page) {
+          if (workout.kind !== 'free' || result.length >= count) continue;
+          const detail = await requireWorkout(workout.id);
+          const items = detail.exercises.filter((e) => !e.skipped && e.sets.length > 0);
+          if (items.length === 0) continue;
+          for (const e of await repos.exercises.getByIds(items.map((i) => i.exerciseId))) {
+            catalog.set(e.id, e);
+          }
+          result.push({
+            workout,
+            exercises: items.map((e) => ({
+              exerciseId: e.exerciseId,
+              exerciseName: catalog.get(e.exerciseId)?.name ?? '',
+              sets: e.sets.length,
+            })),
+          });
+        }
+        if (page.length < pageSize) break;
+      }
+      return result;
+    },
+
+    async repeatFreeWorkout(workoutId, sourceWorkoutId) {
+      const target = await requireInProgress(workoutId);
+      if (target.exercises.length > 0) {
+        throw new ValidationError('the workout already has exercises');
+      }
+      const source = await requireWorkout(sourceWorkoutId);
+      const items = source.exercises.filter((e) => !e.skipped && e.sets.length > 0);
+      const catalog = await requireExercises(items.map((i) => i.exerciseId));
+      const inputs: NewWorkoutExerciseInput[] = [];
+      for (const [i, item] of items.entries()) {
+        const exercise = catalog[i];
+        if (exercise) inputs.push(await addedExerciseInput(exercise, item.sets.length));
+      }
+      await repos.workouts.addWorkoutExercises(workoutId, inputs);
+      return requireWorkout(workoutId);
+    },
+
+    async countCompletedSets(exerciseId) {
+      const history = await repos.workouts.getExerciseHistory(exerciseId, {
+        includeInProgress: true,
+      });
+      return history.reduce((sum, h) => sum + completedSets(h.sets).length, 0);
+    },
+
+    async changeTrackingType(exerciseId, change) {
+      // The catalog cannot be edited through ExerciseRepo, and history has to change together
+      // with the exercise, so the whole thing is one snapshot -> edit -> restore (atomic).
+      const snapshot = await repos.backup.snapshot();
+      const current = snapshot.exercises.find((e) => e.id === exerciseId);
+      if (!current) throw new NotFoundError('Exercise', exerciseId);
+      const converts = change.trackingType !== current.trackingType;
+      const fields = trackingFields(
+        change.trackingType,
+        change.usesLoad ?? (converts ? undefined : current.usesLoad),
+      );
+      if (!converts && fields.usesLoad === current.usesLoad) return current;
+      const next: Exercise = { ...current, updatedAt: nowIso() };
+      delete next.usesLoad;
+      Object.assign(next, fields);
+      const data: DataSnapshot = {
+        ...snapshot,
+        exercises: snapshot.exercises.map((e) => (e.id === exerciseId ? next : e)),
+      };
+      if (converts) convertHistory(data, next);
+      await repos.backup.restore(data);
+      return next;
     },
 
     async getSuggestedNextDay() {
@@ -249,6 +492,9 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       return repos.workouts.updateSet(setId, {
         ...(values.weightKg !== undefined ? { weightKg: values.weightKg } : {}),
         ...(values.reps !== undefined ? { reps: values.reps } : {}),
+        ...(values.durationSeconds !== undefined
+          ? { durationSeconds: values.durationSeconds }
+          : {}),
         completed: true,
         completedAt: nowIso(),
       });
@@ -297,7 +543,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         const sets = planned.plannedSets;
         const plannedSets: PlannedSet[] = Array.from(
           { length: Math.min(change.to, MAX_PLANNED_SETS) },
-          (_, i) => ({ reps: (sets[i] ?? sets[sets.length - 1])?.reps ?? '10' }),
+          (_, i) => ({ ...(sets[i] ?? sets[sets.length - 1] ?? { reps: '10' }) }),
         );
         await repos.routines.updatePlannedExercise(planned.id, { plannedSets });
       }
@@ -306,9 +552,11 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         diff.added.map((a) => ({
           exerciseId: a.exerciseId,
           repsMode: 'same' as const,
-          plannedSets: Array.from({ length: Math.min(a.sets, MAX_PLANNED_SETS) }, () => ({
-            reps: a.reps,
-          })),
+          plannedSets: Array.from({ length: Math.min(a.sets, MAX_PLANNED_SETS) }, (): PlannedSet =>
+            a.durationSeconds !== undefined
+              ? { reps: '', durationSeconds: a.durationSeconds }
+              : { reps: a.reps },
+          ),
         })),
       );
       for (const removed of diff.removed) {
@@ -339,14 +587,19 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         const history = await repos.workouts.getExerciseHistory(exerciseId, {
           excludeWorkoutId: workoutId,
         });
-        const previous = bestSetOf(
-          history.filter((h) => h.workout.startedAt < detail.startedAt).flatMap((h) => h.sets),
-        );
-        impact.push({
-          exerciseId,
-          exerciseName: catalog.get(exerciseId)?.name ?? '',
-          ...(previous ? { previous } : {}),
-        });
+        const earlier = history.filter((h) => h.workout.startedAt < detail.startedAt);
+        const exercise = catalog.get(exerciseId);
+        const exerciseName = exercise?.name ?? '';
+        if (exercise?.trackingType === 'time') {
+          const previousTime = bestTimeSetOf(
+            earlier.flatMap((h) => h.sets),
+            exercise.usesLoad === true,
+          );
+          impact.push({ exerciseId, exerciseName, ...(previousTime ? { previousTime } : {}) });
+          continue;
+        }
+        const previous = bestSetOf(earlier.flatMap((h) => h.sets));
+        impact.push({ exerciseId, exerciseName, ...(previous ? { previous } : {}) });
       }
       return impact;
     },
@@ -359,6 +612,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
       const exercises: WorkoutSummaryExercise[] = workoutExercises.map((we) => {
         const bestSet = bestSetOf(we.sets);
+        const bestTimeSet = bestTimeSetOf(we.sets, catalog.get(we.exerciseId)?.usesLoad === true);
         return {
           workoutExerciseId: we.id,
           exerciseId: we.exerciseId,
@@ -368,6 +622,8 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           volumeKg: volumeOf(we.sets),
           skipped: we.skipped,
           ...(bestSet ? { bestSet } : {}),
+          ...(bestTimeSet ? { bestTimeSet } : {}),
+          durationSecondsTotal: timedSecondsOf(we.sets),
         };
       });
 
@@ -379,6 +635,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         completedSets: completedSets(sets).length,
         totalSets: sets.length,
         volumeKg: volumeOf(sets),
+        timedSecondsTotal: timedSecondsOf(sets),
         exerciseCount: exercises.filter((e) => e.completedSets > 0).length,
         exercises,
         personalRecords,
@@ -404,16 +661,19 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
     async getExerciseProgress(exerciseId) {
       const history = await repos.workouts.getExerciseHistory(exerciseId);
+      const usesLoad = (await repos.exercises.getById(exerciseId))?.usesLoad === true;
       const points: ExerciseProgressPoint[] = [];
       for (const entry of [...history].reverse()) {
         const done = completedSets(entry.sets);
         if (done.length === 0) continue;
+        const bestTimeSet = bestTimeSetOf(done, usesLoad);
         points.push({
           workoutId: entry.workout.id,
           date: entry.workout.startedAt,
           bestWeightKg: maxWeightOf(done),
           bestE1rmKg: maxE1rmOf(done),
           volumeKg: volumeOf(done),
+          ...(bestTimeSet ? { bestTimeSet } : {}),
           sets: done,
         });
       }
@@ -457,9 +717,9 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     },
 
     async importAllData(payload) {
-      const snapshot = parseImportPayload(payload, { seedCreatedAt: nowIso() });
+      const { snapshot, skipped } = parseImportPayload(payload, { seedCreatedAt: nowIso() });
       await repos.backup.restore(snapshot);
-      return importResultOf(snapshot);
+      return importResultOf(snapshot, skipped);
     },
   };
 };

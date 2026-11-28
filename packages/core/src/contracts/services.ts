@@ -11,6 +11,7 @@ import type {
   ISODateString,
   PlanChangeDecision,
   Routine,
+  TrackingType,
   Workout,
   WorkoutSet,
 } from './entities';
@@ -32,6 +33,8 @@ export interface PreviousSet {
   setIndex: number;
   weightKg?: number;
   reps?: number;
+  /** Timed sets (v4). */
+  durationSeconds?: number;
 }
 
 export interface PreviousPerformance {
@@ -48,16 +51,35 @@ export interface BestSet {
   e1rmKg: number;
 }
 
-export type PersonalRecordType = 'weight' | 'e1rm';
+/**
+ * Best timed set (design/S7 §3). Without load: the longest. With load (G2-3a): a set beats another
+ * only with ≥ weight and ≥ time and at least one of them greater; among non-dominated sets the
+ * "best" one shown is the longest (ties: heavier).
+ */
+export interface BestTimeSet {
+  durationSeconds: number;
+  /** Only for exercises that `usesLoad`. */
+  weightKg?: number;
+}
+
+/** "time" (v4): a timed set no earlier set beats (S7 §3, G2-3a). */
+export type PersonalRecordType = 'weight' | 'e1rm' | 'time';
 
 export interface PersonalRecord {
   exerciseId: ID;
   exerciseName: string;
   type: PersonalRecordType;
-  /** New best, in kg. */
+  /**
+   * New best, in kg. For type "time": the weight of the record set (0 when the exercise has no
+   * load), so older readers keep a number.
+   */
   valueKg: number;
   /** Previous best in kg, undefined if this is the first time the exercise is logged. */
   previousKg?: number;
+  /** Type "time" only: the record set's seconds. */
+  durationSeconds?: number;
+  /** Type "time" only: the previous best timed set (the longest earlier one). */
+  previousTime?: BestTimeSet;
 }
 
 export interface WorkoutSummaryExercise {
@@ -70,6 +92,10 @@ export interface WorkoutSummaryExercise {
   skipped: boolean;
   /** Completed set with the highest e1RM (ties: heavier weight). Undefined if none. */
   bestSet?: BestSet;
+  /** "time" exercises (v4): the best completed timed set. */
+  bestTimeSet?: BestTimeSet;
+  /** "time" exercises (v4): Σ durationSeconds of completed sets. */
+  durationSecondsTotal: number;
 }
 
 export interface WorkoutSummary {
@@ -78,8 +104,10 @@ export interface WorkoutSummary {
   durationSeconds: number;
   completedSets: number;
   totalSets: number;
-  /** Σ weightKg × reps over completed sets with both values. */
+  /** Σ weightKg × reps over completed sets with both values (timed sets never count, S7 §3). */
   volumeKg: number;
+  /** "En series por tiempo" (v4): Σ durationSeconds of completed timed sets. */
+  timedSecondsTotal: number;
   /** Exercises with at least one completed set. */
   exerciseCount: number;
   exercises: WorkoutSummaryExercise[];
@@ -100,9 +128,13 @@ export interface WorkoutListItem {
 export interface ExerciseProgressPoint {
   workoutId: ID;
   date: ISODateString;
+  /** 0 for "time" exercises. */
   bestWeightKg: number;
+  /** 0 for "time" exercises. */
   bestE1rmKg: number;
   volumeKg: number;
+  /** "time" exercises (v4): the best timed set of that session (one line in Progreso, G2). */
+  bestTimeSet?: BestTimeSet;
   /** Completed sets of that session, for the history list. */
   sets: WorkoutSet[];
 }
@@ -121,9 +153,12 @@ export const EXPORT_FORMAT = 'gym-app-export';
  * v3 (Flexibilidad): Workout has kind, name (was dayNameSnapshot), planSnapshot,
  * planChangeDecision; WorkoutExercise has origin + plannedExerciseId; WorkoutSet has source;
  * Settings has restNotifications. Soft-deleted workouts are not exported.
- * importAllData still accepts v1 and v2 files and converts them.
+ * v4 (En el gym): Exercise has trackingType + usesLoad; PlannedSet has durationSeconds;
+ * WorkoutExercise has plannedSetDurations; WorkoutSet has durationSeconds. Older files import with
+ * trackingType "reps" and no durations. An invalid row is reported and skipped (S7 §4).
+ * importAllData still accepts v1, v2 and v3 files and converts them.
  */
-export const EXPORT_VERSION = 3;
+export const EXPORT_VERSION = 4;
 
 export interface ExportPayload {
   format: typeof EXPORT_FORMAT;
@@ -162,12 +197,32 @@ export interface DeletionImpactRecord {
   exerciseName: string;
   /** The best set excluding that workout; undefined if there was no earlier history. */
   previous?: BestSet;
+  /** "time" exercises (v4): the best timed set excluding that workout. */
+  previousTime?: BestTimeSet;
 }
 
 export interface ImportResult {
   exercises: number;
   routines: number;
   workouts: number;
+  /** v4: rows that failed validation and were skipped, as short messages (S7 §4). */
+  skipped?: string[];
+}
+
+/** One row of "Recientes" in the QuickAddSheet (design/S7 §2-3, RecentExerciseRow). */
+export interface RecentExercise {
+  exercise: Exercise;
+  /** startedAt of the last non-deleted workout that included it. */
+  lastDate: ISODateString;
+  /** Completed sets of that session ("3 × 10 · 30 kg" / "3 × 0:45"). */
+  lastSets: PreviousSet[];
+}
+
+/** One option of "Repetir un entreno libre" (RepeatFreeWorkoutRow). */
+export interface RepeatableFreeWorkout {
+  workout: Workout;
+  /** In order, with the number of sets each had. */
+  exercises: { exerciseId: ID; exerciseName: string; sets: number }[];
 }
 
 export interface DomainServices {
@@ -186,7 +241,10 @@ export interface DomainServices {
   startFreeWorkout(): Promise<WorkoutDetail>;
   /**
    * Adds exercises to a workout in progress right after the current one (`afterOrder`, end when
-   * undefined): origin "added", 3 sets prefilled from the previous performance, plan "10".
+   * undefined): origin "added". G1-1 (v4): as many sets as the last non-deleted session with that
+   * exercise had (1 if it is new), each prefilled from that session (weightKg; reps go to
+   * plannedSetReps as placeholders, durations to plannedSetDurations). New exercise: plan "10"
+   * ("reps") or DEFAULT_SET_DURATION_SECONDS ("time").
    */
   addExercisesToWorkout(
     workoutId: ID,
@@ -205,7 +263,36 @@ export interface DomainServices {
     options?: { excludeWorkoutId?: ID },
   ): Promise<PreviousPerformance | null>;
   /** Saves values and marks the set completed (completedAt = now). */
-  completeSet(setId: ID, values: { weightKg?: number; reps?: number }): Promise<WorkoutSet>;
+  completeSet(
+    setId: ID,
+    values: { weightKg?: number; reps?: number; durationSeconds?: number },
+  ): Promise<WorkoutSet>;
+  /**
+   * Up to `limit` (8 in the app) exercises of non-deleted workouts, by the date of their last
+   * workout, newest first (archived ones excluded). Includes the workout in progress.
+   */
+  getRecentExercises(limit: number): Promise<RecentExercise[]>;
+  /** The last `limit` (2 in the app) finished free workouts with at least one exercise. */
+  getRepeatableFreeWorkouts(limit: number): Promise<RepeatableFreeWorkout[]>;
+  /**
+   * "Repetir un entreno libre" (G1-3): adds the source workout's exercises, in order, to the empty
+   * free workout in progress, each with the number of sets it had (values prefilled like
+   * addExercisesToWorkout). Rejects with ValidationError if the target already has exercises.
+   */
+  repeatFreeWorkout(workoutId: ID, sourceWorkoutId: ID): Promise<WorkoutDetail>;
+  /** Completed sets of an exercise in non-deleted workouts (for the conversion dialog, S7 §4). */
+  countCompletedSets(exerciseId: ID): Promise<number>;
+  /**
+   * Changes how an exercise is logged (custom or catalog). With history, the conversion of S7 §4:
+   * "reps" → "time" moves each set's reps to durationSeconds (clamped to 1..3600) and planned reps
+   * that are a plain number to durationSeconds (rounded to the 5 s step, clamped to 5..600; else
+   * DEFAULT_SET_DURATION_SECONDS); "time" → "reps" moves seconds to reps and planned durations to
+   * reps strings. Only `usesLoad` changing never converts. The workout in progress is converted too.
+   */
+  changeTrackingType(
+    exerciseId: ID,
+    change: { trackingType: TrackingType; usesLoad?: boolean },
+  ): Promise<Exercise>;
   /** Marks a set as not completed again (keeps values). */
   uncompleteSet(setId: ID): Promise<WorkoutSet>;
   /**

@@ -26,6 +26,12 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
     if (!found.isCustom) throw new ValidationError(`catalog exercises cannot be ${action}`);
     return found;
   };
+  const isUsed = async (id: string): Promise<boolean> =>
+    (await db.first(
+      `SELECT 1 AS one FROM planned_exercises WHERE "exerciseId" = ?
+       UNION ALL SELECT 1 FROM workout_exercises WHERE "exerciseId" = ? LIMIT 1`,
+      [id, id],
+    )) !== null;
   const archive = async (current: Exercise): Promise<Exercise> => {
     const next: Exercise = { ...current, archived: true, updatedAt: now() };
     await updateRow(db, EXERCISES, next);
@@ -65,7 +71,11 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
     },
 
     async update(id, patch) {
-      const next = patchCustomExercise(await get(id), patch, now());
+      const current = await get(id);
+      const next = patchCustomExercise(current, patch, now());
+      if (next.trackingType !== current.trackingType && (await isUsed(id))) {
+        throw new ValidationError('use changeTrackingType to change an exercise with history');
+      }
       await updateRow(db, EXERCISES, next);
       return next;
     },
@@ -76,12 +86,7 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
 
     async delete(id) {
       const current = await getCustom(id, 'deleted');
-      const used = await db.first(
-        `SELECT 1 AS one FROM planned_exercises WHERE "exerciseId" = ?
-         UNION ALL SELECT 1 FROM workout_exercises WHERE "exerciseId" = ? LIMIT 1`,
-        [id, id],
-      );
-      if (used) {
+      if (await isUsed(id)) {
         await archive(current);
         return 'archived';
       }

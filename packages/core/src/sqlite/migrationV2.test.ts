@@ -198,6 +198,7 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
       id: 'custom-1',
       name: 'Mi curl',
       muscleGroup: 'biceps',
+      trackingType: 'reps',
       isCustom: true,
       createdAt: '2026-02-01T09:00:00.000Z',
       updatedAt: '2026-02-01T09:00:00.000Z',
@@ -222,8 +223,9 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
     expect(workoutsNow).toMatchObject(before.workouts);
     const setsNow = await driver.all('SELECT * FROM workout_sets ORDER BY id');
     expect(setsNow).toMatchObject(before.sets);
+    // + the five timed exercises that migration v4 adds to an installed catalog
     expect(await driver.all('SELECT * FROM exercises ORDER BY id')).toHaveLength(
-      before.exercises.length,
+      before.exercises.length + 5,
     );
     expect(await driver.all('SELECT * FROM planned_exercises')).toHaveLength(5);
   });

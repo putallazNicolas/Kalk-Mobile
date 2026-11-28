@@ -6,6 +6,8 @@ import {
   MUSCLE_GROUPS,
   PLAN_CHANGE_DECISIONS,
   REST_NOTIFICATION_STATES,
+  SET_DURATION_MAX_SECONDS,
+  TRACKING_TYPES,
   WORKOUT_ITEM_ORIGINS,
   WORKOUT_KINDS,
   ValidationError,
@@ -15,6 +17,8 @@ import {
   type ImportResult,
   type PlanSnapshotItem,
   type Settings,
+  type TrackingType,
+  type WorkoutSet,
 } from '../contracts';
 import { buildSeedExercises } from '../memory';
 import { assertRestSeconds, normalizePlan } from '../plan';
@@ -22,6 +26,9 @@ import { assertSetRepsList, normalizeSecondary } from '../rules';
 import { migrateExportPayload } from './exportMigrations';
 
 type Row = Record<string, unknown>;
+
+/** A row that is left out of the import (reported in `ImportResult.skipped`), not an abort. */
+class SkippedRow extends Error {}
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -132,21 +139,33 @@ function readTable<T extends { id: string }>(
   data: Row,
   table: string,
   read: (r: RowReader, index: number) => T,
+  skipped: string[] = [],
 ): T[] {
   const rows = data[table];
   if (!Array.isArray(rows)) throw new ValidationError(`data.${table}: must be an array`);
   const seen = new Set<string>();
-  return rows.map((raw: unknown, index) => {
+  const result: T[] = [];
+  rows.forEach((raw: unknown, index) => {
     const where = `${table}[${index}]`;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
       throw new ValidationError(`${where}: must be an object`);
     }
     const reader = new RowReader(raw as Row, where);
-    const entity = clean(read(reader, index));
+    let entity: T;
+    try {
+      entity = clean(read(reader, index));
+    } catch (error) {
+      if (error instanceof SkippedRow) {
+        skipped.push(`${where}: ${error.message}`);
+        return;
+      }
+      throw error;
+    }
     if (seen.has(entity.id)) throw new ValidationError(`${where}.id: duplicate id "${entity.id}"`);
     seen.add(entity.id);
-    return entity;
+    result.push(entity);
   });
+  return result;
 }
 
 function requireRef(ids: Set<string>, id: string, where: string, field: string, target: string) {
@@ -170,6 +189,48 @@ function readPlanSnapshot(value: unknown): PlanSnapshotItem[] | undefined {
       sets: r.int('sets', 0),
     };
   });
+}
+
+/** Renumbers `setIndex` 0..n-1 per workout exercise following the current index order. */
+function closeSetIndexGaps(sets: WorkoutSet[]): WorkoutSet[] {
+  const indexes = new Map<string, number[]>();
+  for (const s of sets) {
+    indexes.set(s.workoutExerciseId, [...(indexes.get(s.workoutExerciseId) ?? []), s.setIndex]);
+  }
+  return sets.map((s) => {
+    const setIndex = [...(indexes.get(s.workoutExerciseId) ?? [])]
+      .sort((a, b) => a - b)
+      .indexOf(s.setIndex);
+    return setIndex === s.setIndex || setIndex < 0 ? s : { ...s, setIndex };
+  });
+}
+
+/** `plannedSetDurations` of a workout snapshot: whole seconds. */
+function readDurationList(value: unknown): number[] | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (v) => typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > SET_DURATION_MAX_SECONDS,
+    )
+  ) {
+    throw new ValidationError(
+      `must be an array of integers between 1 and ${SET_DURATION_MAX_SECONDS}`,
+    );
+  }
+  return value as number[];
+}
+
+/** A set's seconds; one out of 1..3600 (or not an integer) skips the row instead of aborting. */
+function readSetDuration(r: RowReader): number | undefined {
+  const v = r.raw('durationSeconds');
+  if (v === undefined) return undefined;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > SET_DURATION_MAX_SECONDS) {
+    throw new SkippedRow(
+      `durationSeconds must be an integer between 1 and ${SET_DURATION_MAX_SECONDS}`,
+    );
+  }
+  return v;
 }
 
 function readSettings(raw: unknown): Settings {
@@ -205,6 +266,18 @@ export interface ValidateOptions {
  *   predates a catalog update (or was hand-trimmed) never leaves the user without the catalog.
  */
 export function validateSnapshot(rawData: unknown, options: ValidateOptions): DataSnapshot {
+  return validateSnapshotWithSkipped(rawData, options).snapshot;
+}
+
+/**
+ * Like `validateSnapshot`, and also returns the rows that were left out instead of aborting
+ * (S7 §4): sets that do not fit their exercise's tracking type or whose duration is out of range.
+ */
+export function validateSnapshotWithSkipped(
+  rawData: unknown,
+  options: ValidateOptions,
+): { snapshot: DataSnapshot; skipped: string[] } {
+  const skipped: string[] = [];
   if (typeof rawData !== 'object' || rawData === null || Array.isArray(rawData)) {
     throw new ValidationError('data: must be an object');
   }
@@ -212,6 +285,7 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
 
   const exercises = readTable<Exercise>(data, 'exercises', (r) => {
     const muscleGroup = r.oneOf('muscleGroup', MUSCLE_GROUPS);
+    const trackingType = r.optOneOf('trackingType', TRACKING_TYPES) ?? 'reps';
     return {
       id: r.string('id'),
       name: r.string('name'),
@@ -221,6 +295,9 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
       ),
       equipment: r.optOneOf('equipment', EQUIPMENT),
       notes: r.optString('notes'),
+      trackingType,
+      // Only "time" exercises can add a weight; false is the same as absent.
+      usesLoad: trackingType === 'time' && r.optBool('usesLoad') === true ? true : undefined,
       isCustom: r.bool('isCustom'),
       archived: r.optBool('archived'),
       createdAt: r.iso('createdAt'),
@@ -234,6 +311,7 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
     if (!present.has(seed.id)) exercises.push(seed);
   }
   const exerciseIds = new Set(exercises.map((e) => e.id));
+  const trackingOf = new Map<string, TrackingType>(exercises.map((e) => [e.id, e.trackingType]));
 
   const routines = readTable(data, 'routines', (r) => ({
     id: r.string('id'),
@@ -268,13 +346,17 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
   const dayIds = new Set(routineDays.map((d) => d.id));
 
   const plannedExercises = readTable(data, 'plannedExercises', (r, i) => {
+    const exerciseId = r.string('exerciseId');
     const p = {
       id: r.string('id'),
       dayId: r.string('dayId'),
-      exerciseId: r.string('exerciseId'),
+      exerciseId,
       order: r.int('order', 0),
       ...r.nested('plannedSets', () =>
-        normalizePlan({ repsMode: r.raw('repsMode'), plannedSets: r.raw('plannedSets') }),
+        normalizePlan(
+          { repsMode: r.raw('repsMode'), plannedSets: r.raw('plannedSets') },
+          trackingOf.get(exerciseId),
+        ),
       ),
       restSeconds: r.nested('restSeconds', () => assertRestSeconds(r.raw('restSeconds'))),
       notes: r.optString('notes'),
@@ -317,6 +399,7 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
       plannedSets: r.int('plannedSets', 0),
       plannedReps: r.string('plannedReps', { allowEmpty: true }),
       plannedSetReps: r.nested('plannedSetReps', assertSetRepsList),
+      plannedSetDurations: r.nested('plannedSetDurations', readDurationList),
       restSeconds: r.optInt('restSeconds', 0),
       notes: r.optString('notes'),
       skipped: r.bool('skipped'),
@@ -326,44 +409,69 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
     return we;
   });
   const workoutExerciseIds = new Set(workoutExercises.map((w) => w.id));
+  const exerciseOfWorkoutExercise = new Map(workoutExercises.map((w) => [w.id, w.exerciseId]));
 
-  const workoutSets = readTable(data, 'workoutSets', (r, i) => {
-    const s = {
-      id: r.string('id'),
-      workoutExerciseId: r.string('workoutExerciseId'),
-      setIndex: r.int('setIndex', 0),
-      source: r.oneOf('source', WORKOUT_ITEM_ORIGINS),
-      weightKg: r.optNumber('weightKg', 0),
-      reps: r.optInt('reps', 0),
-      completed: r.bool('completed'),
-      completedAt: r.optIso('completedAt'),
-    };
-    requireRef(
-      workoutExerciseIds,
-      s.workoutExerciseId,
-      `workoutSets[${i}]`,
-      'workoutExerciseId',
-      'workout exercise',
-    );
-    return s;
-  });
+  const rowCount = Array.isArray(data.workoutSets) ? data.workoutSets.length : 0;
+  const setRows = readTable(
+    data,
+    'workoutSets',
+    (r, i) => {
+      const s: WorkoutSet = {
+        id: r.string('id'),
+        workoutExerciseId: r.string('workoutExerciseId'),
+        setIndex: r.int('setIndex', 0),
+        source: r.oneOf('source', WORKOUT_ITEM_ORIGINS),
+        weightKg: r.optNumber('weightKg', 0),
+        reps: r.optInt('reps', 0),
+        durationSeconds: readSetDuration(r),
+        completed: r.bool('completed'),
+        completedAt: r.optIso('completedAt'),
+      };
+      requireRef(
+        workoutExerciseIds,
+        s.workoutExerciseId,
+        `workoutSets[${i}]`,
+        'workoutExerciseId',
+        'workout exercise',
+      );
+      const type = trackingOf.get(exerciseOfWorkoutExercise.get(s.workoutExerciseId) ?? '');
+      if (type === 'time') {
+        if (s.reps !== undefined) throw new SkippedRow('a timed set cannot have reps');
+        if (s.completed && s.durationSeconds === undefined) {
+          throw new SkippedRow('a completed timed set needs durationSeconds');
+        }
+      } else if (s.durationSeconds !== undefined) {
+        throw new SkippedRow('a set of a reps exercise cannot have durationSeconds');
+      }
+      return s;
+    },
+    skipped,
+  );
+  // Skipped sets leave holes in setIndex: close them, keeping the file's order of rows.
+  const workoutSets = setRows.length === rowCount ? setRows : closeSetIndexGaps(setRows);
 
   return {
-    exercises,
-    routines,
-    routineDays,
-    plannedExercises,
-    workouts,
-    workoutExercises,
-    workoutSets,
-    settings: readSettings(data.settings),
+    snapshot: {
+      exercises,
+      routines,
+      routineDays,
+      plannedExercises,
+      workouts,
+      workoutExercises,
+      workoutSets,
+      settings: readSettings(data.settings),
+    },
+    skipped,
   };
 }
 
 /** Full pipeline: envelope check + version migration + row validation. */
-export function parseImportPayload(payload: unknown, options: ValidateOptions): DataSnapshot {
+export function parseImportPayload(
+  payload: unknown,
+  options: ValidateOptions,
+): { snapshot: DataSnapshot; skipped: string[] } {
   const migrated = migrateExportPayload(payload);
-  return validateSnapshot(migrated.data, options);
+  return validateSnapshotWithSkipped(migrated.data, options);
 }
 
 /** Tombstones (soft-deleted workouts) stay on the device: the file has neither them nor their rows. */
@@ -390,11 +498,12 @@ export function buildExportPayload(
   };
 }
 
-export function importResultOf(snapshot: DataSnapshot): ImportResult {
+export function importResultOf(snapshot: DataSnapshot, skipped: string[] = []): ImportResult {
   return {
     exercises: snapshot.exercises.length,
     routines: snapshot.routines.length,
     workouts: snapshot.workouts.length,
+    ...(skipped.length > 0 ? { skipped } : {}),
   };
 }
 

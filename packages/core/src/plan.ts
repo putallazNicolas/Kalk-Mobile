@@ -3,15 +3,34 @@
  * UI so every layer applies the same rules.
  */
 import {
+  DEFAULT_SET_DURATION_SECONDS,
+  DURATION_STEP_SECONDS,
   MAX_PLANNED_SETS,
   MAX_REST_SECONDS,
+  PLANNED_DURATION_MAX_SECONDS,
+  PLANNED_DURATION_MIN_SECONDS,
   REPS_MODES,
   REST_STEP_SECONDS,
   ValidationError,
   type PlannedExercise,
   type PlannedSet,
   type RepsMode,
+  type TrackingType,
 } from './contracts';
+
+/** "0:45", "1:30", "12:05": whole seconds as m:ss. */
+export function formatDurationLabel(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const s = total % 60;
+  return `${Math.floor(total / 60)}:${s < 10 ? '0' : ''}${s}`;
+}
+
+/** A target duration for a planned set: rounded to the 5 s step and clamped to 5..600. */
+export function clampPlannedDuration(seconds: number): number {
+  if (!Number.isFinite(seconds)) return DEFAULT_SET_DURATION_SECONDS;
+  const rounded = Math.round(seconds / DURATION_STEP_SECONDS) * DURATION_STEP_SECONDS;
+  return Math.min(Math.max(rounded, PLANNED_DURATION_MIN_SECONDS), PLANNED_DURATION_MAX_SECONDS);
+}
 
 /**
  * Normalizes a reps string: trimmed, uppercase, inner spaces collapsed and no spaces around "-"
@@ -45,8 +64,11 @@ export function summarizePlannedSets(
 ): string {
   const { repsMode, plannedSets } = plan;
   if (plannedSets.length === 0) return '';
-  if (repsMode === 'same') return `${plannedSets.length} × ${plannedSets[0]?.reps ?? ''}`;
-  return plannedSets.map((s) => s.reps).join(' · ');
+  // Timed sets show their duration ("3 × 0:45") where reps sets show their reps.
+  const label = (s: PlannedSet | undefined): string =>
+    s?.durationSeconds !== undefined ? formatDurationLabel(s.durationSeconds) : (s?.reps ?? '');
+  if (repsMode === 'same') return `${plannedSets.length} × ${label(plannedSets[0])}`;
+  return plannedSets.map(label).join(' · ');
 }
 
 /**
@@ -86,7 +108,10 @@ export interface NormalizedPlan {
  * dropped). Throws ValidationError unless: repsMode is known, there are 1..MAX_PLANNED_SETS sets,
  * every `reps` is non-empty after normalization and, with "same", all of them are equal.
  */
-export function normalizePlan(plan: { repsMode: unknown; plannedSets: unknown }): NormalizedPlan {
+export function normalizePlan(
+  plan: { repsMode: unknown; plannedSets: unknown },
+  trackingType: TrackingType = 'reps',
+): NormalizedPlan {
   const { repsMode, plannedSets } = plan;
   if (!REPS_MODES.includes(repsMode as RepsMode)) {
     throw new ValidationError(`invalid repsMode: ${String(repsMode)}`);
@@ -99,19 +124,48 @@ export function normalizePlan(plan: { repsMode: unknown; plannedSets: unknown })
     throw new ValidationError(`plannedSets must have between 1 and ${MAX_PLANNED_SETS} sets`);
   }
   const normalized = (plannedSets as unknown[]).map((set): PlannedSet => {
-    const reps = (set as { reps?: unknown } | null)?.reps;
+    const { reps, durationSeconds } = (set ?? {}) as { reps?: unknown; durationSeconds?: unknown };
+    if (trackingType === 'time') {
+      // "time" exercises: reps is "" and the target is a duration, never both (S7 §3).
+      if (reps !== undefined && (typeof reps !== 'string' || reps.trim() !== '')) {
+        throw new ValidationError('a timed planned set cannot have reps');
+      }
+      if (
+        typeof durationSeconds !== 'number' ||
+        !Number.isInteger(durationSeconds) ||
+        durationSeconds < PLANNED_DURATION_MIN_SECONDS ||
+        durationSeconds > PLANNED_DURATION_MAX_SECONDS ||
+        durationSeconds % DURATION_STEP_SECONDS !== 0
+      ) {
+        throw new ValidationError(
+          `durationSeconds must be an integer between ${PLANNED_DURATION_MIN_SECONDS} and ${PLANNED_DURATION_MAX_SECONDS}, in steps of ${DURATION_STEP_SECONDS}`,
+        );
+      }
+      return { reps: '', durationSeconds };
+    }
+    if (durationSeconds !== undefined) {
+      throw new ValidationError('a planned set of a reps exercise cannot have durationSeconds');
+    }
     if (typeof reps !== 'string' || normalizeReps(reps) === '') {
       throw new ValidationError('every planned set needs non-empty reps');
     }
     return { reps: normalizeReps(reps) };
   });
-  if (repsMode === 'same' && normalized.some((s) => s.reps !== normalized[0]?.reps)) {
+  const first = normalized[0];
+  if (
+    repsMode === 'same' &&
+    normalized.some((s) => s.reps !== first?.reps || s.durationSeconds !== first?.durationSeconds)
+  ) {
     throw new ValidationError('with repsMode "same" every set must have the same reps');
   }
   return { repsMode: repsMode as RepsMode, plannedSets: normalized };
 }
 
-/** Default plan: 3 sets of "10", the same for all. */
-export function defaultPlan(): NormalizedPlan {
+/** Default plan: 3 sets of "10" (3 × 0:30 for a timed exercise), the same for all. */
+export function defaultPlan(trackingType: TrackingType = 'reps'): NormalizedPlan {
+  if (trackingType === 'time') {
+    const set = (): PlannedSet => ({ reps: '', durationSeconds: DEFAULT_SET_DURATION_SECONDS });
+    return { repsMode: 'same', plannedSets: [set(), set(), set()] };
+  }
   return { repsMode: 'same', plannedSets: [{ reps: '10' }, { reps: '10' }, { reps: '10' }] };
 }

@@ -21,6 +21,11 @@ export function buildSeedExercises(createdAt: string): Exercise[] {
     name: item.name,
     muscleGroup: item.muscleGroup,
     equipment: item.equipment,
+    ...(item.secondaryMuscleGroups
+      ? { secondaryMuscleGroups: [...item.secondaryMuscleGroups] }
+      : {}),
+    trackingType: item.trackingType ?? 'reps',
+    ...(item.usesLoad ? { usesLoad: true } : {}),
     isCustom: false,
     createdAt,
     updatedAt: createdAt,

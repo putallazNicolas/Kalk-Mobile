@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas para el gym</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+pre,code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+code{color:#F4F4F2;font-size:12.5px}
+</style>
+</helmet>
+<div style="width:1100px;height:4500px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S7 · AGREGAR EN EL GYM Y EJERCICIOS POR TIEMPO · PARA EL DESARROLLADOR · APROBADO 28 NOV</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas para el gym</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en G1 y G2, prototipo en G3. Se apoya en S1 a S6: tokens, componentes, hojas, toasts, navegación A y las decisiones de flexibilidad.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 28 NOV 2026</span><b style="color:#F4F4F2">G1: 1b · 2a · 3a · 4a · G2: 1c · 2A · 3a · 4 (±5 s).</b> Es lo que se implementa. La variante B de G2 (cargar el tiempo solo a mano) queda descartada, aunque el <code>TimeInput</code> sigue para corregir. La referencia visual es G1 (propuesta) y G2. El comportamiento se puede probar en G3.</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">1 · DECISIONES (ELEGIDAS EL 28 NOV)</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G1-1</b><b>Series al agregar</b><span style="color:#C9C9CC">(a) siempre una · (b) las de la última vez, o una si es nuevo · (c) elegir en el mismo paso</span><span><b style="color:#FF5B1F">(b)</b> Cero decisiones entre series.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G1-2</b><b>Buscador</b><span style="color:#C9C9CC">(a) enfocado, con el teclado abierto · (b) recientes primero, teclado al tocar</span><span><b style="color:#FF5B1F">(a)</b> Entran 3 o 4 recientes arriba del teclado.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G1-3</b><b>Arranque del entreno libre</b><span style="color:#C9C9CC">(a) con la hoja abierta y «Repetir un entreno libre» · (b) la pantalla vacía de S6</span><span><b style="color:#FF5B1F">(a)</b> La pantalla vacía tenía una sola acción.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G1-4</b><b>Crear sin salir</b><span style="color:#C9C9CC">(a) mini paso dentro de la hoja · (b) abrir Crear ejercicio</span><span><b style="color:#FF5B1F">(a)</b> El nombre ya está escrito.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G2-1</b><b>Tipos de registro</b><span style="color:#C9C9CC">(a) Reps / Tiempo · (b) Reps / Tiempo / Peso + tiempo · (c) Reps / Tiempo, y en Tiempo un «Suma peso» opcional</span><span><b style="color:#FF5B1F">(c)</b> Cubre la plancha con disco sin un tercer tipo.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G2-2</b><b>Cargar el tiempo</b><span style="color:#C9C9CC">Variante A, cronómetro por serie, que también se puede corregir a mano · variante B, a mano</span><span><b style="color:#FF5B1F">A</b> Durante una plancha no se puede escribir.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G2-3</b><b>Récord con peso</b><span style="color:#C9C9CC">(a) más tiempo con igual o más peso, o más peso con igual o más tiempo · (b) solo el mayor tiempo</span><span><b style="color:#FF5B1F">(a)</b> Sin peso, siempre el mayor tiempo.</span></div>
+      <div style="display:grid;grid-template-columns:70px 220px minmax(0,1fr) 260px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">G2-4</b><b>Paso de la duración</b><span style="color:#C9C9CC">±5 s con presets · ±15 s, como el descanso</span><span><b style="color:#FF5B1F">±5 s</b> En una plancha, 15 s es mucho.</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">2 · COMPONENTES NUEVOS O QUE CAMBIAN</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>COMPONENTE</span><span>ESTADO</span><span>QUÉ HACE</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>QuickAddSheet</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Hoja «Agregar ejercicio» que reemplaza a P08 <b style="color:#F4F4F2">solo dentro de Entrenando</b>. Lleva un <code>TextInput</code> con <code>autoFocus</code>. Sin texto, muestra «Recientes» (hasta 8). Con texto, muestra las coincidencias, sin distinguir acentos ni mayúsculas, y «Crear «…»» cuando no hay una coincidencia exacta. Un toque en una fila agrega y cierra. «Varios» abre P08, que queda como está para armar rutinas.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>RecentExerciseRow</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Fila de 58 pt: nombre, cómo lo hiciste la última vez («3 × 10 · 30 kg» o «3 × 0:45»), cuándo («jue 8») y un + de 32 pt. Toda la fila es el botón. Los ejercicios por tiempo llevan el tag TIEMPO.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>QuickCreateInline</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Card dentro de la hoja con el nombre ya escrito, chips de grupo (opcionales), el control de tipo y «Crear y agregar». Crea un ejercicio PROPIO (S4) que se completa después.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>RepeatFreeWorkoutRow</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Solo en un entreno libre que todavía no tiene ejercicios. Muestra los últimos dos entrenos libres. Un toque carga sus ejercicios con la cantidad de series que tuvieron.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>TrackingTypeControl</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">El <code>SegmentedControl</code> de S2 con «Repeticiones» y «Tiempo». Con «Tiempo», aparece el switch «Suma peso». Va en Crear o editar ejercicio y en QuickCreateInline.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>DurationPicker</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Igual al <code>RestPicker</code> de S4: lectura en m:ss de 76 pt entre −5 s y +5 s, con repetición al mantener apretado. Debajo, los presets 0:20 · 0:30 · 0:45 · 1:00 · 1:30 · 2:00. Rango de 5 a 600 s. Admite «Igual en todas» y «Por serie».</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>TimeSetRow</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">La <code>SetRow</code> de un ejercicio por tiempo. Columnas: # · ANTERIOR · (KG si suma peso) · TIEMPO · botón. Estados: pendiente, lista (botón ▶ de 56 × 44), <b style="color:#F4F4F2">corriendo</b> (la fila crece, cuenta hacia arriba en 44 pt, muestra una barra hacia el objetivo y el botón «Listo» naranja lleno) y hecha (verde). Tocar la celda TIEMPO abre el <code>TimeInput</code> para escribir a mano.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>TimeInput</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Teclado <code>number-pad</code> que acomoda los dígitos solos (5 → 0:05, 52 → 0:52, 130 → 1:30, hasta 59:59). Usa la <code>NumericAccessoryBar</code> de S4 con «Siguiente». Si queda vacío, vuelve al valor anterior.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>RestTimer</b><span style="color:#FF5B1F">Cambia</span><span style="color:#C9C9CC">Por fuera no cambia. Por dentro recibe <code>start(seconds, reason)</code>, con <code>reason: 'set'</code> por ahora. Si arranca un cronómetro de serie, el descanso se cierra y se cancela su notificación: nunca hay dos relojes a la vez.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>Toast «agregado»</b><span style="color:#FF5B1F">Cambia</span><span style="color:#C9C9CC">El <code>Toast</code> de S4: «Zancadas: 3 series como el jue 8», con «Deshacer», que saca el ejercicio. Dura 3 s.</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">3 · DATOS NUEVOS</span>
+      <span style="font-size:13px;color:#9A9A9F">Referencia: <code>packages/core/src/contracts/entities.ts</code>. Los contratos los cambia el orquestador: esta es la lista para pedírselo.</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Ejercicio</b><br>• <code>Exercise.trackingType: 'reps' | 'time'</code>, con <code>'reps'</code> por defecto. Reemplaza la propuesta de S4 (<code>'weight_reps' | 'bodyweight_load' | 'time'</code>), que no se implementó.<br>• <code>Exercise.usesLoad?: boolean</code>: solo cuenta en <code>'time'</code> (por defecto <code>false</code>). Con <code>'reps'</code>, la columna KG va siempre.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Planificado</b><br>• <code>PlannedSet</code> lleva <code>reps?: string</code> o <code>durationSeconds?: number</code>, según el tipo del ejercicio. Nunca los dos.<br>• <code>WorkoutExercise.plannedSetDurations?: number[]</code>: copia al empezar, igual que <code>plannedSetReps</code> (S4).</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Serie hecha</b><br>• <code>WorkoutSet.durationSeconds?: number</code> (entero, de 1 a 3600). En los ejercicios por tiempo, <code>reps</code> va en <code>null</code> y <code>weightKg</code> solo se carga si <code>usesLoad</code>.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Recientes y «como la última vez»: sin datos nuevos</b><br>• Recientes: los ejercicios de las series no borradas, ordenados por la fecha de su último entreno, hasta 8.<br>• «Como la última vez»: la cantidad de series y los valores del último entreno no borrado con ese ejercicio. Si no hay, una serie.<br>• «Repetir un entreno libre»: copia los ejercicios y la cantidad de series del entreno elegido.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">PRs calculados (S6 §4)</b><br>• Reps: e1RM, como ahora.<br>• Tiempo sin peso: es PR si <code>durationSeconds</code> supera el máximo anterior.<br>• Tiempo con peso (G2-3a): es PR si ninguna serie anterior tiene a la vez <code>weightKg ≥</code> y <code>durationSeconds ≥</code>, con al menos uno de los dos mayor.<br>• Volumen: suma solo las series de reps. El Resumen suma «En series por tiempo» (la suma de las duraciones).</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">4 · EXPORT, IMPORT Y MIGRACIÓN</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Export / import</b><br>• Se sube la versión del formato del backup (por ejemplo, de 2 a 3).<br>• Los campos nuevos son opcionales. Un archivo viejo se importa con <code>trackingType = 'reps'</code> y sin duraciones.<br>• Validación: una serie tiene reps <i>o</i> duración, según el tipo de su ejercicio, y la duración es un entero de 1 a 3600. Una fila inválida se informa y se saltea, sin abortar todo.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Migración</b><br>• Columnas nuevas que pueden quedar vacías, con <code>trackingType = 'reps'</code> por defecto.<br>• Catálogo (G2): los ejercicios del seed de la lista pasan a <code>'time'</code> <b style="color:#F4F4F2">solo si no tienen series registradas</b>. Los que faltan (Hollow hold, Sentadilla isométrica en pared, Colgado en barra, L-sit, Paseo del granjero) se insertan si no existen, por su id del seed.<br>• Si un ejercicio del seed ya tiene series con reps (por ejemplo, una plancha cargada como «60 reps»), queda en <code>'reps'</code>. En Editar ejercicio, cambiar el tipo ofrece: «Tus 12 series de Plancha guardaron reps. ¿Las tomamos como segundos?».</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Cambiar el tipo de un ejercicio</b><br>Sin historial, se cambia libremente. Con historial, aparece el diálogo de conversión (reps → segundos o al revés). Si se cancela, el tipo no cambia.</div>
+      <pre style="margin:0;padding:16px;border-radius:14px;background:#141416;border:1px solid #2A2A2E;font-size:12px;line-height:1.6;color:#E4E4E2;white-space:pre">// Boceto orientativo
+
+interface Exercise {
+  // ...lo actual
+  trackingType: 'reps' | 'time';   // nuevo, default 'reps'
+  usesLoad?: boolean;              // solo para 'time'
+}
+
+interface PlannedSet {
+  reps?: string;                   // 'reps': "8-10", "AMRAP"
+  durationSeconds?: number;        // 'time': 45
+}
+
+interface WorkoutExercise {
+  // ...lo actual (S4, S6)
+  plannedSetDurations?: number[];  // nuevo snapshot
+}
+
+interface WorkoutSet {
+  // ...lo actual (S6)
+  durationSeconds?: number;        // nuevo
+}
+
+// Formato: m:ss siempre (0:45, 1:30, 12:05).
+// Nunca "45 s" ni "45''" en la interfaz.</pre>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">5 · DESPUÉS DE AGREGAR</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E">• Entra <b style="color:#F4F4F2">después del ejercicio en curso</b> (S6, decisión 4).<br>• Si el ejercicio en curso está terminado (lo normal en un entreno libre), el agregado pasa a ser el ejercicio en curso. Su card entra con <code>FadeInDown</code>, la lista hace <code>scrollTo</code> hasta ella y la primera serie queda en foco.<br>• La primera serie usa como placeholder lo de la última vez, y ✓ lo confirma tal cual (S3). <b style="color:#F4F4F2">No se abre el teclado solo.</b><br>• Si el ejercicio en curso tiene series pendientes, el agregado queda como «Siguiente».<br>• El toast «Deshacer» lo saca.</div>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F;margin-top:8px">6 · CRONÓMETRO DE SERIE</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E">• Se mide con marcas de tiempo (<code>Date.now()</code> al arrancar), no contando ticks. Así no se atrasa si la app pasa a segundo plano.<br>• Al llegar al objetivo: <code>notificationAsync(Success)</code>, la barra y el label pasan a verde («OBJETIVO CUMPLIDO») y sigue contando hasta «Listo».<br>• Si el aviso de S6 está activo y el teléfono está bloqueado, una notificación local al llegar al objetivo: «Objetivo cumplido · Plancha 0:45» / «Target reached · Plank 0:45». Usa el mismo permiso que el aviso de descanso.<br>• «Listo» guarda la duración, completa la serie y arranca el descanso. Se puede corregir después tocando el valor.<br>• Mientras corre, las demás series del ejercicio quedan atenuadas al 60 % y no se pueden tocar.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">7 · PREPARADO PARA SUPERSERIES (SIN DISEÑARLAS)</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E">• El <code>RestTimer</code> ya recibe un <code>reason</code>. Más adelante, «entre ejercicios» (1:00) y «entre vueltas» (3:00) cambian solo la duración y el label, no el componente.<br>• El cronómetro de serie vive dentro de la fila y no depende de cómo se agrupen los ejercicios.<br>• La card del ejercicio deja lugar arriba para un encabezado de grupo («SUPERSERIE A · VUELTA 2 DE 3») sin cambiar las filas.<br>• La <code>QuickAddSheet</code> podrá sumar «Agregar a la superserie» como otra acción por fila, sin cambiar el toque principal.</div>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F;margin-top:8px">8 · QUÉ SE VALIDA EN EXPO GO</span>
+      <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:0;background:#141416"><span>Hoja con buscador enfocado y teclado (formSheet + <code>autoFocus</code>). Revisar en el iPhone que entren 3 o 4 recientes arriba del teclado.</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Cronómetro de serie, haptics y barra de progreso (Reanimated, expo-haptics)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span><code>TimeInput</code> con <code>number-pad</code> + <code>InputAccessoryView</code></span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Notificación local al llegar al objetivo (expo-notifications)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Migración y seed: con una base que ya tenga datos, en desarrollo</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:rgba(255,77,106,0.06)"><span>Live Activity del cronómetro o del descanso</span><b style="color:#FF4D6A">No (V2)</b></div>
+      </div>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F;margin-top:8px">9 · FUERA DE ESTA TANDA</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E">Superseries y grupos (solo se dejó lugar). Ejercicios por lado (<code>unilateral</code>): la plancha lateral lleva «por lado» en el nombre por ahora. Ejercicios por distancia.</div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":4500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

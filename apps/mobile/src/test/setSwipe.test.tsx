@@ -46,7 +46,11 @@ async function openFlyes() {
   const catalog = await repos.exercises.list();
   const flyes = catalog.find((e) => e.name === 'Aperturas con mancuernas')!;
   const free = await services.startFreeWorkout();
-  await services.addExercisesToWorkout(free.id, [flyes.id]);
+  const added = await services.addExercisesToWorkout(free.id, [flyes.id]);
+  // A new exercise enters with one set (G1-1): the owner's case had three.
+  const flyesEx = added.exercises[0]!;
+  await repos.workouts.addSet(flyesEx.id);
+  await repos.workouts.addSet(flyesEx.id);
   const initial = (await repos.workouts.getById(free.id))!;
   await render(
     <GestureHandlerRootView>
