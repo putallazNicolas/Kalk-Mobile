@@ -82,7 +82,7 @@ describe('Entreno libre from Hoy', () => {
     expect(inProgress?.kind).toBe('free');
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/entrenando/[workoutId]',
-      params: { workoutId: inProgress!.id },
+      params: { workoutId: inProgress!.id, addFirst: '1' },
     });
   });
 
@@ -134,7 +134,7 @@ describe('Entrenando of a free workout', () => {
     await fireEvent.press(screen.getByText('Agregar ejercicio'));
     await settle();
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/elegir-ejercicio',
+      pathname: '/agregar-ejercicio',
       params: { workoutId: free.id },
     });
   });

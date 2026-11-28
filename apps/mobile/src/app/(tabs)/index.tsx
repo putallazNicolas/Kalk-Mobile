@@ -171,8 +171,12 @@ export default function HoyScreen() {
   /** "Entreno libre" (design/F1 2A/2B): an empty workout, exercises are added on the fly. */
   async function startFree() {
     const workout = await attempt(() => services.startFreeWorkout());
+    // `addFirst`: Entrenando opens the QuickAddSheet right away (design/G1-3).
     if (workout)
-      router.push({ pathname: '/entrenando/[workoutId]', params: { workoutId: workout.id } });
+      router.push({
+        pathname: '/entrenando/[workoutId]',
+        params: { workoutId: workout.id, addFirst: '1' },
+      });
   }
 
   async function start(dayId: string) {
