@@ -11,6 +11,8 @@ export { ExercisePickRow, HIGHLIGHT_MS, type MenuRect } from './ExercisePickRow'
 export { DashedAddButton } from './DashedAddButton';
 export { EditableTitle } from './EditableTitle';
 export { EmptyState } from './EmptyState';
+export { DurationPicker, DurationStepper } from './DurationPicker';
+export { TrackingTypeControl } from './TrackingTypeControl';
 export { ErrorState } from './ErrorState';
 export { AnimatedCheck, Icon, type IconName } from './icons';
 export { IconButton } from './IconButton';

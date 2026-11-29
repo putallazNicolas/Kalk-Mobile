@@ -33,7 +33,7 @@ interface ExercisePickRowProps {
   inLabel?: string;
   highlighted: boolean;
   onToggle: () => void;
-  /** Custom exercises only: opens the ⋯ menu, anchored to this rect (window coordinates). */
+  /** Opens the ⋯ menu (custom: edit/delete; catalog: change the logging type), anchored to this rect (window coordinates). */
   onMenu: (rect: MenuRect) => void;
   menuOpen: boolean;
 }
@@ -112,23 +112,21 @@ export function ExercisePickRow({
           </View>
         ) : null}
       </Pressable>
-      {exercise.isCustom ? (
-        <View ref={menuRef} collapsable={false}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Opciones de ${exercise.name}`}
-            accessibilityState={{ expanded: menuOpen }}
-            onPress={() =>
-              menuRef.current?.measureInWindow((x, y, width, height) =>
-                onMenu({ x, y, width, height }),
-              )
-            }
-            style={[styles.menuBtn, menuOpen && styles.menuBtnOpen]}
-          >
-            <Icon name="more" size={20} color={menuOpen ? 'textPrimary' : 'textSecondary'} />
-          </Pressable>
-        </View>
-      ) : null}
+      <View ref={menuRef} collapsable={false}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Opciones de ${exercise.name}`}
+          accessibilityState={{ expanded: menuOpen }}
+          onPress={() =>
+            menuRef.current?.measureInWindow((x, y, width, height) =>
+              onMenu({ x, y, width, height }),
+            )
+          }
+          style={[styles.menuBtn, menuOpen && styles.menuBtnOpen]}
+        >
+          <Icon name="more" size={20} color={menuOpen ? 'textPrimary' : 'textSecondary'} />
+        </Pressable>
+      </View>
       <Pressable
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
