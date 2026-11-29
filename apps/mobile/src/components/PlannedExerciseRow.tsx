@@ -6,8 +6,10 @@ import { DEFAULT_REST_SECONDS } from '../lib/rest';
 import { colors, radii, space, stroke } from '../theme';
 
 import { Icon } from './icons';
+import { GroupBadge } from './GroupBadge';
 import { MoveArrows } from './MoveArrows';
 import { PressableScale } from './PressableScale';
+import { SelectCheck } from './SelectCheck';
 import { Text } from './Text';
 
 interface PlannedExerciseRowProps {
@@ -20,6 +22,10 @@ interface PlannedExerciseRowProps {
   /** Opens the edit sheet. */
   onOpen: () => void;
   onMove: (delta: -1 | 1) => void;
+  /** Inside a group: "A1" replaces the number and the rest (the group's) is not shown. */
+  groupLabel?: string;
+  /** Group select mode: the row toggles instead of opening, arrows are hidden. */
+  select?: { selected: boolean; disabled: boolean; onToggle: () => void };
 }
 
 /**
@@ -35,6 +41,8 @@ export function PlannedExerciseRow({
   canMoveDown,
   onOpen,
   onMove,
+  groupLabel,
+  select,
 }: PlannedExerciseRowProps) {
   const perSet = planned.repsMode === 'perSet';
   const summary = summarizePlannedSets(planned);
@@ -47,14 +55,30 @@ export function PlannedExerciseRow({
     <View style={styles.row}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`Editar ${name}: ${perSet ? `${planned.plannedSets.length} series, reps ${planned.plannedSets.map((s) => s.reps).join(', ')}` : summary}, ${spokenRest}`}
-        onPress={onOpen}
+        accessibilityLabel={
+          select
+            ? `${select.selected ? 'Quitar de la selección' : 'Seleccionar'} ${name}`
+            : `Editar ${name}: ${perSet ? `${planned.plannedSets.length} series, reps ${planned.plannedSets.map((s) => s.reps).join(', ')}` : summary}${groupLabel ? `, ${groupLabel}` : `, ${spokenRest}`}`
+        }
+        accessibilityState={select ? { checked: select.selected } : undefined}
+        onPress={select ? select.onToggle : onOpen}
+        disabled={select?.disabled && !select.selected}
         scaleTo={0.99}
-        style={styles.main}
+        style={[styles.main, select?.disabled && !select.selected && styles.off]}
       >
-        <Text variant="numRow" color="accent" style={styles.position}>
-          {position}
-        </Text>
+        {select ? (
+          <View style={styles.check}>
+            <SelectCheck selected={select.selected} />
+          </View>
+        ) : groupLabel ? (
+          <View style={styles.badge}>
+            <GroupBadge label={groupLabel} />
+          </View>
+        ) : (
+          <Text variant="numRow" color="accent" style={styles.position}>
+            {position}
+          </Text>
+        )}
         <View style={styles.body}>
           <Text variant="rowName" numberOfLines={1}>
             {name}
@@ -72,19 +96,29 @@ export function PlannedExerciseRow({
             ) : null}
           </View>
           <View style={styles.restRow}>
-            <Icon name="clock" size={14} color="textSecondary" />
-            <Text variant="numS" color={unset ? 'textTertiary' : 'textBody'} style={styles.rest}>
-              {rest}
-            </Text>
+            {groupLabel ? null : (
+              <>
+                <Icon name="clock" size={14} color="textSecondary" />
+                <Text
+                  variant="numS"
+                  color={unset ? 'textTertiary' : 'textBody'}
+                  style={styles.rest}
+                >
+                  {rest}
+                </Text>
+              </>
+            )}
             {note ? (
               <Text variant="caption" numberOfLines={1} style={styles.note}>
-                · {note}
+                {groupLabel ? note : `· ${note}`}
               </Text>
             ) : null}
           </View>
         </View>
       </PressableScale>
-      <MoveArrows name={name} canMoveUp={canMoveUp} canMoveDown={canMoveDown} onMove={onMove} />
+      {select ? null : (
+        <MoveArrows name={name} canMoveUp={canMoveUp} canMoveDown={canMoveDown} onMove={onMove} />
+      )}
     </View>
   );
 }
@@ -102,6 +136,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch' },
+  off: { opacity: 0.4 },
+  check: { width: POSITION_WIDTH + 8, paddingTop: space.md, alignItems: 'center' },
+  badge: { width: POSITION_WIDTH + 8, paddingTop: space.md + 2, alignItems: 'center' },
   position: { width: POSITION_WIDTH, paddingTop: space.md, textAlign: 'center' },
   body: {
     flex: 1,

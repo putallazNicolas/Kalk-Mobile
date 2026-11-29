@@ -481,33 +481,42 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
           )}
         </View>
 
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={`Descanso: ${restLabel(restSeconds ?? DEFAULT_REST_SECONDS)}. Cambiar`}
-          onPress={() =>
-            router.push({
-              pathname: '/rutina/descanso/[plannedId]',
-              params: { plannedId: planned.id, dayId },
-            })
-          }
-          scaleTo={0.99}
-          style={styles.restRow}
-        >
-          <View style={styles.restText}>
-            <Text variant="label">Descanso</Text>
-            <Text variant="caption">
-              {restSeconds === 0
-                ? 'No aparece el temporizador'
-                : restSeconds === undefined
-                  ? 'Por defecto · arranca solo al tildar cada serie'
-                  : 'Arranca solo al tildar cada serie'}
-            </Text>
+        {planned.groupId ? (
+          <View style={styles.restRow}>
+            <View style={styles.restText}>
+              <Text variant="label">Descanso</Text>
+              <Text variant="caption">Descansa según el grupo</Text>
+            </View>
           </View>
-          <Text variant="numD" color={restSeconds === undefined ? 'textTertiary' : 'textPrimary'}>
-            {restLabel(restSeconds ?? DEFAULT_REST_SECONDS)}
-          </Text>
-          <Icon name="chevron" size={20} color="textSecondary" strokeWidth={2.4} />
-        </PressableScale>
+        ) : (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Descanso: ${restLabel(restSeconds ?? DEFAULT_REST_SECONDS)}. Cambiar`}
+            onPress={() =>
+              router.push({
+                pathname: '/rutina/descanso/[plannedId]',
+                params: { plannedId: planned.id, dayId },
+              })
+            }
+            scaleTo={0.99}
+            style={styles.restRow}
+          >
+            <View style={styles.restText}>
+              <Text variant="label">Descanso</Text>
+              <Text variant="caption">
+                {restSeconds === 0
+                  ? 'No aparece el temporizador'
+                  : restSeconds === undefined
+                    ? 'Por defecto · arranca solo al tildar cada serie'
+                    : 'Arranca solo al tildar cada serie'}
+              </Text>
+            </View>
+            <Text variant="numD" color={restSeconds === undefined ? 'textTertiary' : 'textPrimary'}>
+              {restLabel(restSeconds ?? DEFAULT_REST_SECONDS)}
+            </Text>
+            <Icon name="chevron" size={20} color="textSecondary" strokeWidth={2.4} />
+          </PressableScale>
+        )}
 
         <View style={styles.notesBlock}>
           <Text variant="label">Notas · opcional</Text>
