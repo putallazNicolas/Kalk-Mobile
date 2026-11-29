@@ -1,5 +1,30 @@
 # Progreso
 
+## Superseries y circuitos (2026-11-29)
+
+Aprobado "SS-1a · SS-2a · SS-3c · SS-4a · SS-5a", tope 6 por grupo (`design/S8`, `SS1`–`SS4`). PRs #61 (datos v5:
+grupos, `executionOrder`, migración y export v5), #62 (agrupar en Armar día), #63 (planilla en Entrenando, descansos
+corto/largo con "Sigue: …", notificación con la vuelta) y #64 (agrupar en el gym y Resumen).
+
+Verificado en la web (sin warnings en la consola): el caso del dueño (Press banca + Sentadilla búlgara, 1:00 / 3:00,
+3 vueltas: A1 → 1:00 "Sigue: A2", A2 → 3:00 "Sigue: A1"…, y al final "SUPERSERIE A · 3 VUELTAS" y sigue el Remo);
+un circuito de 4 con la Plancha de 2 series (en la vuelta 3 se saltea y el descanso largo pasa al Remo); agrupar en
+pleno entreno de rutina y guardarlo con "Actualizar Día 1"; agrupar en un entreno libre; los ejercicios sin grupo se
+ven igual que antes.
+
+**Para probar en el iPhone (tu caso real en el gym):**
+
+1. En Armar día: "Agrupar", tildá banco plano y búlgaras, "Agrupar (2)". Tocá el chip "1:00 · 3:00" y dejalo así.
+2. Empezá el día y hacé las 3 vueltas: después del banco tiene que arrancar "ENTRE EJERCICIOS 1:00" con "Sigue: A2 ·
+   Sentadilla búlgara"; después de las búlgaras, "ENTRE VUELTAS 3:00".
+3. Con el aviso de descanso prendido, bloqueá el teléfono en un descanso: llega "A la barra: Sentadilla búlgara ·
+   vuelta 2 de 3".
+4. Que el panel de carga (KG, REPS, ✓) se vea entero arriba del temporizador después de cada serie, sin scrollear.
+5. Probá "Agrupar con…" desde el ⋯ de un ejercicio en un entreno sin grupos y, al finalizar, "Actualizar <día>".
+
+Subagentes: 4 lanzados, todos con `model: "sonnet"` (back; front de Armar día; front de Entrenando, reusado con
+`SendMessage` para el PR de en el gym y una ronda de revisión). Ninguno con Opus.
+
 ## En el gym: agregar rápido y ejercicios por tiempo (2026-11-29)
 
 Aprobado "G1: 1b · 2a · 3a · 4a · G2: 1c · 2A · 3a · 4 ±5 s" (`design/S7`, `G1`, `G2`, `G3`). PRs #57 (datos v4:
