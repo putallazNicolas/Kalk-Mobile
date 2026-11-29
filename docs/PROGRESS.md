@@ -22,7 +22,7 @@ ven igual que antes.
 4. Que el panel de carga (KG, REPS, ✓) se vea entero arriba del temporizador después de cada serie, sin scrollear.
 5. Probá "Agrupar con…" desde el ⋯ de un ejercicio en un entreno sin grupos y, al finalizar, "Actualizar <día>".
 
-Subagentes: 4 lanzados, todos con `model: "sonnet"` (back; front de Armar día; front de Entrenando, reusado con
+Subagentes: 3 lanzados, todos con `model: "sonnet"` (back; front de Armar día; front de Entrenando, reusado con
 `SendMessage` para el PR de en el gym y una ronda de revisión). Ninguno con Opus.
 
 ## En el gym: agregar rápido y ejercicios por tiempo (2026-11-29)
