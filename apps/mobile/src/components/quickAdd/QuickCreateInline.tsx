@@ -5,9 +5,8 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { colors, hit, inputType, radii, space, stroke } from '../../theme';
 import { Button } from '../Button';
 import { Chip } from '../Chip';
-import { SegmentedControl } from '../SegmentedControl';
-import { Switch } from '../Switch';
 import { Text } from '../Text';
+import { TrackingTypeControl } from '../TrackingTypeControl';
 
 export interface QuickCreateValues {
   name: string;
@@ -21,11 +20,6 @@ interface QuickCreateInlineProps {
   busy: boolean;
   onSubmit: (values: QuickCreateValues) => void;
 }
-
-const TRACKING_OPTIONS = [
-  { value: 'reps', label: 'Repeticiones' },
-  { value: 'time', label: 'Tiempo' },
-] as const;
 
 /**
  * "Crear sin salir" (design/S7 §2): name already typed, optional muscle group chips, reps/time
@@ -71,21 +65,14 @@ export function QuickCreateInline({ initialName, busy, onSubmit }: QuickCreateIn
             />
           ))}
         </ScrollView>
-        <SegmentedControl
-          variant="mode"
-          accessibilityLabel="Cómo se registra"
-          options={[...TRACKING_OPTIONS]}
-          value={trackingType}
-          onChange={setTrackingType}
+        <TrackingTypeControl
+          trackingType={trackingType}
+          usesLoad={usesLoad}
+          onChange={(next) => {
+            setTrackingType(next.trackingType);
+            setUsesLoad(next.usesLoad);
+          }}
         />
-        {trackingType === 'time' ? (
-          <View style={styles.switchRow}>
-            <Text variant="bodyMSemi" style={styles.switchLabel}>
-              Suma peso
-            </Text>
-            <Switch value={usesLoad} onValueChange={setUsesLoad} accessibilityLabel="Suma peso" />
-          </View>
-        ) : null}
       </ScrollView>
       <Button
         title="Crear y agregar"
@@ -120,6 +107,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   chips: { gap: space.sm, paddingVertical: space.xs },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  switchLabel: { flex: 1 },
 });

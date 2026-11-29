@@ -7,6 +7,7 @@ import {
   type Equipment,
   type Exercise,
   type MuscleGroup,
+  type TrackingType,
 } from '@gym/core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -22,7 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useRepositories } from '../data/DataProvider';
+import { useRepositories, useServices } from '../data/DataProvider';
 import { useAsync } from '../data/useAsync';
 import { attempt } from '../lib/errors';
 import { haptics } from '../lib/haptics';
@@ -30,12 +31,14 @@ import { colors, hit, inputHeight, inputType, motion, radii, space, stroke } fro
 
 import { Button } from './Button';
 import { Chip } from './Chip';
+import { confirm } from './ConfirmDialog';
 import { ErrorState } from './ErrorState';
 import { Icon } from './icons';
 import { LoadingState } from './LoadingState';
 import { PressableScale } from './PressableScale';
 import { ScreenContainer } from './ScreenContainer';
 import { Text } from './Text';
+import { TrackingTypeControl } from './TrackingTypeControl';
 
 interface ExerciseFormProps {
   /** Present when editing a custom exercise; absent when creating. */
@@ -77,7 +80,7 @@ export function ExerciseForm({
       </ScreenContainer>
     );
   }
-  if (exerciseId && (error || !data || !data.isCustom || data.archived)) {
+  if (exerciseId && (error || !data || data.archived)) {
     return (
       <ScreenContainer edges={['left', 'right']}>
         <ErrorState
@@ -103,6 +106,21 @@ export function ExerciseForm({
   );
 }
 
+/** Dialog before converting the history of an exercise between reps and seconds (S7 §4). */
+function confirmConversion(name: string, count: number, to: TrackingType): Promise<boolean> {
+  const toTime = to === 'time';
+  const sets = count === 1 ? 'Tu serie' : `Tus ${count} series`;
+  const saved = count === 1 ? 'guardó' : 'guardaron';
+  return confirm({
+    title: toTime ? 'Cambiar a tiempo' : 'Cambiar a repeticiones',
+    message: toTime
+      ? `${sets} de ${name} ${saved} reps. ¿${count === 1 ? 'La tomamos' : 'Las tomamos'} como segundos?`
+      : `${sets} de ${name} ${saved} segundos. ¿${count === 1 ? 'La tomamos' : 'Los tomamos'} como repeticiones?`,
+    confirmLabel: 'Cambiar',
+    cancelLabel: 'Cancelar',
+  });
+}
+
 function FormBody({
   exercise,
   dayId,
@@ -120,16 +138,21 @@ function FormBody({
   initialName?: string;
 }) {
   const repos = useRepositories();
+  const services = useServices();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const editing = exercise !== undefined;
+  /** Catalog exercises only change how they are logged (reps or time). */
+  const catalog = editing && !exercise.isCustom;
 
   const [name, setName] = useState(exercise?.name ?? initialName ?? '');
   const [primary, setPrimary] = useState<MuscleGroup | undefined>(exercise?.muscleGroup);
   const [secondary, setSecondary] = useState<MuscleGroup[]>(exercise?.secondaryMuscleGroups ?? []);
   const [equipment, setEquipment] = useState<Equipment | undefined>(exercise?.equipment);
   const [notes, setNotes] = useState(exercise?.notes ?? '');
+  const [trackingType, setTrackingType] = useState<TrackingType>(exercise?.trackingType ?? 'reps');
+  const [usesLoad, setUsesLoad] = useState(exercise?.usesLoad ?? false);
   const [open, setOpen] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [notesFocused, setNotesFocused] = useState(false);
@@ -144,7 +167,7 @@ function FormBody({
   }));
 
   const trimmed = name.trim();
-  const ready = trimmed.length > 0 && primary !== undefined;
+  const ready = catalog || (trimmed.length > 0 && primary !== undefined);
   const secondaryShown = secondary.filter((g) => g !== primary);
 
   function pickPrimary(group: MuscleGroup) {
@@ -167,20 +190,43 @@ function FormBody({
     if (!ready || primary === undefined || saving) return;
     setSaving(true);
     const common = { name: trimmed, muscleGroup: primary, secondaryMuscleGroups: secondaryShown };
-    const saved = await attempt(() =>
-      exercise
-        ? // In a patch, null clears an optional field.
-          repos.exercises.update(exercise.id, {
-            ...common,
-            equipment: equipment ?? null,
-            notes: notes.trim() || null,
-          })
-        : repos.exercises.create({
-            ...common,
-            equipment,
-            notes: notes.trim() || undefined,
-          }),
-    );
+    const load = trackingType === 'time' && usesLoad;
+    const typeChanged = exercise !== undefined && exercise.trackingType !== trackingType;
+    const loadChanged =
+      exercise !== undefined && trackingType === 'time' && (exercise.usesLoad ?? false) !== load;
+    if (exercise && typeChanged) {
+      // With history the change converts it (S7 §4): ask first, and on cancel save nothing.
+      const count = await attempt(() => services.countCompletedSets(exercise.id));
+      if (count === undefined) return setSaving(false);
+      if (count > 0 && !(await confirmConversion(exercise.name, count, trackingType))) {
+        setSaving(false);
+        return;
+      }
+    }
+    const saved = await attempt(async () => {
+      if (!exercise) {
+        return repos.exercises.create({
+          ...common,
+          equipment,
+          notes: notes.trim() || undefined,
+          trackingType,
+          usesLoad: load,
+        });
+      }
+      let result = exercise;
+      if (!catalog) {
+        // In a patch, null clears an optional field.
+        result = await repos.exercises.update(exercise.id, {
+          ...common,
+          equipment: equipment ?? null,
+          notes: notes.trim() || null,
+        });
+      }
+      if (typeChanged || loadChanged) {
+        result = await services.changeTrackingType(exercise.id, { trackingType, usesLoad: load });
+      }
+      return result;
+    });
     setSaving(false);
     if (!saved) return;
     haptics.success();
@@ -198,6 +244,21 @@ function FormBody({
       },
     });
   }
+
+  const tracking = (
+    <View style={styles.field}>
+      <Text variant="label">Cómo se registra</Text>
+      <TrackingTypeControl
+        trackingType={trackingType}
+        usesLoad={usesLoad}
+        onChange={(next) => {
+          haptics.selection();
+          setTrackingType(next.trackingType);
+          setUsesLoad(next.usesLoad);
+        }}
+      />
+    </View>
+  );
 
   const summary = [
     equipment ? EQUIPMENT_LABELS[equipment] : null,
@@ -220,176 +281,187 @@ function FormBody({
         contentContainerStyle={{ paddingBottom: hit.cta + insets.bottom + space.xxxl + space.xxl }}
       >
         <Text variant="displayL" accessibilityRole="header" style={styles.title}>
-          {editing ? 'Editar ejercicio' : 'Crear ejercicio'}
+          {catalog ? exercise.name : editing ? 'Editar ejercicio' : 'Crear ejercicio'}
         </Text>
 
         <Animated.View
           style={styles.form}
           layout={reduced ? undefined : LinearTransition.duration(motion.base)}
         >
-          <View style={styles.field}>
-            <View style={styles.labelRow}>
-              <Text variant="label">Nombre</Text>
-              <Text variant="label" color="accent">
-                *
-              </Text>
-            </View>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              onFocus={() => setNameFocused(true)}
-              onBlur={() => setNameFocused(false)}
-              placeholder="Ej.: Sentadilla con pausa"
-              placeholderTextColor={colors.textDisabled}
-              selectionColor={colors.accent}
-              accessibilityLabel="Nombre del ejercicio"
-              maxLength={EXERCISE_NAME_MAX_LENGTH}
-              autoCapitalize="sentences"
-              returnKeyType="done"
-              style={[
-                styles.nameInput,
-                trimmed.length === 0 && nameFocused ? styles.ringAccent : null,
-                trimmed.length > 0 && nameFocused ? styles.ringFocus : null,
-              ]}
-            />
-          </View>
-
-          <View style={styles.field}>
-            <View style={styles.labelRow}>
-              <Text variant="label">Grupo muscular principal</Text>
-              <Text variant="label" color="accent">
-                *
-              </Text>
-            </View>
-            <View style={styles.chips} accessibilityRole="radiogroup">
-              {MUSCLE_GROUPS.map((g) => (
-                <Chip
-                  key={g}
-                  label={MUSCLE_GROUP_LABELS[g]}
-                  selected={primary === g}
-                  onPress={() => pickPrimary(g)}
-                />
-              ))}
-            </View>
-          </View>
-
-          <View style={styles.ready} accessibilityLiveRegion="polite">
-            <Icon
-              name="check"
-              size={14}
-              color={ready ? 'success' : 'textTertiary'}
-              strokeWidth={3}
-            />
-            <Text variant="caption" color={ready ? 'success' : 'textTertiary'}>
-              {hint}
-            </Text>
-          </View>
-
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Más detalles"
-            accessibilityState={{ expanded: open }}
-            onPress={() => {
-              haptics.light();
-              setOpen((o) => !o);
-            }}
-            style={styles.moreToggle}
-          >
-            <View style={styles.moreLabel}>
-              <Text variant="bodyMSemi">Más detalles</Text>
-              <Text variant="bodyM" color="textSecondary">
-                · opcional
-              </Text>
-            </View>
-            <View style={styles.moreRight}>
-              {!open && summary ? (
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  numberOfLines={1}
-                  style={styles.summary}
-                >
-                  {summary}
-                </Text>
-              ) : null}
-              <Animated.View style={chevronStyle}>
-                <Icon name="chevronDown" size={20} color="textSecondary" strokeWidth={2.4} />
-              </Animated.View>
-            </View>
-          </PressableScale>
-
-          {open ? (
-            <Animated.View
-              entering={FadeIn.duration(reduced ? motion.reduced : motion.base + 20)}
-              style={styles.details}
-            >
+          {catalog ? null : (
+            <>
               <View style={styles.field}>
-                <Text variant="label">Grupos secundarios</Text>
-                <View style={styles.chips}>
-                  {MUSCLE_GROUPS.filter((g) => g !== primary).map((g) => (
+                <View style={styles.labelRow}>
+                  <Text variant="label">Nombre</Text>
+                  <Text variant="label" color="accent">
+                    *
+                  </Text>
+                </View>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  onFocus={() => setNameFocused(true)}
+                  onBlur={() => setNameFocused(false)}
+                  placeholder="Ej.: Sentadilla con pausa"
+                  placeholderTextColor={colors.textDisabled}
+                  selectionColor={colors.accent}
+                  accessibilityLabel="Nombre del ejercicio"
+                  maxLength={EXERCISE_NAME_MAX_LENGTH}
+                  autoCapitalize="sentences"
+                  returnKeyType="done"
+                  style={[
+                    styles.nameInput,
+                    trimmed.length === 0 && nameFocused ? styles.ringAccent : null,
+                    trimmed.length > 0 && nameFocused ? styles.ringFocus : null,
+                  ]}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <View style={styles.labelRow}>
+                  <Text variant="label">Grupo muscular principal</Text>
+                  <Text variant="label" color="accent">
+                    *
+                  </Text>
+                </View>
+                <View style={styles.chips} accessibilityRole="radiogroup">
+                  {MUSCLE_GROUPS.map((g) => (
                     <Chip
                       key={g}
                       label={MUSCLE_GROUP_LABELS[g]}
-                      selected={secondary.includes(g)}
-                      onPress={() => toggleSecondary(g)}
+                      selected={primary === g}
+                      onPress={() => pickPrimary(g)}
                     />
                   ))}
                 </View>
               </View>
+            </>
+          )}
+          {tracking}
 
-              <View style={styles.field}>
-                <Text variant="label">Equipamiento</Text>
-                <View style={styles.equipGrid} accessibilityRole="radiogroup">
-                  {EQUIPMENT.map((item) => {
-                    const on = equipment === item;
-                    return (
-                      <PressableScale
-                        key={item}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
-                        onPress={() => pickEquipment(item)}
-                        style={[styles.equip, on && styles.equipOn]}
-                      >
-                        <Text
-                          variant="segmentM"
-                          color={on ? 'onAccent' : 'textBody'}
-                          style={styles.equipLabel}
-                          numberOfLines={2}
-                        >
-                          {EQUIPMENT_LABELS[item]}
-                        </Text>
-                      </PressableScale>
-                    );
-                  })}
+          {catalog ? null : (
+            <View style={styles.ready} accessibilityLiveRegion="polite">
+              <Icon
+                name="check"
+                size={14}
+                color={ready ? 'success' : 'textTertiary'}
+                strokeWidth={3}
+              />
+              <Text variant="caption" color={ready ? 'success' : 'textTertiary'}>
+                {hint}
+              </Text>
+            </View>
+          )}
+
+          {catalog ? null : (
+            <>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Más detalles"
+                accessibilityState={{ expanded: open }}
+                onPress={() => {
+                  haptics.light();
+                  setOpen((o) => !o);
+                }}
+                style={styles.moreToggle}
+              >
+                <View style={styles.moreLabel}>
+                  <Text variant="bodyMSemi">Más detalles</Text>
+                  <Text variant="bodyM" color="textSecondary">
+                    · opcional
+                  </Text>
                 </View>
-              </View>
+                <View style={styles.moreRight}>
+                  {!open && summary ? (
+                    <Text
+                      variant="caption"
+                      color="textSecondary"
+                      numberOfLines={1}
+                      style={styles.summary}
+                    >
+                      {summary}
+                    </Text>
+                  ) : null}
+                  <Animated.View style={chevronStyle}>
+                    <Icon name="chevronDown" size={20} color="textSecondary" strokeWidth={2.4} />
+                  </Animated.View>
+                </View>
+              </PressableScale>
 
-              <View style={styles.field}>
-                <Text variant="label">Notas y cues de técnica</Text>
-                <Pressable
-                  accessible={false}
-                  style={[styles.notesBox, notesFocused && styles.ringFocus]}
+              {open ? (
+                <Animated.View
+                  entering={FadeIn.duration(reduced ? motion.reduced : motion.base + 20)}
+                  style={styles.details}
                 >
-                  <TextInput
-                    value={notes}
-                    onChangeText={setNotes}
-                    onFocus={() => setNotesFocused(true)}
-                    onBlur={() => setNotesFocused(false)}
-                    placeholder="Ej.: pausa de 2 s abajo, rodillas afuera"
-                    placeholderTextColor={colors.textDisabled}
-                    selectionColor={colors.accent}
-                    accessibilityLabel="Notas y cues de técnica"
-                    multiline
-                    textAlignVertical="top"
-                    style={styles.notesInput}
-                  />
-                </Pressable>
-                <Text variant="caption" color="textTertiary">
-                  Se muestran debajo del nombre cuando entrenás este ejercicio.
-                </Text>
-              </View>
-            </Animated.View>
-          ) : null}
+                  <View style={styles.field}>
+                    <Text variant="label">Grupos secundarios</Text>
+                    <View style={styles.chips}>
+                      {MUSCLE_GROUPS.filter((g) => g !== primary).map((g) => (
+                        <Chip
+                          key={g}
+                          label={MUSCLE_GROUP_LABELS[g]}
+                          selected={secondary.includes(g)}
+                          onPress={() => toggleSecondary(g)}
+                        />
+                      ))}
+                    </View>
+                  </View>
+
+                  <View style={styles.field}>
+                    <Text variant="label">Equipamiento</Text>
+                    <View style={styles.equipGrid} accessibilityRole="radiogroup">
+                      {EQUIPMENT.map((item) => {
+                        const on = equipment === item;
+                        return (
+                          <PressableScale
+                            key={item}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: on }}
+                            onPress={() => pickEquipment(item)}
+                            style={[styles.equip, on && styles.equipOn]}
+                          >
+                            <Text
+                              variant="segmentM"
+                              color={on ? 'onAccent' : 'textBody'}
+                              style={styles.equipLabel}
+                              numberOfLines={2}
+                            >
+                              {EQUIPMENT_LABELS[item]}
+                            </Text>
+                          </PressableScale>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View style={styles.field}>
+                    <Text variant="label">Notas y cues de técnica</Text>
+                    <Pressable
+                      accessible={false}
+                      style={[styles.notesBox, notesFocused && styles.ringFocus]}
+                    >
+                      <TextInput
+                        value={notes}
+                        onChangeText={setNotes}
+                        onFocus={() => setNotesFocused(true)}
+                        onBlur={() => setNotesFocused(false)}
+                        placeholder="Ej.: pausa de 2 s abajo, rodillas afuera"
+                        placeholderTextColor={colors.textDisabled}
+                        selectionColor={colors.accent}
+                        accessibilityLabel="Notas y cues de técnica"
+                        multiline
+                        textAlignVertical="top"
+                        style={styles.notesInput}
+                      />
+                    </Pressable>
+                    <Text variant="caption" color="textTertiary">
+                      Se muestran debajo del nombre cuando entrenás este ejercicio.
+                    </Text>
+                  </View>
+                </Animated.View>
+              ) : null}
+            </>
+          )}
         </Animated.View>
       </ScrollView>
 
