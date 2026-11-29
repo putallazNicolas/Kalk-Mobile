@@ -5,8 +5,8 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { colors, hit, inputType, radii, space, stroke } from '../../theme';
 import { Button } from '../Button';
 import { Chip } from '../Chip';
-import { TrackingTypeControl } from '../TrackingTypeControl';
 import { Text } from '../Text';
+import { TrackingTypeControl } from '../TrackingTypeControl';
 
 export interface QuickCreateValues {
   name: string;
