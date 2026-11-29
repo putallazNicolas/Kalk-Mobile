@@ -19,6 +19,8 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 
+import { formatDurationLabel } from '@gym/core';
+
 import { formatNumber } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
 import { niceScale, polylineLength } from '../../lib/progress';
@@ -39,6 +41,8 @@ export interface ChartPoint {
   reps: number;
   /** e1RM record (gold point and tag). */
   pr: boolean;
+  /** Timed exercises: the readout of the best set ("0:52", "10 kg · 0:40"). */
+  timeText?: string;
 }
 
 interface ProgressChartProps {
@@ -46,10 +50,17 @@ interface ProgressChartProps {
   unit: string;
   /** Accessible summary of the whole series. */
   summary: string;
+  /**
+   * "time": one line, the best time of each session (design/G2); `e1rm` and `weight` hold seconds.
+   * No weight line, no e1RM.
+   */
+  kind?: 'strength' | 'time';
 }
 
 const HEIGHT = 220;
 const PAD = { left: 32, right: 8, top: 12, bottom: 24 };
+/** m:ss ticks are wider than the kg ones. */
+const PAD_LEFT_TIME = 40;
 const AXIS_Y = HEIGHT - PAD.bottom;
 const PLOT_H = AXIS_Y - PAD.top;
 const MIN_MONTH_GAP = 36;
@@ -65,16 +76,20 @@ function linePath(pts: { x: number; y: number }[]): string {
 }
 
 /** The chart card body: readout, svg lines, interactive cursor. Remount it to replay the intro. */
-export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
+export function ProgressChart({ points, unit, summary, kind = 'strength' }: ProgressChartProps) {
   const reduced = useReducedMotion();
+  const isTime = kind === 'time';
+  const padLeft = isTime ? PAD_LEFT_TIME : PAD.left;
   const [width, setWidth] = useState(0);
   const n = points.length;
   const [sel, setSel] = useState(Math.max(0, n - 1));
 
   const geo = useMemo(() => {
-    const plotW = Math.max(0, width - PAD.left - PAD.right);
-    const scale = niceScale(points.flatMap((p) => [p.weight, p.e1rm]));
-    const x = (i: number) => (n <= 1 ? PAD.left + plotW / 2 : PAD.left + (i / (n - 1)) * plotW);
+    const plotW = Math.max(0, width - padLeft - PAD.right);
+    const scale = niceScale(
+      isTime ? points.map((p) => p.e1rm) : points.flatMap((p) => [p.weight, p.e1rm]),
+    );
+    const x = (i: number) => (n <= 1 ? padLeft + plotW / 2 : padLeft + (i / (n - 1)) * plotW);
     const y = (v: number) => PAD.top + PLOT_H * (1 - (v - scale.min) / (scale.max - scale.min));
     const e1 = points.map((p, i) => ({ x: x(i), y: y(p.e1rm) }));
     const wt = points.map((p, i) => ({ x: x(i), y: y(p.weight) }));
@@ -86,7 +101,7 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
       months.push({ x: x(i), label: p.monthLabel, first: months.length === 0 });
     });
     return { plotW, scale, y, e1, wt, months, length: polylineLength(e1) };
-  }, [points, width, n]);
+  }, [points, width, n, padLeft, isTime]);
 
   // Intro: the e1RM line draws (900 ms), the area fades in (600 ms, starting at 300 ms).
   const draw = useSharedValue(reduced ? 1 : 0);
@@ -151,9 +166,9 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
   const pickAt = useCallback(
     (px: number) => {
       if (n <= 1 || geo.plotW === 0) return;
-      select(Math.round(((px - PAD.left) / geo.plotW) * (n - 1)));
+      select(Math.round(((px - padLeft) / geo.plotW) * (n - 1)));
     },
-    [n, geo.plotW, select],
+    [n, geo.plotW, select, padLeft],
   );
 
   const pan = Gesture.Pan()
@@ -173,16 +188,29 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
           {cur?.label ?? ''}
         </Text>
         <View style={styles.readSep} />
-        <View style={styles.readCol}>
-          <Text variant="label" color="accent">
-            E1RM
-          </Text>
-          <Text variant="numRead">{cur ? `${formatNumber(cur.e1rm)} ${unit}` : ''}</Text>
-        </View>
-        <View style={styles.readCol}>
-          <Text variant="label">MEJOR SERIE</Text>
-          <Text variant="numRead">{cur ? `${formatNumber(cur.weight)} × ${cur.reps}` : ''}</Text>
-        </View>
+        {isTime ? (
+          <View style={styles.readCol}>
+            <Text variant="label" color="accent">
+              MEJOR TIEMPO
+            </Text>
+            <Text variant="numRead">{cur?.timeText ?? ''}</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.readCol}>
+              <Text variant="label" color="accent">
+                E1RM
+              </Text>
+              <Text variant="numRead">{cur ? `${formatNumber(cur.e1rm)} ${unit}` : ''}</Text>
+            </View>
+            <View style={styles.readCol}>
+              <Text variant="label">MEJOR SERIE</Text>
+              <Text variant="numRead">
+                {cur ? `${formatNumber(cur.weight)} × ${cur.reps}` : ''}
+              </Text>
+            </View>
+          </>
+        )}
         {cur?.pr ? (
           <View style={styles.prTag}>
             <Text variant="badge" color="onAccent">
@@ -201,7 +229,9 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
           accessibilityLabel={summary}
           accessibilityValue={{
             text: cur
-              ? `${cur.label}: mejor serie ${formatNumber(cur.weight)} por ${cur.reps}, e1RM ${formatNumber(cur.e1rm)} ${unit}${cur.pr ? ', PR' : ''}`
+              ? isTime
+                ? `${cur.label}: mejor tiempo ${cur.timeText ?? ''}${cur.pr ? ', PR' : ''}`
+                : `${cur.label}: mejor serie ${formatNumber(cur.weight)} por ${cur.reps}, e1RM ${formatNumber(cur.e1rm)} ${unit}${cur.pr ? ', PR' : ''}`
               : undefined,
           }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
@@ -221,7 +251,7 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
                 {scale.ticks.slice(1).map((v) => (
                   <Line
                     key={v}
-                    x1={PAD.left}
+                    x1={padLeft}
                     x2={width - PAD.right}
                     y1={geo.y(v)}
                     y2={geo.y(v)}
@@ -230,7 +260,7 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
                   />
                 ))}
                 <Line
-                  x1={PAD.left}
+                  x1={padLeft}
                   x2={width - PAD.right}
                   y1={AXIS_Y}
                   y2={AXIS_Y}
@@ -240,14 +270,14 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
                 {scale.ticks.map((v) => (
                   <SvgText
                     key={`t${v}`}
-                    x={PAD.left - 6}
+                    x={padLeft - 6}
                     y={geo.y(v) + 4}
                     fill={colors.textTertiary}
                     fontSize={type.numAxis.fontSize}
                     fontFamily={fonts.displayMedium}
                     textAnchor="end"
                   >
-                    {formatNumber(v)}
+                    {isTime ? formatDurationLabel(v) : formatNumber(v)}
                   </SvgText>
                 ))}
                 {geo.months.map((m) => (
@@ -270,7 +300,7 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
                     fill="url(#area)"
                   />
                 ) : null}
-                {n > 1 ? (
+                {n > 1 && !isTime ? (
                   <Path
                     d={linePath(geo.wt)}
                     fill="none"
@@ -279,7 +309,7 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
                     strokeLinejoin="round"
                   />
                 ) : null}
-                {geo.wt.map((p, i) => (
+                {(isTime ? [] : geo.wt).map((p, i) => (
                   <Circle
                     key={`w${i}`}
                     cx={p.x}
@@ -329,9 +359,11 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
                   />
                 </Svg>
               </Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.whiteRing, whiteDot]}>
-                <View style={styles.whiteDot} />
-              </Animated.View>
+              {isTime ? null : (
+                <Animated.View pointerEvents="none" style={[styles.whiteRing, whiteDot]}>
+                  <View style={styles.whiteDot} />
+                </Animated.View>
+              )}
               <Animated.View pointerEvents="none" style={[styles.halo, accentDot]}>
                 <View style={styles.haloGap}>
                   <View style={styles.accentDot} />
@@ -345,7 +377,9 @@ export function ProgressChart({ points, unit, summary }: ProgressChartProps) {
       <View style={styles.footnote}>
         <View style={styles.prDot} />
         <Text variant="caption" color="textTertiary" style={styles.footnoteText}>
-          PR de e1RM · e1RM estimado con Epley: kg × (1 + reps/30)
+          {isTime
+            ? 'PR de tiempo · el mejor tiempo de cada sesión'
+            : 'PR de e1RM · e1RM estimado con Epley: kg × (1 + reps/30)'}
         </Text>
       </View>
     </View>

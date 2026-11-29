@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 
-import { restNotificationText, type NextUp } from './restNotificationText';
+import { restNotificationText, targetNotificationText, type NextUp } from './restNotificationText';
 
 export type { NextUp } from './restNotificationText';
 
@@ -103,6 +103,17 @@ export async function scheduleRestEnd(seconds: number, next: NextUp): Promise<st
     report('building the text', error);
     return null;
   }
+  return scheduleIn(seconds, text.title, text.body);
+}
+
+/** Schedules "Objetivo cumplido · Plancha 0:45" for when a set stopwatch reaches its target. */
+export async function scheduleTargetReached(
+  seconds: number,
+  exerciseName: string,
+  targetSeconds: number,
+): Promise<string | null> {
+  if (!restNotificationsSupported || seconds < 1) return null;
+  const text = targetNotificationText(exerciseName, targetSeconds);
   return scheduleIn(seconds, text.title, text.body);
 }
 

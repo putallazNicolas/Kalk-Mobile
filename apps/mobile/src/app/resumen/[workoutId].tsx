@@ -1,10 +1,11 @@
-import type {
-  PersonalRecord,
-  PlanChangeDecision,
-  PlanChanges,
-  WeightUnit,
-  WorkoutDetail,
-  WorkoutSummary,
+import {
+  formatDurationLabel,
+  type PersonalRecord,
+  type PlanChangeDecision,
+  type PlanChanges,
+  type WeightUnit,
+  type WorkoutDetail,
+  type WorkoutSummary,
 } from '@gym/core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -37,6 +38,7 @@ import {
   formatWeight,
   kgToUnit,
 } from '../../lib/format';
+import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, motion, radii, space, stroke } from '../../theme';
 
 const STAT_STAGGER_MS = 60;
@@ -168,6 +170,36 @@ function PrRowView({ row, index, unit }: { row: PrRow; index: number; unit: Weig
           </View>
         ) : null}
       </View>
+    </Animated.View>
+  );
+}
+
+/** "Plancha · Tiempo 0:52 · antes 0:50" (with load: "10 kg · 0:40"); +m:ss over the previous best. */
+function TimeRecordRow({ row, index, unit }: { row: PrRow; index: number; unit: WeightUnit }) {
+  const { record } = row;
+  const best = { durationSeconds: record.durationSeconds ?? 0, weightKg: record.valueKg };
+  const gain = record.durationSeconds! - (record.previousTime?.durationSeconds ?? 0);
+  return (
+    <Animated.View entering={useEnter('rise', index)} style={styles.prRow}>
+      <View style={styles.flex}>
+        <Text variant="bodyMSemi">{row.exerciseName}</Text>
+        <View style={styles.inlineRow}>
+          <Text variant="caption">Tiempo</Text>
+          <Text variant="numS" color="textPrimary">
+            {formatTimeSet(best, unit)}
+          </Text>
+          {record.previousTime ? (
+            <Text variant="caption">{`· antes ${formatTimeSet(record.previousTime, unit)}`}</Text>
+          ) : null}
+        </View>
+      </View>
+      {record.previousTime && gain > 0 ? (
+        <View style={styles.deltaTag}>
+          <Text variant="badge" color="onAccent">
+            +{formatDurationLabel(gain)}
+          </Text>
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -323,6 +355,11 @@ export default function SummaryScreen() {
           <Stat label="Ejercicios" index={3}>
             <Text variant="numXL">{data.exerciseCount}</Text>
           </Stat>
+          {data.timedSecondsTotal > 0 ? (
+            <Stat label="En series por tiempo" index={4}>
+              <Text variant="numXL">{formatDurationLabel(data.timedSecondsTotal)}</Text>
+            </Stat>
+          ) : null}
         </View>
 
         {rows.length > 0 ? (
@@ -344,9 +381,13 @@ export default function SummaryScreen() {
               <RecordLights />
             </View>
             <View style={styles.prList}>
-              {rows.map((row, i) => (
-                <PrRowView key={row.exerciseId} row={row} index={i} unit={unit} />
-              ))}
+              {rows.map((row, i) =>
+                row.record.type === 'time' ? (
+                  <TimeRecordRow key={row.exerciseId} row={row} index={i} unit={unit} />
+                ) : (
+                  <PrRowView key={row.exerciseId} row={row} index={i} unit={unit} />
+                ),
+              )}
             </View>
           </View>
         ) : null}
@@ -391,12 +432,14 @@ export default function SummaryScreen() {
                   </Text>
                   {prIds.has(e.exerciseId) ? <PrTag /> : null}
                 </View>
-                <Text variant="numMd" style={styles.colSet}>
-                  {e.bestSet
-                    ? `${formatNumber(kgToUnit(e.bestSet.weightKg, unit))} × ${e.bestSet.reps}`
-                    : e.skipped
-                      ? 'Saltado'
-                      : '—'}
+                <Text variant="numMd" style={styles.colSet} numberOfLines={1} adjustsFontSizeToFit>
+                  {e.bestTimeSet
+                    ? formatTimeSet(e.bestTimeSet, unit)
+                    : e.bestSet
+                      ? `${formatNumber(kgToUnit(e.bestSet.weightKg, unit))} × ${e.bestSet.reps}`
+                      : e.skipped
+                        ? 'Saltado'
+                        : '—'}
                 </Text>
                 <Text variant="numMd" color="textSecondary" style={styles.colE1rm}>
                   {e.bestSet ? formatNumber(kgToUnit(e.bestSet.e1rmKg, unit), 0) : '—'}

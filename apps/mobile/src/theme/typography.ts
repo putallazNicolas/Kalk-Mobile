@@ -42,6 +42,8 @@ export const type = {
   displayName: { fontFamily: fonts.displayBold, fontSize: 24, lineHeight: 26, ...upper },
   /** kg / lb segmented pill labels, 22. */
   unitPill: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, ...tnum },
+  /** Set stopwatch of a running timed set (TimeSetRow, S7 §2), 44. */
+  numStopwatch: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, ...tnum },
   /** Rest readout of the RestPicker (design/P07d), 76. */
   numHero: { fontFamily: fonts.display, fontSize: 76, lineHeight: 70, ...tnum },
   /** Planned-exercise summary in the closed row ("4 × 8-10"), 26. */

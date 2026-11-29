@@ -1,4 +1,4 @@
-import type { ExerciseProgressPoint, WorkoutSet } from '@gym/core';
+import type { BestTimeSet, ExerciseProgressPoint, WorkoutSet } from '@gym/core';
 
 /** Chart ranges of the Progreso screen. */
 export type RangeKey = '1M' | '3M' | '6M' | '1A';
@@ -44,14 +44,42 @@ export function analyzeSessions(points: ExerciseProgressPoint[]): SessionEntry[]
   });
 }
 
+/** A session of a timed exercise: its best timed set and whether it beat every earlier session. */
+export interface TimeSessionEntry {
+  point: ExerciseProgressPoint;
+  best: BestTimeSet;
+  pr: boolean;
+}
+
+/**
+ * Sessions of a "time" exercise (oldest first) with their best timed set. A session with no timed
+ * set is left out. A record is a longer time than in every earlier session; the first session is
+ * never one. Without load only the time counts.
+ */
+export function analyzeTimeSessions(points: ExerciseProgressPoint[]): TimeSessionEntry[] {
+  let max = -Infinity;
+  const out: TimeSessionEntry[] = [];
+  for (const point of points) {
+    const best = point.bestTimeSet;
+    if (!best) continue;
+    out.push({ point, best, pr: out.length > 0 && best.durationSeconds > max });
+    max = Math.max(max, best.durationSeconds);
+  }
+  return out;
+}
+
 /** Sessions within the range, counted back from `now`. */
-export function inRange(entries: SessionEntry[], range: RangeKey, now: Date): SessionEntry[] {
+export function inRange<T extends { point: ExerciseProgressPoint }>(
+  entries: T[],
+  range: RangeKey,
+  now: Date,
+): T[] {
   const from = now.getTime() - RANGE_DAYS[range] * 24 * 60 * 60 * 1000;
   return entries.filter((e) => new Date(e.point.date).getTime() >= from);
 }
 
 /** Smallest of 3M / 6M / 1A that has at least one session (1A when none does). */
-export function defaultRange(entries: SessionEntry[], now: Date): RangeKey {
+export function defaultRange(entries: { point: ExerciseProgressPoint }[], now: Date): RangeKey {
   for (const r of ['3M', '6M', '1A'] as const) if (inRange(entries, r, now).length > 0) return r;
   return '1A';
 }

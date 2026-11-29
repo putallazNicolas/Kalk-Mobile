@@ -33,6 +33,21 @@ export function bestCompletedSet(exercise: WorkoutExerciseDetail): WorkoutSet | 
   return best;
 }
 
+/** Completed timed set with the most seconds (ties: heavier). Undefined when none has a time. */
+export function bestCompletedTimeSet(exercise: WorkoutExerciseDetail): WorkoutSet | undefined {
+  let best: WorkoutSet | undefined;
+  for (const s of exercise.sets) {
+    if (!s.completed || s.durationSeconds === undefined) continue;
+    if (
+      !best ||
+      s.durationSeconds > (best.durationSeconds ?? 0) ||
+      (s.durationSeconds === best.durationSeconds && (s.weightKg ?? 0) > (best.weightKg ?? 0))
+    )
+      best = s;
+  }
+  return best;
+}
+
 /**
  * Ids of the completed sets that beat the exercise's historical best e1RM (a running best, so
  * only a set that improves on every earlier one is flagged). With no history there is no PR.

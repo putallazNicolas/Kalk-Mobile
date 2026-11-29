@@ -1,4 +1,6 @@
 import {
+  DEFAULT_SET_DURATION_SECONDS,
+  formatDurationLabel,
   plannedRepsForSet,
   summarizePlannedSets,
   type PreviousPerformance,
@@ -15,16 +17,18 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { formatClock, formatNumber, kgToUnit } from '../../lib/format';
-import { bestCompletedSet } from '../../lib/workoutStats';
+import { bestCompletedSet, bestCompletedTimeSet } from '../../lib/workoutStats';
 import { colors, hit, motion, radii, space, stroke } from '../../theme';
 import { Icon } from '../icons';
 import { InfoTag } from '../InfoTag';
 import { SetRow } from '../SetRow';
 import { SwipeToDelete } from '../SwipeToDelete';
+import { TimeSetRow } from '../TimeSetRow';
 import { Text } from '../Text';
 import { AddSetButton } from './AddSetButton';
 
 const LONG_PRESS_MS = 400;
+const LOCKED_OPACITY = 0.6;
 
 export interface SetInput {
   kg: string;
@@ -50,6 +54,15 @@ interface ExerciseBlockProps {
   prSets: Set<string>;
   /** Exercise cues (Exercise.notes), shown in the open card. */
   cues?: string;
+  /** Present for a "time" exercise: its sets use the TimeSetRow; `usesLoad` shows the KG column. */
+  timed?: { usesLoad: boolean };
+  /** The set whose stopwatch is running (any exercise): the others of this exercise are locked. */
+  running?: { setId: string; startedAt: number } | null;
+  onStartSet?: (setId: string) => void;
+  /** "Listo" on the running set. */
+  onFinishSet?: (setId: string) => void;
+  /** A time typed in the TIEMPO cell (a pending set completes with it). */
+  onCommitTime?: (setId: string, seconds: number) => void;
   /** Shake request for a set's reps field: `n` increments on every request. */
   shake: { setId: string; n: number; field: 'kg' | 'reps' } | null;
   /** The set being worked on (first pending one) when the card is open. */
@@ -74,8 +87,16 @@ function previousText(
   prev: PreviousPerformance | null | undefined,
   setIndex: number,
   unit: WeightUnit,
+  timed = false,
 ) {
   const s = prev?.sets.find((p) => p.setIndex === setIndex);
+  if (timed) {
+    if (s?.durationSeconds === undefined) return undefined;
+    const time = formatDurationLabel(s.durationSeconds);
+    return s.weightKg === undefined || s.weightKg <= 0
+      ? time
+      : `${formatNumber(kgToUnit(s.weightKg, unit))} · ${time}`;
+  }
   if (!s || (s.weightKg === undefined && s.reps === undefined)) return undefined;
   const w = s.weightKg === undefined ? '—' : formatNumber(kgToUnit(s.weightKg, unit));
   return `${w} × ${s.reps ?? '—'}`;
@@ -93,6 +114,11 @@ export function ExerciseBlock({
   inputs,
   prSets,
   cues,
+  timed,
+  running = null,
+  onStartSet,
+  onFinishSet,
+  onCommitTime,
   shake,
   focusSetId,
   onToggleExpand,
@@ -112,13 +138,23 @@ export function ExerciseBlock({
   const done = sets.filter((s) => s.completed).length;
   const setReps = exercise.plannedSetReps;
   // plannedReps is already a summary in contracts v2; derive the label from the per-set snapshot.
-  const planned =
-    setReps.length === 0
+  const durations = exercise.plannedSetDurations ?? [];
+  const planned = timed
+    ? durations.length === 0
+      ? `${exercise.plannedSets} × ${formatDurationLabel(DEFAULT_SET_DURATION_SECONDS)}`
+      : summarizePlannedSets({
+          repsMode: durations.every((d) => d === durations[0]) ? 'same' : 'perSet',
+          plannedSets: durations.map((durationSeconds) => ({ reps: '', durationSeconds })),
+        })
+    : setReps.length === 0
       ? `${exercise.plannedSets} × ${exercise.plannedReps}`
       : summarizePlannedSets({
           repsMode: setReps.every((r) => r === setReps[0]) ? 'same' : 'perSet',
           plannedSets: setReps.map((reps) => ({ reps })),
         });
+  // While a set of this exercise runs, its other sets are dimmed and cannot be touched.
+  const lockedByRun =
+    timed !== undefined && running !== null && sets.some((s) => s.id === running.setId);
 
   const layout = reduced
     ? undefined
@@ -130,7 +166,8 @@ export function ExerciseBlock({
 
   let content;
   if (mode === 'done') {
-    const best = bestCompletedSet(exercise);
+    const best = timed ? undefined : bestCompletedSet(exercise);
+    const bestTime = timed ? bestCompletedTimeSet(exercise) : undefined;
     content = (
       <Animated.View key="done" entering={enter} exiting={exit}>
         <Pressable
@@ -149,8 +186,16 @@ export function ExerciseBlock({
           </Text>
           <Text variant="caption" numberOfLines={1}>
             {done}/{sets.length}
-            {best && best.weightKg !== undefined ? ' · mejor ' : ''}
+            {(best && best.weightKg !== undefined) || bestTime ? ' · mejor ' : ''}
           </Text>
+          {bestTime?.durationSeconds !== undefined ? (
+            <Text variant="numS" color="textPrimary" style={styles.bestText}>
+              {bestTime.weightKg !== undefined && bestTime.weightKg > 0
+                ? `${formatNumber(kgToUnit(bestTime.weightKg, unit))} ${unit} · `
+                : ''}
+              {formatDurationLabel(bestTime.durationSeconds)}
+            </Text>
+          ) : null}
           {best && best.weightKg !== undefined ? (
             <Text variant="numS" color="textPrimary" style={styles.bestText}>
               {formatNumber(kgToUnit(best.weightKg, unit))} × {best.reps}
@@ -216,14 +261,20 @@ export function ExerciseBlock({
           <Text variant="label" color="textTertiary" style={styles.colPrev}>
             Anterior
           </Text>
-          <Text variant="label" color="textTertiary" style={styles.colKg}>
-            {unit === 'kg' ? 'Kg' : 'Lb'}
+          {!timed || timed.usesLoad ? (
+            <Text variant="label" color="textTertiary" style={styles.colKg}>
+              {unit === 'kg' ? 'Kg' : 'Lb'}
+            </Text>
+          ) : null}
+          <Text variant="label" color="textTertiary" style={timed ? styles.colKg : styles.colReps}>
+            {timed ? 'Tiempo' : 'Reps'}
           </Text>
-          <Text variant="label" color="textTertiary" style={styles.colReps}>
-            Reps
-          </Text>
-          <Text variant="label" color="textTertiary" style={styles.colCheck}>
-            OK
+          <Text
+            variant="label"
+            color="textTertiary"
+            style={timed ? styles.colPlay : styles.colCheck}
+          >
+            {timed ? '' : 'OK'}
           </Text>
         </View>
         <View style={styles.sets}>
@@ -243,40 +294,69 @@ export function ExerciseBlock({
                 entering={isAdded ? enter : undefined}
                 exiting={exit}
               >
-                <SwipeToDelete
-                  testID={`swipe-set-${s.id}`}
-                  actionLabel="Quitar"
-                  radius={radii.md}
-                  onDelete={() => onRemoveSet(s.id)}
+                <View
+                  pointerEvents={lockedByRun && running?.setId !== s.id ? 'none' : 'auto'}
+                  style={lockedByRun && running?.setId !== s.id ? styles.locked : undefined}
                 >
-                  <SetRow
-                    index={i + 1}
-                    previousText={previousText(previous, s.setIndex, unit)}
-                    kg={input.kg}
-                    reps={input.reps}
-                    repsPlaceholder={
-                      (isAdded && lastReps) ||
-                      plannedRepsForSet(exercise.plannedSetReps, i) ||
-                      exercise.plannedReps
-                    }
-                    shakeSignal={shake?.setId === s.id ? shake.n : 0}
-                    shakeField={shake?.setId === s.id ? shake.field : undefined}
-                    completed={s.completed}
-                    focused={s.id === focusSetId}
-                    pr={prSets.has(s.id)}
-                    added={isAdded}
-                    onRemove={() => onRemoveSet(s.id)}
-                    onChangeKg={(t) => onChangeKg(s.id, t)}
-                    onChangeReps={(t) => onChangeReps(s.id, t)}
-                    onBlurKg={() => onBlurSet(s.id)}
-                    onBlurReps={() => onBlurSet(s.id)}
-                    onToggleComplete={() => onToggleComplete(s.id)}
-                    kgInputRef={(el) => registerRef(`${s.id}:kg`, el)}
-                    repsInputRef={(el) => registerRef(`${s.id}:reps`, el)}
-                    onSubmitKg={() => focusKey(`${s.id}:reps`)}
-                    onSubmitReps={next ? () => focusKey(`${next.id}:kg`) : undefined}
-                  />
-                </SwipeToDelete>
+                  <SwipeToDelete
+                    testID={`swipe-set-${s.id}`}
+                    actionLabel="Quitar"
+                    radius={radii.md}
+                    onDelete={() => onRemoveSet(s.id)}
+                  >
+                    {timed ? (
+                      <TimeSetRow
+                        index={i + 1}
+                        previousText={previousText(previous, s.setIndex, unit, true)}
+                        seconds={s.durationSeconds}
+                        plannedSeconds={durations[i] ?? durations[durations.length - 1]}
+                        usesLoad={timed.usesLoad}
+                        kg={input.kg}
+                        completed={s.completed}
+                        startedAt={running?.setId === s.id ? running.startedAt : undefined}
+                        focused={s.id === focusSetId}
+                        added={isAdded}
+                        shakeSignal={shake?.setId === s.id ? shake.n : 0}
+                        onRemove={() => onRemoveSet(s.id)}
+                        onChangeKg={(t) => onChangeKg(s.id, t)}
+                        onBlurKg={() => onBlurSet(s.id)}
+                        kgInputRef={(el) => registerRef(`${s.id}:kg`, el)}
+                        onStart={() => onStartSet?.(s.id)}
+                        onFinish={() => onFinishSet?.(s.id)}
+                        onUndo={() => onToggleComplete(s.id)}
+                        onCommitTime={(sec) => onCommitTime?.(s.id, sec)}
+                      />
+                    ) : (
+                      <SetRow
+                        index={i + 1}
+                        previousText={previousText(previous, s.setIndex, unit)}
+                        kg={input.kg}
+                        reps={input.reps}
+                        repsPlaceholder={
+                          (isAdded && lastReps) ||
+                          plannedRepsForSet(exercise.plannedSetReps, i) ||
+                          exercise.plannedReps
+                        }
+                        shakeSignal={shake?.setId === s.id ? shake.n : 0}
+                        shakeField={shake?.setId === s.id ? shake.field : undefined}
+                        completed={s.completed}
+                        focused={s.id === focusSetId}
+                        pr={prSets.has(s.id)}
+                        added={isAdded}
+                        onRemove={() => onRemoveSet(s.id)}
+                        onChangeKg={(t) => onChangeKg(s.id, t)}
+                        onChangeReps={(t) => onChangeReps(s.id, t)}
+                        onBlurKg={() => onBlurSet(s.id)}
+                        onBlurReps={() => onBlurSet(s.id)}
+                        onToggleComplete={() => onToggleComplete(s.id)}
+                        kgInputRef={(el) => registerRef(`${s.id}:kg`, el)}
+                        repsInputRef={(el) => registerRef(`${s.id}:reps`, el)}
+                        onSubmitKg={() => focusKey(`${s.id}:reps`)}
+                        onSubmitReps={next ? () => focusKey(`${next.id}:kg`) : undefined}
+                      />
+                    )}
+                  </SwipeToDelete>
+                </View>
               </Animated.View>
             );
           })}
@@ -456,6 +536,8 @@ const styles = StyleSheet.create({
   colKg: { width: 72, textAlign: 'center' },
   colReps: { width: 60, textAlign: 'center' },
   colCheck: { width: hit.min, textAlign: 'center' },
+  colPlay: { width: 56 },
+  locked: { opacity: LOCKED_OPACITY },
   sets: { gap: space.xs },
   nextRow: {
     minHeight: 64,

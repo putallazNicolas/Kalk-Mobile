@@ -29,6 +29,7 @@ import { inputToKg, inputToReps, weightToInput } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
 import { isFinishedExercise, moveId } from '../../lib/reorder';
 import { restSecondsFor } from '../../lib/rest';
+import { STOPWATCH_MAX_SECONDS, stopwatchSeconds } from '../../lib/timeFormat';
 import { useNow } from '../../lib/useNow';
 import { firstPendingId, prSetIds, sessionSummary, workoutTotals } from '../../lib/workoutStats';
 import { colors, radii, space, stroke } from '../../theme';
@@ -44,7 +45,13 @@ import { ExerciseBlock, type ExerciseMode, type SetInput } from './ExerciseBlock
 import { ExerciseMenu } from './ExerciseMenu';
 import { RestNotificationPrompt } from './RestNotificationPrompt';
 import { RestTimerBar } from './RestTimerBar';
-import { nextUpAfter, useRestNotification, type ActiveRest } from './useRestNotification';
+import {
+  nextUpAfter,
+  useRestNotification,
+  useTargetNotification,
+  type ActiveRest,
+  type RunningSet,
+} from './useRestNotification';
 import { WorkoutMenu } from './WorkoutMenu';
 import { ProgressSegments, WorkoutStats } from './WorkoutProgress';
 
@@ -64,6 +71,8 @@ interface ActiveWorkoutProps {
    * without kg.
    */
   needsWeight?: Record<string, boolean>;
+  /** "time" exercises by id (`usesLoad`: the kg column shows and is required). Others are reps. */
+  timed?: Record<string, { usesLoad: boolean }>;
   /** Settings.restNotifications: the end-of-rest notification (design/S6 §6). */
   restNotifications: RestNotificationState;
   /** A free workout that was just started opens the QuickAddSheet once (design/G1-3). */
@@ -100,10 +109,21 @@ function buildInputs(workout: WorkoutDetail, unit: WeightUnit): Record<string, S
   return out;
 }
 
+/** The wall clock, read only from event handlers (the stopwatch keeps stamps, never ticks). */
+function clockMs(): number {
+  return Date.now();
+}
+
 let restCount = 0;
 function restFrom(seconds: number, next: ActiveRest['next']): ActiveRest {
   restCount += 1;
-  return { id: restCount, endsAt: Date.now() + seconds * 1000, total: seconds, next };
+  return {
+    id: restCount,
+    endsAt: Date.now() + seconds * 1000,
+    total: seconds,
+    next,
+    reason: 'set',
+  };
 }
 
 /** setIndex follows the position, as the repositories renumber it after a removal. */
@@ -132,6 +152,7 @@ export function ActiveWorkout({
   restTimerEnabled,
   restNotifications,
   needsWeight = {},
+  timed = {},
   openAddOnStart = false,
   removalDelayMs = UNDO_TOAST_MS,
 }: ActiveWorkoutProps) {
@@ -157,6 +178,18 @@ export function ActiveWorkout({
   const restNotice = useRestNotification(rest, restNotifications, (next) => {
     void attempt(() => repos.settings.update({ restNotifications: next }));
   });
+  // The set stopwatch (one at a time): only a start stamp, so it survives the app going to the
+  // background. Starting it closes the rest, and the notification of that rest goes with it.
+  const [running, setRunning] = useState<RunningSet | null>(null);
+  const runningRef = useRef<RunningSet | null>(null);
+  const runningExercise = running
+    ? workout.exercises.find((e) => e.sets.some((s) => s.id === running.setId))
+    : undefined;
+  useTargetNotification(
+    running,
+    restNotice.mode,
+    names[runningExercise?.exerciseId ?? ''] ?? 'Ejercicio',
+  );
   const [menuId, setMenuId] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [shake, setShake] = useState<{
@@ -185,6 +218,10 @@ export function ActiveWorkout({
       [setId]: { kg: '', reps: '', ...inputsRef.current[setId], ...patch },
     };
     setInputsState(inputsRef.current);
+  }
+  function updateRunning(next: RunningSet | null) {
+    runningRef.current = next;
+    setRunning(next);
   }
   function setExpanded(id: string | null) {
     expandedRef.current = id;
@@ -338,6 +375,112 @@ export function ActiveWorkout({
     }, COLLAPSE_PAUSE_MS);
   }
 
+  /** Every completed set (also the last one) starts, or restarts, the rest of its exercise. */
+  function startRestAfter(ex: WorkoutExerciseDetail) {
+    const restFor = restSecondsFor(ex);
+    // "Sin descanso" (0) shows no bar, and drops a bar left over from the previous exercise.
+    if (restTimerEnabled) {
+      const started =
+        restFor > 0 ? restFrom(restFor, nextUpAfter(workoutRef.current, ex.id, names)) : null;
+      setRest(started);
+      if (started) restNotice.restStarted(started.id);
+    }
+  }
+
+  /** Planned seconds of the set at `index` (a set beyond the plan repeats the last one). */
+  function plannedSecondsFor(ex: WorkoutExerciseDetail, index: number): number | undefined {
+    const list = ex.plannedSetDurations ?? [];
+    return list[index] ?? list[list.length - 1];
+  }
+
+  /** ▶: starts the set's stopwatch. One clock at a time: the rest closes, and its notification. */
+  function startSet(setId: string) {
+    if (runningRef.current) return;
+    const ex = workoutRef.current.exercises.find((e) => e.sets.some((s) => s.id === setId));
+    const idx = ex?.sets.findIndex((s) => s.id === setId) ?? -1;
+    const set = ex?.sets[idx];
+    if (!ex || !set || set.completed) return;
+    TextInput.State?.currentlyFocusedInput?.()?.blur(); // absent on web
+    Keyboard.dismiss();
+    haptics.light();
+    setRest(null);
+    updateRunning({ setId, startedAt: clockMs(), targetSeconds: plannedSecondsFor(ex, idx) });
+  }
+
+  /**
+   * Completes a timed set with `seconds` (the stopwatch, or a typed time). With a load and no kg
+   * the set is not completed: the kg field shakes, the same as a reps exercise.
+   */
+  function completeTimedSet(setId: string, seconds: number) {
+    const w = workoutRef.current;
+    const exIndex = w.exercises.findIndex((e) => e.sets.some((s) => s.id === setId));
+    const ex = w.exercises[exIndex];
+    const setIdx = ex?.sets.findIndex((s) => s.id === setId) ?? -1;
+    const set = ex?.sets[setIdx];
+    const config = ex ? timed[ex.exerciseId] : undefined;
+    if (!ex || !set || !config || set.completed) return;
+
+    const input = inputsRef.current[setId] ?? { kg: '', reps: '' };
+    const weightKg = config.usesLoad ? inputToKg(input.kg, unit) : undefined;
+    if (config.usesLoad && weightKg === undefined) {
+      haptics.warning();
+      setShake((s) => ({ setId, n: (s?.n ?? 0) + 1, field: 'kg' }));
+      focusKey(`${setId}:kg`);
+      return;
+    }
+    const durationSeconds = Math.min(Math.max(Math.round(seconds), 1), STOPWATCH_MAX_SECONDS);
+    haptics.success();
+    if (runningRef.current?.setId === setId) updateRunning(null);
+
+    const completedAt = new Date().toISOString();
+    patchSet(setId, { weightKg, durationSeconds, completed: true, completedAt });
+
+    // Carry the load over to the next empty set so it is prefilled.
+    const next = ex.sets[setIdx + 1];
+    if (next && !next.completed && weightKg !== undefined && !inputsRef.current[next.id]?.kg) {
+      mutateInputs(next.id, { kg: weightToInput(weightKg, unit) });
+      patchSet(next.id, { weightKg });
+      void enqueue(() => attempt(() => repos.workouts.updateSet(next.id, { weightKg })));
+    }
+
+    TextInput.State?.currentlyFocusedInput?.()?.blur(); // absent on web
+    Keyboard.dismiss();
+    startRestAfter(ex);
+    const after = workoutRef.current.exercises[exIndex];
+    if (!after?.sets.some((s) => !s.completed)) scheduleCollapse(ex.id);
+
+    void enqueue(async () => {
+      const updated = await attempt(() =>
+        services.completeSet(setId, { weightKg, durationSeconds }),
+      );
+      if (updated) patchSet(setId, { weightKg: updated.weightKg, durationSeconds });
+      else patchSet(setId, { completed: false, completedAt: undefined });
+    });
+  }
+
+  /** "Listo": the elapsed seconds, from the start stamp (1..3600), complete the set. */
+  function finishSet(setId: string) {
+    const current = runningRef.current;
+    if (!current || current.setId !== setId) return;
+    // With a load and no kg the set is not completed and the stopwatch keeps running.
+    completeTimedSet(setId, stopwatchSeconds(current.startedAt, clockMs()));
+  }
+
+  /** A time typed in the TIEMPO cell: a pending set completes with it, a done one is corrected. */
+  function commitTime(setId: string, seconds: number) {
+    const ex = workoutRef.current.exercises.find((e) => e.sets.some((s) => s.id === setId));
+    const set = ex?.sets.find((s) => s.id === setId);
+    if (!ex || !set) return;
+    if (!set.completed) {
+      completeTimedSet(setId, seconds);
+      return;
+    }
+    patchSet(setId, { durationSeconds: seconds });
+    void enqueue(() =>
+      attempt(() => repos.workouts.updateSet(setId, { durationSeconds: seconds })),
+    );
+  }
+
   function toggleComplete(setId: string) {
     const w = workoutRef.current;
     const exIndex = w.exercises.findIndex((e) => e.sets.some((s) => s.id === setId));
@@ -354,6 +497,9 @@ export function ActiveWorkout({
       });
       return;
     }
+
+    // A timed set completes only with "Listo" or a typed time, never with a bare tap.
+    if (timed[ex.exerciseId]) return;
 
     const input = inputsRef.current[setId] ?? { kg: '', reps: '' };
     const weightKg = inputToKg(input.kg, unit);
@@ -404,14 +550,7 @@ export function ActiveWorkout({
 
     // Every ✓ (also the last set) starts, or restarts, the rest. The next pending set only gets
     // the visual focus frame (focusSetId); its input is not focused.
-    const restFor = restSecondsFor(ex);
-    // "Sin descanso" (0) shows no bar, and drops a bar left over from the previous exercise.
-    if (restTimerEnabled) {
-      const started =
-        restFor > 0 ? restFrom(restFor, nextUpAfter(workoutRef.current, ex.id, names)) : null;
-      setRest(started);
-      if (started) restNotice.restStarted(started.id);
-    }
+    startRestAfter(ex);
 
     if (!after?.sets.some((s) => !s.completed)) scheduleCollapse(ex.id);
 
@@ -520,6 +659,7 @@ export function ActiveWorkout({
       return;
     }
     const index = ex.sets.indexOf(set);
+    if (runningRef.current?.setId === setId) updateRunning(null);
     patchExercise(ex.id, (e) => ({ ...e, sets: renumbered(e.sets.filter((s) => s.id !== setId)) }));
     // Removing the only pending set leaves the exercise finished: fold it like a ✓ would.
     const left = workoutRef.current.exercises.find((e) => e.id === ex.id);
@@ -545,6 +685,7 @@ export function ActiveWorkout({
     const current = workoutRef.current.exercises[index];
     if (!current) return;
     const wasOpen = expandedRef.current === ex.id;
+    if (ex.sets.some((x) => x.id === runningRef.current?.setId)) updateRunning(null);
     mutateWorkout((w) => ({ ...w, exercises: w.exercises.filter((e) => e.id !== ex.id) }));
     if (wasOpen) setExpanded(firstPendingId(workoutRef.current, index - 1));
     beginRemoval(
@@ -830,6 +971,11 @@ export function ActiveWorkout({
             unit={unit}
             inputs={inputs}
             cues={cues?.[e.exerciseId]}
+            timed={timed[e.exerciseId]}
+            running={running}
+            onStartSet={startSet}
+            onFinishSet={finishSet}
+            onCommitTime={commitTime}
             shake={shake}
             prSets={prSetIds(e, bests[e.exerciseId] ?? 0)}
             focusSetId={e.id === expandedId ? focusSetId : null}
