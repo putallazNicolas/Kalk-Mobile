@@ -15,7 +15,13 @@ import type {
   Workout,
   WorkoutSet,
 } from './entities';
-import type { DataSnapshot, Repositories, RoutineDayDetail, WorkoutDetail } from './repositories';
+import type {
+  DataSnapshot,
+  GroupRests,
+  Repositories,
+  RoutineDayDetail,
+  WorkoutDetail,
+} from './repositories';
 
 export interface ServiceOptions {
   /** Injectable clock for tests. Defaults to () => new Date(). */
@@ -96,6 +102,22 @@ export interface WorkoutSummaryExercise {
   bestTimeSet?: BestTimeSet;
   /** "time" exercises (v4): Σ durationSeconds of completed sets. */
   durationSecondsTotal: number;
+  /** v5: the WorkoutGroup it belonged to. */
+  groupId?: ID;
+  /** v5: "A1", "B2"… when grouped. */
+  groupLabel?: string;
+}
+
+/** v5: a group in the summary ("SUPERSERIE A · 3 VUELTAS", S8 §3). */
+export interface WorkoutSummaryGroup {
+  groupId: ID;
+  letter: string;
+  /** 2 members: superset; 3+: circuit. */
+  kind: GroupKind;
+  /** Rounds done: the most completed sets of any member. */
+  roundsDone: number;
+  /** In order (A1, A2…). */
+  workoutExerciseIds: ID[];
 }
 
 export interface WorkoutSummary {
@@ -111,6 +133,8 @@ export interface WorkoutSummary {
   /** Exercises with at least one completed set. */
   exerciseCount: number;
   exercises: WorkoutSummaryExercise[];
+  /** v5 */
+  groups: WorkoutSummaryGroup[];
   /**
    * PRs set in this workout vs. all workouts that started before it. Only reported when
    * there is a previous history for that exercise (first session is not a "PR").
@@ -156,9 +180,54 @@ export const EXPORT_FORMAT = 'gym-app-export';
  * v4 (En el gym): Exercise has trackingType + usesLoad; PlannedSet has durationSeconds;
  * WorkoutExercise has plannedSetDurations; WorkoutSet has durationSeconds. Older files import with
  * trackingType "reps" and no durations. An invalid row is reported and skipped (S7 §4).
- * importAllData still accepts v1, v2 and v3 files and converts them.
+ * v5 (Superseries): plannedGroups + workoutGroups arrays, groupId on planned and workout
+ * exercises, Workout.planGroupsSnapshot. On import a group with < 2 members, members of another
+ * day/workout or non-contiguous members is ungrouped and reported (ImportResult.skipped).
+ * importAllData still accepts v1, v2, v3 and v4 files and converts them (no groups).
  */
-export const EXPORT_VERSION = 4;
+export const EXPORT_VERSION = 5;
+
+/** "superset" (SUPERSERIE) with 2 members, "circuit" (CIRCUITO) with 3+ (S8 SS-1a). */
+export type GroupKind = 'superset' | 'circuit';
+
+/**
+ * Why a rest runs (S7 §7, S8 §3): after a set of an ungrouped exercise ("set", the exercise's
+ * restSeconds), between members of a round ("exercise") or after the last member of a round or of
+ * the group ("round").
+ */
+export type RestReason = 'set' | 'exercise' | 'round';
+
+/**
+ * One step of the execution order (S8 §2): a set, in the order it is done. Produced by the pure
+ * `executionOrder(workout, options)` exported by @gym/core (used by Entrenando, the RestTimer and
+ * the rest notification). Ungrouped exercises: their sets in order. Grouped: round by round
+ * (A1, A2, …, An), rounds = the most sets of any member, members with no set in a round are
+ * skipped. Skipped exercises are left out. Completed sets are included (the caller looks for the
+ * first pending step), so sets added or removed mid-workout simply change the result.
+ */
+export interface ExecutionStep {
+  workoutExerciseId: ID;
+  setId: ID;
+  setIndex: number;
+  /** Grouped only: 1-based round and total rounds of the group. */
+  round?: number;
+  rounds?: number;
+  groupId?: ID;
+  /** "A1"… when grouped. */
+  groupLabel?: string;
+  /**
+   * The rest to start after completing this step: grouped → restBetweenExercisesSeconds
+   * ("exercise") or, for the last member present in the round, restBetweenRoundsSeconds
+   * ("round"); ungrouped → the exercise's restSeconds ?? options.defaultRestSeconds ("set").
+   * 0 = no rest (focus moves on directly).
+   */
+  restAfter: { seconds: number; reason: RestReason };
+}
+
+export type ExecutionOrderFn = (
+  workout: Pick<WorkoutDetail, 'exercises' | 'groups'>,
+  options: { defaultRestSeconds: number },
+) => ExecutionStep[];
 
 export interface ExportPayload {
   format: typeof EXPORT_FORMAT;
@@ -174,7 +243,28 @@ export type PlanChangeItem =
   | { kind: 'added'; exerciseId: ID; exerciseName: string; sets: number; reps: string }
   | { kind: 'removed'; plannedExerciseId: ID; exerciseName: string }
   | { kind: 'setsChanged'; plannedExerciseId: ID; exerciseName: string; from: number; to: number }
-  | { kind: 'reordered' };
+  | { kind: 'reordered' }
+  /** v5 (S8 §3 PlanChangesCard): "+ Superserie: Press banca + Búlgaras, 1:00 · 3:00". */
+  | ({ kind: 'groupAdded'; exerciseNames: string[] } & GroupRests)
+  /** "− Superserie A desarmada" (`letter` from the planned day order). */
+  | { kind: 'groupRemoved'; plannedGroupId: ID; letter: string; size: number }
+  /** "Superserie A: descansos 1:00 → 0:30". */
+  | {
+      kind: 'groupRestsChanged';
+      plannedGroupId: ID;
+      letter: string;
+      size: number;
+      from: GroupRests;
+      to: GroupRests;
+    }
+  /** Members added to / taken out of a planned group. */
+  | {
+      kind: 'groupMembersChanged';
+      plannedGroupId: ID;
+      letter: string;
+      added: string[];
+      removed: string[];
+    };
 
 /**
  * What the "Actualizar <día>" card of the summary shows:

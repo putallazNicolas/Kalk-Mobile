@@ -1,6 +1,7 @@
 import type { PlanChangeDecision, PlanChangeItem, PlanChanges } from '@gym/core';
 import { StyleSheet, View } from 'react-native';
 
+import { formatClock } from '../../lib/format';
 import { colors, hit, radii, space, stroke } from '../../theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
@@ -28,7 +29,29 @@ function lineOf(item: PlanChangeItem): { sign: string; text: string } {
       return { sign: '−', text: item.exerciseName };
     case 'reordered':
       return { sign: '↕', text: 'Cambió el orden de los ejercicios' };
+    case 'groupAdded':
+      return {
+        sign: '+',
+        text: `${groupName(item.exerciseNames.length)}: ${item.exerciseNames.join(' + ')}, ${formatClock(item.restBetweenExercisesSeconds)} · ${formatClock(item.restBetweenRoundsSeconds)}`,
+      };
+    case 'groupRemoved':
+      return { sign: '−', text: `${groupName(item.size)} ${item.letter} desarmada` };
+    case 'groupRestsChanged':
+      return {
+        sign: '↕',
+        text: `${groupName(item.size)} ${item.letter}: descansos ${formatClock(item.from.restBetweenExercisesSeconds)} → ${formatClock(item.to.restBetweenExercisesSeconds)}`,
+      };
+    case 'groupMembersChanged':
+      return {
+        sign: item.added.length >= item.removed.length ? '+' : '−',
+        text: `Grupo ${item.letter}: ${[...item.added.map((n) => `+ ${n}`), ...item.removed.map((n) => `− ${n}`)].join(', ')}`,
+      };
   }
+}
+
+/** "Superserie" with 2 exercises, "Circuito" with 3 or more (design/S8 SS-1a). */
+function groupName(size: number): string {
+  return size >= 3 ? 'Circuito' : 'Superserie';
 }
 
 function decisionText(decision: PlanChangeDecision, dayName: string): string {

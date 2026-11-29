@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prototipo · superserie en Entrenando</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050505}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+button{font-family:'Barlow',sans-serif;cursor:pointer;color:inherit}
+.scroll::-webkit-scrollbar{display:none}
+@keyframes focusin{0%{opacity:0.4;transform:translateY(-4px)}100%{opacity:1;transform:none}}
+.focusin{animation:focusin 200ms cubic-bezier(0.22,1,0.36,1)}
+@keyframes restin{0%{opacity:0;transform:translateY(24px)}100%{opacity:1;transform:none}}
+.restin{animation:restin 260ms cubic-bezier(0.22,1,0.36,1)}
+</style>
+</helmet>
+<div style="width:393px;height:852px;box-sizing:border-box;padding-top:58px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;position:relative;overflow:hidden">
+
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 16px 12px">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">ENTRENANDO · FULLBODY</span>
+      <h1 class="num" style="margin:0;font-size:38px;line-height:0.95;font-weight:800;text-transform:uppercase">Fullbody A</h1>
+    </div>
+    <button onClick="{{reset}}" style="height:44px;padding:0 14px;box-sizing:border-box;border-radius:12px;border:1.5px solid #3A3A3F;background:transparent;color:#C9C9CC;font-weight:700;font-size:14px">Reiniciar</button>
+  </div>
+
+  <div class="scroll" style="position:absolute;top:130px;left:0;right:0;bottom:0;overflow-y:auto;padding:0 16px 150px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px">
+    <div style="flex:none;height:56px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:rgba(61,220,132,0.10);border:1px solid rgba(61,220,132,0.30);display:flex;align-items:center;gap:12px">
+      <span class="num" style="flex:1;font-size:22px;font-weight:700;color:#3DDC84;text-transform:uppercase">Sentadilla trasera</span>
+      <span style="font-size:13px;color:#9A9A9F">4/4 · mejor <span class="num" style="font-size:17px;font-weight:700;color:#F4F4F2">140 × 5</span></span>
+    </div>
+
+    <sc-if value="{{groupOpen}}" hint-placeholder-val="{{true}}">
+      <section style="flex:none;padding:14px 8px 10px;border-radius:16px;background:#141416;border:1px solid rgba(255,91,31,0.45)">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 6px 8px">
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">{{groupLabel}}</span>
+            <h2 class="num" style="margin:0;font-size:25px;line-height:1.02;font-weight:700;text-transform:uppercase">Banco + búlgaras</h2>
+          </div>
+          <span class="num" style="height:36px;padding:0 12px;border-radius:10px;background:#1C1C1F;border:1px solid #2A2A2E;display:flex;align-items:center;font-size:17px;font-weight:700;white-space:nowrap">1:00 · 3:00</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;padding:0 6px 8px;font-size:14px">
+          <span style="display:flex;align-items:center;gap:8px"><span class="num" style="width:34px;height:26px;border-radius:7px;background:#2A2A2E;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800">A1</span><span style="font-weight:600">Press banca plano</span><span class="num" style="margin-left:auto;font-size:17px;color:#9A9A9F">3 × 8</span></span>
+          <span style="display:flex;align-items:center;gap:8px"><span class="num" style="width:34px;height:26px;border-radius:7px;background:#2A2A2E;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800">A2</span><span style="font-weight:600">Sentadilla búlgara</span><span class="num" style="margin-left:auto;font-size:17px;color:#9A9A9F">3 × 10</span></span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{rounds}}" as="v" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <span style="padding:6px 8px 0;font-size:11px;font-weight:700;letter-spacing:0.14em;color:{{v.color}}">{{v.label}}</span>
+              <sc-for list="{{v.rows}}" as="r" hint-placeholder-count="2">
+                <sc-if value="{{r.isDone}}" hint-placeholder-val="{{false}}">
+                  <div style="display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:8px;align-items:center;height:50px;padding:0 8px;border-radius:10px;background:rgba(61,220,132,0.12)">
+                    <span class="num" style="width:34px;height:26px;border-radius:7px;background:rgba(61,220,132,0.18);color:#3DDC84;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800">{{r.badge}}</span>
+                    <span class="num" style="font-size:23px;font-weight:700">{{r.value}}</span>
+                    <span style="width:44px;height:44px;border-radius:10px;background:#3DDC84;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B0B0C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{r.isFocus}}" hint-placeholder-val="{{true}}">
+                  <div class="focusin" style="display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:8px;align-items:center;height:56px;padding:0 8px;border-radius:10px;background:#1C1C1F;box-shadow:inset 0 0 0 1.5px #FF5B1F">
+                    <span class="num" style="width:34px;height:26px;border-radius:7px;background:rgba(255,91,31,0.16);color:#FF5B1F;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800">{{r.badge}}</span>
+                    <span style="display:flex;flex-direction:column"><span class="num" style="font-size:23px;font-weight:700;color:#5E5E64;line-height:1.1">{{r.value}}</span><span style="font-size:12px;color:#9A9A9F">{{r.name}}</span></span>
+                    <button onClick="{{r.check}}" aria-label="{{r.checkLabel}}" style="width:44px;height:44px;box-sizing:border-box;border-radius:10px;border:1.5px solid #FF5B1F;background:rgba(255,91,31,0.10);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5B1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{r.isPending}}" hint-placeholder-val="{{false}}">
+                  <div style="display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:8px;align-items:center;height:50px;padding:0 8px;border-radius:10px">
+                    <span class="num" style="width:34px;height:26px;border-radius:7px;background:#1C1C1F;color:#9A9A9F;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800">{{r.badge}}</span>
+                    <span class="num" style="font-size:23px;font-weight:600;color:#5E5E64">{{r.value}}</span>
+                    <span style="width:44px;height:44px;box-sizing:border-box;border-radius:10px;border:1.5px solid #3A3A3F"></span>
+                  </div>
+                </sc-if>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{groupDone}}" hint-placeholder-val="{{false}}">
+      <div style="flex:none;height:64px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:rgba(61,220,132,0.10);border:1px solid rgba(61,220,132,0.30);display:flex;align-items:center;gap:12px">
+        <div style="flex:1;display:flex;flex-direction:column"><span class="num" style="font-size:21px;font-weight:700;color:#3DDC84;text-transform:uppercase">Superserie A · 3 vueltas</span>
+        <span style="font-size:12.5px;color:#9A9A9F">Banco 80 × 8 · Búlgaras 20 × 10</span></div>
+      </div>
+      <div style="flex:none;height:64px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#141416;border:1px solid rgba(255,91,31,0.45);display:flex;align-items:center;gap:12px">
+        <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">EN CURSO</span><span class="num" style="font-size:22px;font-weight:700;text-transform:uppercase">Remo con barra</span></div>
+        <span class="num" style="font-size:20px;font-weight:700;color:#9A9A9F">3 × 10</span>
+      </div>
+    </sc-if>
+    <span style="flex:none;font-size:12px;line-height:1.45;color:#7C7C82;padding:4px 2px">Tocá ✓ para avanzar. «Saltar» corta el descanso para no esperar en la demo.</span>
+  </div>
+
+  <sc-if value="{{restOn}}" hint-placeholder-val="{{false}}">
+    <div class="restin" role="timer" aria-label="Descanso" style="position:absolute;left:12px;right:12px;bottom:30px;height:76px;box-sizing:border-box;padding:0 8px 0 12px;border-radius:20px;background:#1C1C1F;border:1px solid #2F2F33;box-shadow:0 16px 40px rgba(0,0,0,0.7);display:flex;align-items:center;gap:12px">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="#2F2F33" stroke-width="4"></circle><circle cx="22" cy="22" r="18" fill="none" stroke="{{restColor}}" stroke-width="4" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="{{restOffset}}" transform="rotate(-90 22 22)"></circle></svg>
+      <div style="flex:1;display:flex;flex-direction:column;gap:1px;min-width:0">
+        <span style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F">{{restTitle}}</span>
+        <span style="display:flex;align-items:baseline;gap:8px"><span class="num" style="font-size:30px;font-weight:700;line-height:1">{{restLabel}}</span><span style="font-size:13px;color:#C9C9CC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{restNext}}</span></span>
+      </div>
+      <button onClick="{{skip}}" style="height:44px;padding:0 12px;border:0;border-radius:12px;background:#2A2A2E;font-weight:700;font-size:14px">Saltar</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+var MEMBERS = [
+  { badge: 'A1', name: 'Press banca plano', short: 'Press banca', vals: ['80 × 8', '80 × 8', '80 × 7'] },
+  { badge: 'A2', name: 'Sentadilla búlgara', short: 'Sentadilla búlgara', vals: ['20 × 10', '20 × 10', '20 × 9'] }
+];
+var ROUNDS = 3, SHORT = 60, LONG = 180;
+function mmss(s) { s = Math.max(0, Math.ceil(s)); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { step: 0, restEnd: 0, restTotal: 0, restKind: '', restNext: '', now: Date.now() };
+  }
+  componentDidMount() { this.t = setInterval(() => this.setState({ now: Date.now() }), 250); }
+  componentWillUnmount() { clearInterval(this.t); }
+  check() {
+    var s = this.state.step, n = MEMBERS.length;
+    var m = s % n, r = Math.floor(s / n), next = s + 1, total = n * ROUNDS;
+    var long = m === n - 1;
+    var nextTxt;
+    if (next >= total) nextTxt = 'Sigue: Remo con barra';
+    else {
+      var nm = next % n, nr = Math.floor(next / n);
+      nextTxt = 'Sigue: ' + MEMBERS[nm].badge + ' · ' + MEMBERS[nm].short + (long ? ', vuelta ' + (nr + 1) : '');
+    }
+    var secs = long ? LONG : SHORT;
+    this.setState({ step: next, restEnd: Date.now() + secs * 1000, restTotal: secs, restKind: long ? 'ENTRE VUELTAS' : 'ENTRE EJERCICIOS', restNext: nextTxt });
+  }
+  renderVals() {
+    var s = this.state, self = this, n = MEMBERS.length, total = n * ROUNDS;
+    var curRound = Math.min(ROUNDS, Math.floor(s.step / n) + 1);
+    var rounds = [];
+    for (var r = 0; r < ROUNDS; r++) {
+      var rows = [], allDone = true, hasFocus = false;
+      for (var m = 0; m < n; m++) {
+        var idx = r * n + m;
+        var done = idx < s.step, focus = idx === s.step;
+        if (!done) allDone = false;
+        if (focus) hasFocus = true;
+        rows.push({ badge: MEMBERS[m].badge, name: MEMBERS[m].name, value: MEMBERS[m].vals[r], isDone: done, isFocus: focus, isPending: !done && !focus, check: function () { self.check(); },
+                    checkLabel: 'Completar ' + MEMBERS[m].name + ', vuelta ' + (r + 1) });
+      }
+      rounds.push({ label: 'VUELTA ' + (r + 1) + (allDone ? ' · HECHA' : ''), color: allDone ? '#3DDC84' : (hasFocus ? '#FF5B1F' : '#7C7C82'), rows: rows });
+    }
+    var left = s.restEnd ? Math.max(0, (s.restEnd - s.now) / 1000) : 0;
+    return {
+      groupOpen: s.step < total, groupDone: s.step >= total,
+      groupLabel: n === 2 ? 'SUPERSERIE A · VUELTA ' + curRound + ' DE ' + ROUNDS : 'CIRCUITO A · VUELTA ' + curRound + ' DE ' + ROUNDS,
+      rounds: rounds,
+      check: function () { self.check(); },
+      restOn: !!s.restEnd && s.now < s.restEnd + 4000,
+      restTitle: left === 0 ? 'A LA BARRA' : 'DESCANSO · ' + s.restKind,
+      restLabel: mmss(left), restNext: s.restNext,
+      restColor: left === 0 ? '#3DDC84' : '#FF5B1F',
+      restOffset: s.restTotal ? 113.1 * (1 - left / s.restTotal) : 0,
+      skip: function () { self.setState({ restEnd: 0 }); },
+      reset: function () { self.setState({ step: 0, restEnd: 0 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

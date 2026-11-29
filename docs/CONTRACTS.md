@@ -130,6 +130,40 @@ Diseño: `design/S7-Notas-Gym.dc.html` §3–§4.
 - **Migración SQLite:** columnas nuevas opcionales, `trackingType = 'reps'` para todo lo existente; el seed
   pasa a tiempo solo los ejercicios sin series registradas e inserta los que faltan.
 
+## v5 · Superseries y circuitos (2026-11-29)
+
+Diseño: `design/S8-Notas-Superseries.dc.html` §2, §4 y §5.
+
+- **`PlannedGroup`** (`id`, `dayId`, `restBetweenExercisesSeconds`, `restBetweenRoundsSeconds`, `createdAt`,
+  `updatedAt`, `deletedAt?`) y **`PlannedExercise.groupId?`**. **`WorkoutGroup`** (igual, con `workoutId` y
+  `plannedGroupId?`: vacío = armado en el gym) y **`WorkoutExercise.groupId?`**. `WorkoutSet` no cambia: la vuelta de
+  una serie es su `setIndex`. **`Workout.planGroupsSnapshot?`** (grupos del día al empezar, para el diff).
+- **Constantes:** `MIN_GROUP_SIZE` 2, `MAX_GROUP_SIZE` 6, `DEFAULT_REST_BETWEEN_EXERCISES_SECONDS` 60,
+  `DEFAULT_REST_BETWEEN_ROUNDS_SECONDS` 180.
+- **Repos:** `RoutineDayDetail.groups`, `WorkoutDetail.groups`; `create/update/addTo/removeFrom/delete/restore
+PlannedGroup`; `create/update/addTo/removeFrom/delete WorkoutGroup`; `NewWorkoutInput.groups` + `groupIndex`;
+  `DataSnapshot.plannedGroups/workoutGroups`. Reglas: 2 a 6 miembros, **seguidos** en `order`, "mínimo dos" (un
+  grupo con uno se disuelve solo), reordenar que parte un grupo se rechaza.
+- **Derivado, nunca guardado:** letras A/B, A1/A2, SUPERSERIE/CIRCUITO (`GroupKind`), vuelta actual y el orden de
+  ejecución: **`executionOrder(workout, { defaultRestSeconds })`** (función pura, `ExecutionStep` con `restAfter:
+{ seconds, reason: 'set' | 'exercise' | 'round' }`).
+- **Servicios:** `PlanChangeItem` suma `groupAdded`, `groupRemoved`, `groupRestsChanged`, `groupMembersChanged`;
+  `applyPlanChanges` los aplica. `WorkoutSummary.groups` y `groupId/groupLabel` en cada ejercicio. Récords: por
+  ejercicio, como siempre.
+- **Export v5** (`plannedGroups`, `workoutGroups`, `groupId`, `planGroupsSnapshot`). Importa v1–v5; un grupo que no
+  cuadra se desagrupa y se informa.
+- **Migración SQLite:** dos tablas nuevas y dos columnas `groupId` vacías. Nada existente cambia.
+
+### Pensado para la sincronización (V2)
+
+- Ids de grupo generados en el teléfono (UUID, como el resto): dos dispositivos sin conexión no chocan.
+- La pertenencia vive en el ejercicio (`groupId`), no en una lista dentro del grupo: cada ejercicio se resuelve por
+  su propio `updatedAt` y no hay listas que fusionar.
+- Al leer se aplican "mínimo dos" y "miembros seguidos": una fusión rara nunca deja un estado imposible (un grupo
+  con un miembro se lee como disuelto).
+- Borrar un grupo deja `deletedAt` (tombstone, no se purga) para que no reaparezca; el export y el backup los
+  incluyen.
+
 ## Historial de cambios
 
 - v1 (M0): contrato inicial. Agregados respecto del brief: `WorkoutExercise.skipped`, `restSeconds` y

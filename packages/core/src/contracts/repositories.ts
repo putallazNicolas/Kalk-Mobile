@@ -17,7 +17,9 @@ import type {
   ID,
   MuscleGroup,
   PlannedExercise,
+  PlannedGroup,
   PlannedSet,
+  PlanGroupSnapshotItem,
   PlanSnapshotItem,
   RepsMode,
   Routine,
@@ -26,6 +28,7 @@ import type {
   TrackingType,
   Workout,
   WorkoutExercise,
+  WorkoutGroup,
   WorkoutItemOrigin,
   WorkoutKind,
   WorkoutSet,
@@ -107,6 +110,14 @@ export interface RoutineListItem extends Routine {
 
 export interface RoutineDayDetail extends RoutineDay {
   exercises: PlannedExercise[];
+  /** v5: the day's live groups (deleted ones excluded), in the order of their first member. */
+  groups: PlannedGroup[];
+}
+
+/** Rests of a group; both 0..MAX_REST_SECONDS, step REST_STEP_SECONDS. */
+export interface GroupRests {
+  restBetweenExercisesSeconds: number;
+  restBetweenRoundsSeconds: number;
 }
 
 export interface RoutineDetail extends Routine {
@@ -166,8 +177,34 @@ export interface RoutineRepo {
   addPlannedExercises(dayId: ID, inputs: NewPlannedExerciseInput[]): Promise<PlannedExercise[]>;
   updatePlannedExercise(id: ID, patch: PlannedExercisePatch): Promise<PlannedExercise>;
   deletePlannedExercise(id: ID): Promise<void>;
-  /** `orderedIds` must contain exactly the day's planned exercise ids. */
+  /**
+   * `orderedIds` must contain exactly the day's planned exercise ids. v5: an order that splits a
+   * group (members not contiguous) is rejected with ValidationError (↑/↓ moves the whole block).
+   */
   reorderPlannedExercises(dayId: ID, orderedIds: ID[]): Promise<void>;
+
+  // Groups (v5, design/S8 §2). Every mutation keeps members contiguous and applies "minimum two":
+  // a group left with one member is dissolved (tombstoned) and that exercise is ungrouped.
+  // deletePlannedExercise and duplicate/delete of routines and days follow the same rules.
+  /**
+   * Groups 2..MAX_GROUP_SIZE ungrouped planned exercises of the same day (ValidationError
+   * otherwise). Members are moved together to the position of the first one, keeping their
+   * relative order. Rests default to DEFAULT_REST_BETWEEN_* .
+   */
+  createPlannedGroup(
+    dayId: ID,
+    plannedExerciseIds: ID[],
+    rests?: Partial<GroupRests>,
+  ): Promise<PlannedGroup>;
+  updatePlannedGroup(groupId: ID, patch: Partial<GroupRests>): Promise<PlannedGroup>;
+  /** Adds ungrouped exercises of the same day after the last member (max MAX_GROUP_SIZE). */
+  addToPlannedGroup(groupId: ID, plannedExerciseIds: ID[]): Promise<PlannedGroup>;
+  /** Takes one member out (placed right after the group); dissolves the group if 1 is left. */
+  removeFromPlannedGroup(plannedExerciseId: ID): Promise<void>;
+  /** "Desagrupar": every member is ungrouped (order unchanged) and the group is tombstoned. */
+  deletePlannedGroup(groupId: ID): Promise<void>;
+  /** Undo of "Desagrupar": clears the tombstone and regroups the given members. */
+  restorePlannedGroup(groupId: ID, plannedExerciseIds: ID[]): Promise<PlannedGroup>;
 }
 
 // ---------------------------------------------------------------------------
@@ -180,6 +217,13 @@ export interface WorkoutExerciseDetail extends WorkoutExercise {
 
 export interface WorkoutDetail extends Workout {
   exercises: WorkoutExerciseDetail[];
+  /** v5: the workout's live groups, in the order of their first member. */
+  groups: WorkoutGroup[];
+}
+
+/** A group of a new workout (copied from the plan); referenced by index from its exercises. */
+export interface NewWorkoutGroupInput extends GroupRests {
+  plannedGroupId?: ID;
 }
 
 /** One exercise of a new workout, or one added during it. */
@@ -196,6 +240,8 @@ export interface NewWorkoutExerciseInput {
   plannedSetDurations?: number[];
   restSeconds?: number;
   notes?: string;
+  /** v5: index into NewWorkoutInput.groups (members must be contiguous). */
+  groupIndex?: number;
   /** One entry per set; length is usually plannedSets. Sets are created with source "planned". */
   sets: { weightKg?: number; reps?: number; durationSeconds?: number }[];
 }
@@ -207,6 +253,10 @@ export interface NewWorkoutInput {
   /** Day name (routine) or FREE_WORKOUT_DEFAULT_NAME (free). */
   name: string;
   planSnapshot?: PlanSnapshotItem[];
+  /** v5 */
+  planGroupsSnapshot?: PlanGroupSnapshotItem[];
+  /** v5: groups referenced by NewWorkoutExerciseInput.groupIndex. */
+  groups?: NewWorkoutGroupInput[];
   /** Defaults to now. */
   startedAt?: string;
   /** Empty for a free workout. */
@@ -266,6 +316,21 @@ export interface WorkoutRepo {
   ): Promise<WorkoutExerciseDetail[]>;
   /** Removes a workout exercise with its sets and renumbers the rest. */
   removeWorkoutExercise(id: ID): Promise<void>;
+
+  // Groups during a workout (v5, S8 §3 GroupWithSheet). Same rules as the planned ones: 2..6
+  // members, contiguous, "minimum two" (removeWorkoutExercise dissolves a group left with one).
+  /** "Agrupar con…": groups 2..MAX_GROUP_SIZE ungrouped exercises of the workout, moved together. */
+  createWorkoutGroup(
+    workoutId: ID,
+    workoutExerciseIds: ID[],
+    rests?: Partial<GroupRests>,
+  ): Promise<WorkoutGroup>;
+  updateWorkoutGroup(groupId: ID, patch: Partial<GroupRests>): Promise<WorkoutGroup>;
+  /** "Agregar al grupo": after the last member. */
+  addToWorkoutGroup(groupId: ID, workoutExerciseIds: ID[]): Promise<WorkoutGroup>;
+  /** "Sacar del grupo": placed right after the group; dissolves it if 1 member is left. */
+  removeFromWorkoutGroup(workoutExerciseId: ID): Promise<void>;
+  deleteWorkoutGroup(groupId: ID): Promise<void>;
   /** `orderedIds` must contain exactly the workout's exercise ids. */
   reorderWorkoutExercises(workoutId: ID, orderedIds: ID[]): Promise<void>;
   /**
@@ -309,6 +374,9 @@ export interface DataSnapshot {
   workouts: Workout[];
   workoutExercises: WorkoutExercise[];
   workoutSets: WorkoutSet[];
+  /** v5 (tombstoned groups included, so V2 sync never resurrects them). */
+  plannedGroups: PlannedGroup[];
+  workoutGroups: WorkoutGroup[];
   settings: Settings;
 }
 
