@@ -181,6 +181,7 @@ function App({ repositories }: { repositories: Repositories }) {
             name="rutina/grupo/[groupId]"
             options={{ title: 'Grupo', ...sheetOptions }}
           />
+          <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
           <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
           <Stack.Screen
             name="agregar-ejercicio"

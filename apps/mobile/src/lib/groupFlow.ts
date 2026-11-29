@@ -95,6 +95,21 @@ export function isUnitDone(workout: WorkoutDetail, exerciseId: string): boolean 
   return parts.every((x) => !x.sets.some((s) => !s.completed));
 }
 
+/**
+ * Where to scroll so the bottom of the load panel clears the floating rest bar: null when it is
+ * already visible. `clearance` is the part of the viewport the bar covers.
+ */
+export function panelScrollTarget(o: {
+  panelBottom: number;
+  scrollY: number;
+  viewportHeight: number;
+  clearance: number;
+}): number | null {
+  const visibleBottom = o.scrollY + o.viewportHeight - o.clearance;
+  if (o.panelBottom <= visibleBottom) return null;
+  return Math.max(0, o.panelBottom - (o.viewportHeight - o.clearance));
+}
+
 /** Last word of an exercise name, capitalized: "Press banca" → "Banca". */
 export function rowName(name: string): string {
   const word = name.trim().split(/\s+/).pop() ?? name;

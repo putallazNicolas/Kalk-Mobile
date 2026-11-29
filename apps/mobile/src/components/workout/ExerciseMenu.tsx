@@ -11,6 +11,8 @@ interface ExerciseMenuProps {
   onReplace: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  /** "Agrupar con…" (S8 SS3); undefined when the exercise is already in a group. */
+  onGroupWith?: () => void;
   onToggleSkip: () => void;
   onRemove: () => void;
   onClose: () => void;
@@ -30,6 +32,7 @@ export function ExerciseMenu({
   onReplace,
   onMoveUp,
   onMoveDown,
+  onGroupWith,
   onToggleSkip,
   onRemove,
   onClose,
@@ -39,6 +42,9 @@ export function ExerciseMenu({
     { label: 'Reemplazar ejercicio', icon: 'replace', onPress: onReplace },
     ...(canMoveUp ? [{ label: 'Mover arriba', icon: 'up', onPress: onMoveUp } as const] : []),
     ...(canMoveDown ? [{ label: 'Mover abajo', icon: 'down', onPress: onMoveDown } as const] : []),
+    ...(onGroupWith && !skipped
+      ? [{ label: 'Agrupar con…', icon: 'link', onPress: onGroupWith } as const]
+      : []),
     {
       label: skipped ? 'Reactivar ejercicio' : 'Saltar ejercicio',
       icon: skipped ? 'play' : 'chevron',

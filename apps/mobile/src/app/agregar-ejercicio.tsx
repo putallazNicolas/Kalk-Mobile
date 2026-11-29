@@ -49,9 +49,13 @@ const DEFAULT_GROUP = 'full_body';
  * opens the picker (P08), which stays as it is for building routines.
  */
 export default function QuickAddSheet() {
-  const { workoutId, afterOrder } = useLocalSearchParams<{
+  const { workoutId, afterOrder, groupId, groupWithId } = useLocalSearchParams<{
     workoutId: string;
     afterOrder?: string;
+    /** Opened from "Agregar al grupo": the new exercise joins this group. */
+    groupId?: string;
+    /** Opened from "Agrupar con… · Uno nuevo": the new exercise is grouped with this one. */
+    groupWithId?: string;
   }>();
   const repos = useRepositories();
   const services = useServices();
@@ -103,6 +107,13 @@ export default function QuickAddSheet() {
     }
     haptics.selection();
     const added = updated.exercises.find((e) => e.exerciseId === exercise.id && !before.has(e.id));
+    if (added && (groupId || groupWithId)) {
+      await attempt(() =>
+        groupId
+          ? repos.workouts.addToWorkoutGroup(groupId, [added.id])
+          : repos.workouts.createWorkoutGroup(workoutId, [groupWithId!, added.id]),
+      );
+    }
     const last = recentById.get(exercise.id);
     const message = [
       `${exercise.name}: ${seriesLabel(added?.sets.length ?? 1)}`,
