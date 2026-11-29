@@ -63,10 +63,6 @@ interface ExerciseBlockProps {
   onFinishSet?: (setId: string) => void;
   /** A time typed in the TIEMPO cell (a pending set completes with it). */
   onCommitTime?: (setId: string, seconds: number) => void;
-  /** The set whose TIEMPO cell should open now ("Siguiente" of the time keyboard bar). */
-  timeEditSetId?: string | null;
-  onNextTime?: (setId: string) => void;
-  onTimeEditStarted?: () => void;
   /** Shake request for a set's reps field: `n` increments on every request. */
   shake: { setId: string; n: number; field: 'kg' | 'reps' } | null;
   /** The set being worked on (first pending one) when the card is open. */
@@ -123,9 +119,6 @@ export function ExerciseBlock({
   onStartSet,
   onFinishSet,
   onCommitTime,
-  timeEditSetId,
-  onNextTime,
-  onTimeEditStarted,
   shake,
   focusSetId,
   onToggleExpand,
@@ -332,9 +325,6 @@ export function ExerciseBlock({
                         onFinish={() => onFinishSet?.(s.id)}
                         onUndo={() => onToggleComplete(s.id)}
                         onCommitTime={(sec) => onCommitTime?.(s.id, sec)}
-                        onNextTime={() => onNextTime?.(s.id)}
-                        autoEdit={timeEditSetId === s.id}
-                        onEditStarted={onTimeEditStarted}
                       />
                     ) : (
                       <SetRow

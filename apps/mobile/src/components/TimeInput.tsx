@@ -1,14 +1,7 @@
 import { formatDurationLabel } from '@gym/core';
-import { useEffect, useRef, useState } from 'react';
-import {
-  StyleSheet,
-  TextInput,
-  type StyleProp,
-  type TextInputInstance,
-  type TextStyle,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, TextInput, type StyleProp, type TextStyle } from 'react-native';
 
-import { timeBar, type TimeBarActions } from '../lib/timeBar';
 import { secondsFromDigits, timeDigits } from '../lib/timeFormat';
 import { colors, inputType, radii, stroke } from '../theme';
 
@@ -19,8 +12,6 @@ interface TimeInputProps {
   onCommit: (seconds: number) => void;
   /** Nothing typed: the previous value stays. */
   onCancel: () => void;
-  /** "Siguiente" of the keyboard bar: called after saving, to open the next pending set. */
-  onNext?: () => void;
   accessibilityLabel: string;
   style?: StyleProp<TextStyle>;
 }
@@ -34,13 +25,11 @@ export function TimeInput({
   previousSeconds,
   onCommit,
   onCancel,
-  onNext,
   accessibilityLabel,
   style,
 }: TimeInputProps) {
   const [digits, setDigits] = useState('');
   const closed = useRef(false);
-  const inputRef = useRef<TextInputInstance>(null);
   const seconds = secondsFromDigits(digits);
 
   function close() {
@@ -49,27 +38,9 @@ export function TimeInput({
     if (seconds === null) onCancel();
     else onCommit(Math.max(seconds, 1));
   }
-  const latest = useRef({ close, onNext });
-  useEffect(() => {
-    latest.current = { close, onNext };
-  });
-
-  // The keyboard bar of the screen acts on the focused field.
-  const actions = useRef<TimeBarActions>({
-    next: () => {
-      latest.current.close();
-      latest.current.onNext?.();
-    },
-    done: () => inputRef.current?.blur(),
-  });
-  useEffect(() => {
-    const mine = actions.current;
-    return () => timeBar.clear(mine);
-  }, []);
 
   return (
     <TextInput
-      ref={inputRef}
       autoFocus
       style={[styles.input, style]}
       value={seconds === null ? '' : formatDurationLabel(seconds)}
@@ -83,11 +54,7 @@ export function TimeInput({
       keyboardType="number-pad"
       selectionColor={colors.accent}
       accessibilityLabel={accessibilityLabel}
-      onFocus={() => timeBar.set(actions.current)}
-      onBlur={() => {
-        timeBar.clear(actions.current);
-        close();
-      }}
+      onBlur={close}
       onSubmitEditing={close}
     />
   );

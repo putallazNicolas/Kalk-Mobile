@@ -1,5 +1,31 @@
 # Progreso
 
+## En el gym: agregar rápido y ejercicios por tiempo (2026-11-29)
+
+Aprobado "G1: 1b · 2a · 3a · 4a · G2: 1c · 2A · 3a · 4 ±5 s" (`design/S7`, `G1`, `G2`, `G3`). PRs #57 (datos v4:
+tipos de registro, duraciones, récords de tiempo, export v4), #58 (agregar en el gym), #59 (tiempo al crear y
+planificar) y #60 (cronómetro, Resumen y Progreso por tiempo). Superseries: fuera de esta tanda (solo el lugar, S7 §7).
+
+Verificado en la web (sin warnings en la consola): entreno libre con la hoja abierta sola, un reciente en un toque,
+búsqueda y "Crear «…»" sin salir; Plancha 3 × 0:45 con el cronómetro (OBJETIVO CUMPLIDO, "Listo" arranca el descanso,
+arrancar otra serie lo cierra) y una serie escrita a mano (52 → 0:52); "En series por tiempo" y el récord de tiempo en
+el Resumen; "MEJOR TIEMPO … ANTES … PR" en Progreso; los ejercicios de reps se ven igual que antes.
+
+**Para probar en el iPhone:**
+
+1. **Teclado:** en un entreno libre, la hoja "Agregar ejercicio" abre con el teclado; tienen que verse 3 o 4
+   recientes y, al escribir un nombre nuevo, "Crear y agregar" arriba del teclado, sin taparse.
+2. **Cronómetro bloqueado:** Plancha → ▶ → bloqueá el teléfono antes de llegar al objetivo. Con el aviso de descanso
+   prendido llega "Objetivo cumplido · Plancha 0:45". Al desbloquear, el cronómetro marca el tiempo real (no se
+   atrasó).
+3. **Vibración:** con la app abierta, al llegar al objetivo vibra y la barra pasa a verde.
+4. **Corregir a mano:** tocá el tiempo de una serie hecha, escribí 52 y tocá "Listo" en la barra del teclado: queda
+   0:52.
+5. **Datos viejos:** tus entrenos de antes y sus récords se ven igual.
+
+Subagentes: 3 lanzados, todos con `model: "sonnet"` (back; front de agregar, reusado con `SendMessage` para planificar;
+front entrenar). Ninguno con Opus.
+
 ## Regla de consumo vigente (2026-11-28)
 
 `CLAUDE.md` → "Requisitos permanentes" → "Consumo": subagentes siempre con `model` explícito (`sonnet` por

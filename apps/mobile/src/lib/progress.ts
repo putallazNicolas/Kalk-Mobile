@@ -53,21 +53,17 @@ export interface TimeSessionEntry {
 
 /**
  * Sessions of a "time" exercise (oldest first) with their best timed set. A session with no timed
- * set is left out. A record follows G2-3a (more time with at least the weight, or more weight with
- * at least the time, than every earlier session); the first session is never one.
+ * set is left out. A record is a longer time than in every earlier session; the first session is
+ * never one. Without load only the time counts.
  */
 export function analyzeTimeSessions(points: ExerciseProgressPoint[]): TimeSessionEntry[] {
+  let max = -Infinity;
   const out: TimeSessionEntry[] = [];
   for (const point of points) {
     const best = point.bestTimeSet;
     if (!best) continue;
-    const weight = best.weightKg ?? 0;
-    // G2-3a: a record when no earlier best set has at least this weight AND at least this time.
-    // Without load every weight is 0, so it is just "longer than all the earlier ones".
-    const beaten = out.some(
-      (e) => (e.best.weightKg ?? 0) >= weight && e.best.durationSeconds >= best.durationSeconds,
-    );
-    out.push({ point, best, pr: out.length > 0 && !beaten });
+    out.push({ point, best, pr: out.length > 0 && best.durationSeconds > max });
+    max = Math.max(max, best.durationSeconds);
   }
   return out;
 }

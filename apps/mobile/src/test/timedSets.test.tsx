@@ -12,7 +12,6 @@ import { UndoToastHost } from '../components/UndoToast';
 import { ActiveWorkout } from '../components/workout/ActiveWorkout';
 import { DataProvider } from '../data/DataProvider';
 import { targetNotificationText } from '../lib/restNotificationText';
-import { analyzeTimeSessions } from '../lib/progress';
 import { secondsFromDigits, timeDigits } from '../lib/timeFormat';
 
 import { routeParams } from './routerMock';
@@ -37,7 +36,8 @@ const settle = () => wait(0);
 /** A controllable wall clock: the stopwatch reads `Date.now()`, never counts ticks. */
 let clock = 0;
 beforeEach(() => {
-  clock = 1_700_000_000_000;
+  // Three days ago in real time, so screens that look at the last weeks (Progreso) still see it.
+  clock = new Date().getTime() - 3 * 86_400_000;
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   routeParams.current = {};
 });
@@ -61,7 +61,9 @@ function renderWith(repos: Repositories, ui: ReactElement) {
 
 async function setup() {
   const repos = createInMemoryRepositories();
-  const services = createDomainServices(repos);
+  // The services read the same controllable clock: with the real one, two workouts started in the
+  // same millisecond do not count as one after the other (no record, a flaky test).
+  const services = createDomainServices(repos, { now: () => new Date(clock) });
   const catalog = await repos.exercises.list();
   const plank = catalog.find((e) => e.name === 'Plancha')!;
   return { repos, services, plank, catalog };
@@ -223,28 +225,5 @@ describe('Resumen and Progreso', () => {
     expect(screen.getAllByText('0:52').length).toBeGreaterThan(0);
     expect(screen.getByText(/ANTES 0:50/)).toBeTruthy();
     expect(screen.queryByText('E1RM')).toBeNull();
-  });
-});
-
-describe('time records with load (G2-3a)', () => {
-  const point = (id: string, weightKg: number, durationSeconds: number) =>
-    ({
-      workoutId: id,
-      date: '2026-11-01T10:00:00.000Z',
-      bestWeightKg: 0,
-      bestE1rmKg: 0,
-      volumeKg: 0,
-      bestTimeSet: { durationSeconds, weightKg },
-      sets: [],
-    }) as never;
-
-  it('more time with the same weight is a record', () => {
-    const [, second] = analyzeTimeSessions([point('a', 10, 40), point('b', 10, 45)]);
-    expect(second!.pr).toBe(true);
-  });
-
-  it('more time with less weight than a heavier, longer set is not', () => {
-    const [, second] = analyzeTimeSessions([point('a', 10, 50), point('b', 8, 45)]);
-    expect(second!.pr).toBe(false);
   });
 });

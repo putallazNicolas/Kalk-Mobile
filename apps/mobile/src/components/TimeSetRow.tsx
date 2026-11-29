@@ -55,11 +55,6 @@ interface TimeSetRowProps {
   onUndo: () => void;
   /** A time typed by hand in the TIEMPO cell. */
   onCommitTime: (seconds: number) => void;
-  /** "Siguiente" in the TimeInput bar: open the TIEMPO cell of the next pending set. */
-  onNextTime?: () => void;
-  /** Open the TIEMPO cell now (asked by the previous set's "Siguiente"). */
-  autoEdit?: boolean;
-  onEditStarted?: () => void;
 }
 
 /** Elapsed whole seconds and the "target reached" flag of a running stopwatch. */
@@ -183,23 +178,11 @@ export function TimeSetRow({
   onFinish,
   onUndo,
   onCommitTime,
-  onNextTime,
-  autoEdit = false,
-  onEditStarted,
 }: TimeSetRowProps) {
   const reduced = useReducedMotion();
   const [editing, setEditing] = useState(false);
   const [kgFocus, setKgFocus] = useState(false);
   const running = startedAt !== undefined && !completed;
-  // "Siguiente" of the previous set asks this one to open its TIEMPO cell (once per request).
-  const [prevAutoEdit, setPrevAutoEdit] = useState(false);
-  if (autoEdit !== prevAutoEdit) {
-    setPrevAutoEdit(autoEdit);
-    if (autoEdit) setEditing(true);
-  }
-  useEffect(() => {
-    if (autoEdit) onEditStarted?.();
-  }, [autoEdit, onEditStarted]);
 
   const shake = useSharedValue(0);
   const firstShake = useRef(shakeSignal);
@@ -301,7 +284,6 @@ export function TimeSetRow({
           previousSeconds={shown}
           accessibilityLabel={`Tiempo, serie ${index}`}
           onCancel={() => setEditing(false)}
-          onNext={onNextTime}
           onCommit={(s) => {
             setEditing(false);
             onCommitTime(s);
