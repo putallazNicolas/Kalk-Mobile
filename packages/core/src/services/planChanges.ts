@@ -4,17 +4,45 @@
  */
 import {
   DEFAULT_SET_DURATION_SECONDS,
+  type GroupRests,
   type ID,
   type PlanChangeItem,
+  type PlanGroupSnapshotItem,
   type PlanSnapshotItem,
   type RoutineDayDetail,
   type WorkoutDetail,
   type WorkoutExerciseDetail,
   type WorkoutSet,
 } from '../contracts';
+import { groupLetter } from '../groups';
 import { clampPlannedDuration, formatDurationLabel } from '../plan';
 
+/** A group of the workout as it should end in the day (S8 §3 PlanChangesCard). */
+export interface GroupTarget {
+  /** Absent: it was built during the workout. */
+  plannedGroupId?: ID;
+  rests: GroupRests;
+  /** In order. Planned members carry their plannedExerciseId; added ones only the workout id. */
+  members: { plannedExerciseId?: ID; workoutExerciseId: ID; exerciseId: ID }[];
+}
+
+export interface GroupPlanDiff {
+  /** Every group the day should have at the end (2+ members each). Empty without a snapshot. */
+  targets: GroupTarget[];
+  added: ({ exerciseIds: ID[] } & GroupRests)[];
+  removed: { plannedGroupId: ID; letter: string; size: number }[];
+  restsChanged: {
+    plannedGroupId: ID;
+    letter: string;
+    size: number;
+    from: GroupRests;
+    to: GroupRests;
+  }[];
+  membersChanged: { plannedGroupId: ID; letter: string; added: ID[]; removed: ID[] }[];
+}
+
 export interface PlanDiff {
+  groups: GroupPlanDiff;
   setsChanged: { plannedExerciseId: ID; exerciseId: ID; from: number; to: number }[];
   /** `durationSeconds` is set for timed exercises (then `reps` is only the label, "0:45"). */
   added: {
@@ -60,15 +88,28 @@ export function mostRepeatedDuration(sets: WorkoutSet[]): number {
 
 const bySnapshotOrder = (a: PlanSnapshotItem, b: PlanSnapshotItem): number => a.order - b.order;
 
-/** True when the day's planned exercises are exactly what the snapshot recorded. */
+const restsOf = (g: GroupRests): GroupRests => ({
+  restBetweenExercisesSeconds: g.restBetweenExercisesSeconds,
+  restBetweenRoundsSeconds: g.restBetweenRoundsSeconds,
+});
+
+const sameRests = (a: GroupRests, b: GroupRests): boolean =>
+  a.restBetweenExercisesSeconds === b.restBetweenExercisesSeconds &&
+  a.restBetweenRoundsSeconds === b.restBetweenRoundsSeconds;
+
+/**
+ * True when the day's planned exercises (and, when the workout recorded them, its groups) are
+ * exactly what the snapshots recorded.
+ */
 export function dayMatchesSnapshot(
   day: RoutineDayDetail | null,
   snapshot: PlanSnapshotItem[],
+  groupsSnapshot?: PlanGroupSnapshotItem[],
 ): boolean {
   if (!day || day.exercises.length !== snapshot.length) return false;
   const expected = [...snapshot].sort(bySnapshotOrder);
   const current = [...day.exercises].sort((a, b) => a.order - b.order);
-  return expected.every((item, i) => {
+  const sameExercises = expected.every((item, i) => {
     const p = current[i];
     return (
       p !== undefined &&
@@ -78,9 +119,118 @@ export function dayMatchesSnapshot(
       p.plannedSets.length === item.sets
     );
   });
+  if (!sameExercises || !groupsSnapshot) return sameExercises;
+  if (day.groups.length !== groupsSnapshot.length) return false;
+  return groupsSnapshot.every((sg) => {
+    const g = day.groups.find((candidate) => candidate.id === sg.plannedGroupId);
+    const members = current.filter((p) => p.groupId === sg.plannedGroupId).map((p) => p.id);
+    return (
+      g !== undefined &&
+      sameRests(g, sg) &&
+      members.length === sg.memberIds.length &&
+      members.every((id, i) => id === sg.memberIds[i])
+    );
+  });
 }
 
-export function diffPlan(workout: WorkoutDetail, snapshot: PlanSnapshotItem[]): PlanDiff {
+const EMPTY_GROUPS: GroupPlanDiff = {
+  targets: [],
+  added: [],
+  removed: [],
+  restsChanged: [],
+  membersChanged: [],
+};
+
+/**
+ * Groups of the workout against the day's groups when it started. `undefined` snapshot (a free
+ * workout or one started before v5) reports nothing.
+ */
+function diffGroups(
+  workout: WorkoutDetail,
+  snapshot: PlanSnapshotItem[],
+  groupsSnapshot: PlanGroupSnapshotItem[] | undefined,
+): GroupPlanDiff {
+  if (!groupsSnapshot) return EMPTY_GROUPS;
+  const planned = new Map(snapshot.map((i) => [i.plannedExerciseId, i]));
+
+  const targets: GroupTarget[] = [];
+  for (const wg of workout.groups) {
+    const members = workout.exercises
+      .filter(
+        (e) =>
+          e.groupId === wg.id &&
+          e.sets.length > 0 &&
+          ((e.plannedExerciseId !== undefined && planned.has(e.plannedExerciseId)) ||
+            e.origin === 'added'),
+      )
+      .map((e) => ({
+        ...(e.plannedExerciseId !== undefined && planned.has(e.plannedExerciseId)
+          ? { plannedExerciseId: e.plannedExerciseId }
+          : {}),
+        workoutExerciseId: e.id,
+        exerciseId: e.exerciseId,
+      }));
+    if (members.length < 2) continue;
+    targets.push({
+      ...(wg.plannedGroupId !== undefined ? { plannedGroupId: wg.plannedGroupId } : {}),
+      rests: restsOf(wg),
+      members,
+    });
+  }
+
+  // Letters follow the day's order, like the rest of the app.
+  const firstOrder = (g: PlanGroupSnapshotItem): number =>
+    Math.min(...g.memberIds.map((id) => planned.get(id)?.order ?? Infinity));
+  const ordered = [...groupsSnapshot].sort((a, b) => firstOrder(a) - firstOrder(b));
+
+  const diff: GroupPlanDiff = {
+    targets,
+    added: [],
+    removed: [],
+    restsChanged: [],
+    membersChanged: [],
+  };
+  for (const [index, sg] of ordered.entries()) {
+    const letter = groupLetter(index);
+    const target = targets.find((t) => t.plannedGroupId === sg.plannedGroupId);
+    if (!target) {
+      diff.removed.push({ plannedGroupId: sg.plannedGroupId, letter, size: sg.memberIds.length });
+      continue;
+    }
+    const kept = new Set(target.members.flatMap((m) => m.plannedExerciseId ?? []));
+    const added = target.members
+      .filter(
+        (m) => m.plannedExerciseId === undefined || !sg.memberIds.includes(m.plannedExerciseId),
+      )
+      .map((m) => m.exerciseId);
+    const removed = sg.memberIds
+      .filter((id) => !kept.has(id))
+      .map((id) => planned.get(id)?.exerciseId ?? '');
+    if (added.length > 0 || removed.length > 0) {
+      diff.membersChanged.push({ plannedGroupId: sg.plannedGroupId, letter, added, removed });
+    }
+    if (!sameRests(restsOf(sg), target.rests)) {
+      diff.restsChanged.push({
+        plannedGroupId: sg.plannedGroupId,
+        letter,
+        size: sg.memberIds.length,
+        from: restsOf(sg),
+        to: target.rests,
+      });
+    }
+  }
+  for (const target of targets) {
+    if (target.plannedGroupId !== undefined) continue;
+    diff.added.push({ exerciseIds: target.members.map((m) => m.exerciseId), ...target.rests });
+  }
+  return diff;
+}
+
+export function diffPlan(
+  workout: WorkoutDetail,
+  snapshot: PlanSnapshotItem[],
+  groupsSnapshot?: PlanGroupSnapshotItem[],
+): PlanDiff {
   const inSnapshot = new Set(snapshot.map((s) => s.plannedExerciseId));
   const planned = new Map<ID, WorkoutExerciseDetail>();
   const added: PlanDiff['added'] = [];
@@ -133,7 +283,14 @@ export function diffPlan(workout: WorkoutDetail, snapshot: PlanSnapshotItem[]): 
   );
   const reordered = keptInSnapshot.some((id, i) => id !== keptInWorkout[i]);
 
-  return { setsChanged, added, removed, reordered, finalOrder };
+  return {
+    setsChanged,
+    added,
+    removed,
+    reordered,
+    finalOrder,
+    groups: diffGroups(workout, snapshot, groupsSnapshot),
+  };
 }
 
 export function hasChanges(diff: PlanDiff): boolean {
@@ -141,7 +298,11 @@ export function hasChanges(diff: PlanDiff): boolean {
     diff.setsChanged.length > 0 ||
     diff.added.length > 0 ||
     diff.removed.length > 0 ||
-    diff.reordered
+    diff.reordered ||
+    diff.groups.added.length > 0 ||
+    diff.groups.removed.length > 0 ||
+    diff.groups.restsChanged.length > 0 ||
+    diff.groups.membersChanged.length > 0
   );
 }
 
@@ -171,5 +332,20 @@ export function planChangeItems(
       exerciseName: nameOf(r.exerciseId),
     })),
     ...(diff.reordered ? [{ kind: 'reordered' } as const] : []),
+    ...diff.groups.added.map((g): PlanChangeItem => ({
+      kind: 'groupAdded',
+      exerciseNames: g.exerciseIds.map(nameOf),
+      restBetweenExercisesSeconds: g.restBetweenExercisesSeconds,
+      restBetweenRoundsSeconds: g.restBetweenRoundsSeconds,
+    })),
+    ...diff.groups.removed.map((g): PlanChangeItem => ({ kind: 'groupRemoved', ...g })),
+    ...diff.groups.restsChanged.map((g): PlanChangeItem => ({ kind: 'groupRestsChanged', ...g })),
+    ...diff.groups.membersChanged.map((g): PlanChangeItem => ({
+      kind: 'groupMembersChanged',
+      plannedGroupId: g.plannedGroupId,
+      letter: g.letter,
+      added: g.added.map(nameOf),
+      removed: g.removed.map(nameOf),
+    })),
   ];
 }

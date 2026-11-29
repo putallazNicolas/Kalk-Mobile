@@ -8,6 +8,7 @@ import {
   type WorkoutDetail,
   type WorkoutExercise,
   type WorkoutExerciseDetail,
+  type WorkoutGroup,
   type WorkoutRepo,
   type WorkoutSet,
 } from '../contracts';
@@ -17,13 +18,18 @@ import {
   assertNonNegativeInt,
   assertNonNegativeNumber,
   assertPositiveInt,
+  assertReorderKeepsGroups,
   assertSameIds,
   assertWorkoutExerciseInput,
   assertWorkoutName,
   buildWorkoutExercise,
   cloneWorkout,
   cloneWorkoutExercise,
+  buildWorkoutGroups,
   compact,
+  createGroupOps,
+  insertionPointOutsideGroups,
+  resolveGroups,
 } from '../rules';
 import { newId } from '../utils';
 import type { MemoryContext } from './state';
@@ -62,10 +68,62 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     sets: setsOf(e.id).map((s) => ({ ...s })),
   });
 
-  const detail = (workout: Workout): WorkoutDetail => ({
-    ...cloneWorkout(workout),
-    exercises: exercisesOf(workout.id).map(exerciseDetail),
-  });
+  const groupsOf = (workoutId: ID): WorkoutGroup[] =>
+    [...state.workoutGroups.values()].filter((g) => g.workoutId === workoutId);
+
+  /** The workout's exercises and live groups as they are read (see `resolveGroups`). */
+  const detail = (workout: Workout): WorkoutDetail => {
+    const view = resolveGroups(exercisesOf(workout.id), groupsOf(workout.id));
+    return {
+      ...cloneWorkout(workout),
+      exercises: view.items.map(exerciseDetail),
+      groups: view.groups.map((g) => ({ ...g })),
+    };
+  };
+
+  const groupOps = createGroupOps<WorkoutExercise, WorkoutGroup>(
+    {
+      assertParent: async (workoutId) => {
+        getWorkout(workoutId);
+      },
+      getItem: async (id) => getWorkoutExercise(id),
+      parentOfItem: (e) => e.workoutId,
+      getGroup: async (id) => {
+        const found = state.workoutGroups.get(id);
+        if (!found) throw new NotFoundError('WorkoutGroup', id);
+        return { ...found };
+      },
+      parentOfGroup: (g) => g.workoutId,
+      itemsOf: async (workoutId) => exercisesOf(workoutId),
+      groupsOf: async (workoutId) => groupsOf(workoutId),
+      newGroup: (workoutId, rests, at) => ({
+        id: newId(),
+        workoutId,
+        ...rests,
+        createdAt: at,
+        updatedAt: at,
+      }),
+      insertGroup: async (g) => {
+        state.workoutGroups.set(g.id, { ...g });
+      },
+      saveGroup: async (g) => {
+        state.workoutGroups.set(g.id, { ...g });
+      },
+      writeLayout: async (_workoutId, layout) => {
+        layout.forEach((entry, order) => {
+          const exercise = getWorkoutExercise(entry.id);
+          exercise.order = order;
+          if (entry.groupId === undefined) delete exercise.groupId;
+          else exercise.groupId = entry.groupId;
+        });
+      },
+      touch: async () => {},
+      transaction: (fn) => fn(),
+      now,
+    },
+    'WorkoutGroup',
+    'workout',
+  );
 
   const renumber = (workoutId: ID): void => {
     exercisesOf(workoutId).forEach((e, i) => {
@@ -106,13 +164,25 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
         name: input.name,
         startedAt: input.startedAt ?? now(),
         planSnapshot: input.planSnapshot?.map((i) => ({ ...i })),
+        planGroupsSnapshot: input.planGroupsSnapshot?.map((g) => ({
+          ...g,
+          memberIds: [...g.memberIds],
+        })),
         ownerId: LOCAL_USER_ID,
         createdBy: LOCAL_USER_ID,
       });
+      const groups = buildWorkoutGroups(workout.id, input.groups, input.exercises, now());
       state.workouts.set(workout.id, workout);
+      for (const row of groups.rows) state.workoutGroups.set(row.id, row);
 
       input.exercises.forEach((e, order) => {
-        const built = buildWorkoutExercise(workout.id, order, e, e.origin ?? 'planned');
+        const built = buildWorkoutExercise(
+          workout.id,
+          order,
+          e,
+          e.origin ?? 'planned',
+          groups.groupIdOf(order),
+        );
         state.workoutExercises.set(built.exercise.id, built.exercise);
         for (const set of built.sets) state.workoutSets.set(set.id, set);
       });
@@ -165,6 +235,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
         for (const s of setsOf(we.id)) state.workoutSets.delete(s.id);
         state.workoutExercises.delete(we.id);
       }
+      for (const g of groupsOf(id)) state.workoutGroups.delete(g.id);
       state.workouts.delete(id);
     },
 
@@ -193,10 +264,15 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
       assertExercisesExist(inputs);
       inputs.forEach(assertWorkoutExerciseInput);
       const existing = exercisesOf(workoutId);
-      const at =
+      const wanted =
         options?.afterOrder === undefined
           ? existing.length
           : Math.min(Math.max(options.afterOrder + 1, 0), existing.length);
+      // Never inside a group: it would split it.
+      const at = insertionPointOutsideGroups(
+        resolveGroups(existing, groupsOf(workoutId)).items,
+        wanted,
+      );
       for (const e of existing) if (e.order >= at) e.order += inputs.length;
       const created = inputs.map((input, i) => {
         const built = buildWorkoutExercise(workoutId, at + i, input, 'added');
@@ -208,10 +284,11 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     },
 
     async removeWorkoutExercise(id) {
-      const we = getWorkoutExercise(id);
+      const we = { ...getWorkoutExercise(id) };
       for (const s of setsOf(id)) state.workoutSets.delete(s.id);
       state.workoutExercises.delete(id);
       renumber(we.workoutId);
+      await groupOps.afterItemRemoved(we.workoutId, we);
     },
 
     async reorderWorkoutExercises(workoutId, orderedIds) {
@@ -221,9 +298,26 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
         orderedIds,
         'orderedIds',
       );
+      assertReorderKeepsGroups(exercisesOf(workoutId), groupsOf(workoutId), orderedIds);
       orderedIds.forEach((id, order) => {
         getWorkoutExercise(id).order = order;
       });
+    },
+
+    async createWorkoutGroup(workoutId, workoutExerciseIds, rests) {
+      return { ...(await groupOps.create(workoutId, workoutExerciseIds, rests)) };
+    },
+    async updateWorkoutGroup(groupId, patch) {
+      return { ...(await groupOps.update(groupId, patch)) };
+    },
+    async addToWorkoutGroup(groupId, workoutExerciseIds) {
+      return { ...(await groupOps.addTo(groupId, workoutExerciseIds)) };
+    },
+    async removeFromWorkoutGroup(workoutExerciseId) {
+      await groupOps.removeFrom(workoutExerciseId);
+    },
+    async deleteWorkoutGroup(groupId) {
+      await groupOps.remove(groupId);
     },
 
     async addSet(workoutExerciseId) {

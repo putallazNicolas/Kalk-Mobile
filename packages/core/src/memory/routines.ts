@@ -4,6 +4,7 @@ import {
   type ID,
   type NewPlannedExerciseInput,
   type PlannedExercise,
+  type PlannedGroup,
   type Routine,
   type RoutineDay,
   type RoutineDayDetail,
@@ -11,13 +12,16 @@ import {
   type RoutineRepo,
 } from '../contracts';
 import {
+  assertReorderKeepsGroups,
   assertRoutineName,
   assertSameIds,
   buildPlannedFields,
   clonePlannedExercise,
   compact,
   copyName,
+  createGroupOps,
   patchPlannedExercise,
+  resolveGroups,
 } from '../rules';
 import { newId } from '../utils';
 import type { MemoryContext } from './state';
@@ -54,10 +58,67 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
       .filter((p) => p.dayId === dayId)
       .sort((a, b) => a.order - b.order);
 
-  const dayDetail = (day: RoutineDay): RoutineDayDetail => ({
-    ...day,
-    exercises: plannedOf(day.id).map(clonePlannedExercise),
-  });
+  const groupsOf = (dayId: ID): PlannedGroup[] =>
+    [...state.plannedGroups.values()].filter((g) => g.dayId === dayId);
+
+  /** The day's exercises and live groups as they are read (see `resolveGroups`). */
+  const resolved = (dayId: ID) => resolveGroups(plannedOf(dayId), groupsOf(dayId));
+
+  const dayDetail = (day: RoutineDay): RoutineDayDetail => {
+    const view = resolved(day.id);
+    return {
+      ...day,
+      exercises: view.items.map(clonePlannedExercise),
+      groups: view.groups.map((g) => ({ ...g })),
+    };
+  };
+
+  const groupOps = createGroupOps<PlannedExercise, PlannedGroup>(
+    {
+      assertParent: async (dayId) => {
+        getDayRow(dayId);
+      },
+      getItem: async (id) => getPlanned(id),
+      parentOfItem: (p) => p.dayId,
+      getGroup: async (id) => {
+        const found = state.plannedGroups.get(id);
+        if (!found) throw new NotFoundError('PlannedGroup', id);
+        return { ...found };
+      },
+      parentOfGroup: (g) => g.dayId,
+      itemsOf: async (dayId) => plannedOf(dayId),
+      groupsOf: async (dayId) => groupsOf(dayId),
+      newGroup: (dayId, rests, at) => ({
+        id: newId(),
+        dayId,
+        ...rests,
+        createdAt: at,
+        updatedAt: at,
+      }),
+      insertGroup: async (g) => {
+        state.plannedGroups.set(g.id, { ...g });
+      },
+      saveGroup: async (g) => {
+        state.plannedGroups.set(g.id, { ...g });
+      },
+      writeLayout: async (_dayId, layout) => {
+        layout.forEach((entry, order) => {
+          const planned = getPlanned(entry.id);
+          planned.order = order;
+          if (entry.groupId === undefined) delete planned.groupId;
+          else planned.groupId = entry.groupId;
+        });
+      },
+      touch: async (dayId) => {
+        const day = state.routineDays.get(dayId);
+        if (day) touch(day.routineId);
+      },
+      transaction: (fn) => fn(),
+      now,
+    },
+    'PlannedGroup',
+    'day',
+  );
 
   const detail = (routine: Routine): RoutineDetail => ({
     ...routine,
@@ -76,6 +137,13 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
   };
 
   const deleteDayCascade = (dayId: ID): void => {
+    // Its groups stay as tombstones (V2 sync) while the rows around them go.
+    const at = now();
+    for (const g of groupsOf(dayId)) {
+      if (g.deletedAt === undefined) {
+        state.plannedGroups.set(g.id, { ...g, updatedAt: at, deletedAt: at });
+      }
+    }
     for (const p of plannedOf(dayId)) state.plannedExercises.delete(p.id);
     state.routineDays.delete(dayId);
     // Past workouts survive without the link to the removed day.
@@ -162,12 +230,28 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
       for (const day of daysOf(id)) {
         const dayCopy: RoutineDay = { ...day, id: newId(), routineId: copy.id };
         state.routineDays.set(dayCopy.id, dayCopy);
-        for (const planned of plannedOf(day.id)) {
+        const view = resolved(day.id);
+        const groupIds = new Map<ID, ID>();
+        for (const group of view.groups) {
+          const groupCopy: PlannedGroup = {
+            ...group,
+            id: newId(),
+            dayId: dayCopy.id,
+            createdAt: ts,
+            updatedAt: ts,
+          };
+          groupIds.set(group.id, groupCopy.id);
+          state.plannedGroups.set(groupCopy.id, groupCopy);
+        }
+        for (const planned of view.items) {
           const plannedCopy: PlannedExercise = {
             ...clonePlannedExercise(planned),
             id: newId(),
             dayId: dayCopy.id,
           };
+          const groupId = planned.groupId === undefined ? undefined : groupIds.get(planned.groupId);
+          if (groupId === undefined) delete plannedCopy.groupId;
+          else plannedCopy.groupId = groupId;
           state.plannedExercises.set(plannedCopy.id, plannedCopy);
         }
       }
@@ -266,9 +350,10 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
     },
 
     async deletePlannedExercise(id) {
-      const current = getPlanned(id);
+      const current = { ...getPlanned(id) };
       state.plannedExercises.delete(id);
       renumberPlanned(current.dayId);
+      await groupOps.afterItemRemoved(current.dayId, current);
       const day = state.routineDays.get(current.dayId);
       if (day) touch(day.routineId);
     },
@@ -280,11 +365,31 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
         orderedIds,
         'orderedIds',
       );
+      assertReorderKeepsGroups(plannedOf(dayId), groupsOf(dayId), orderedIds);
       orderedIds.forEach((id, i) => {
         const planned = state.plannedExercises.get(id);
         if (planned) planned.order = i;
       });
       touch(day.routineId);
+    },
+
+    async createPlannedGroup(dayId, plannedExerciseIds, rests) {
+      return { ...(await groupOps.create(dayId, plannedExerciseIds, rests)) };
+    },
+    async updatePlannedGroup(groupId, patch) {
+      return { ...(await groupOps.update(groupId, patch)) };
+    },
+    async addToPlannedGroup(groupId, plannedExerciseIds) {
+      return { ...(await groupOps.addTo(groupId, plannedExerciseIds)) };
+    },
+    async removeFromPlannedGroup(plannedExerciseId) {
+      await groupOps.removeFrom(plannedExerciseId);
+    },
+    async deletePlannedGroup(groupId) {
+      await groupOps.remove(groupId);
+    },
+    async restorePlannedGroup(groupId, plannedExerciseIds) {
+      return { ...(await groupOps.restore(groupId, plannedExerciseIds)) };
     },
   };
 }

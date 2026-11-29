@@ -19,6 +19,8 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
         routines: copyAll(state.routines.values()),
         routineDays: copyAll(state.routineDays.values()),
         plannedExercises: copyAll(state.plannedExercises.values(), clonePlannedExercise),
+        plannedGroups: copyAll(state.plannedGroups.values()),
+        workoutGroups: copyAll(state.workoutGroups.values()),
         workouts: copyAll(state.workouts.values(), cloneWorkout),
         workoutExercises: copyAll(state.workoutExercises.values(), cloneWorkoutExercise),
         workoutSets: copyAll(state.workoutSets.values()),
@@ -33,6 +35,8 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
       next.routines = toMap(snapshot.routines);
       next.routineDays = toMap(snapshot.routineDays);
       next.plannedExercises = toMap(snapshot.plannedExercises, clonePlannedExercise);
+      next.plannedGroups = toMap(snapshot.plannedGroups);
+      next.workoutGroups = toMap(snapshot.workoutGroups);
       next.workouts = toMap(snapshot.workouts, cloneWorkout);
       next.workoutExercises = toMap(snapshot.workoutExercises, cloneWorkoutExercise);
       next.workoutSets = toMap(snapshot.workoutSets);

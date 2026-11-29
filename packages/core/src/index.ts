@@ -12,6 +12,8 @@ export {
   summarizePlannedSets,
 } from './plan';
 export * from './labels';
+export { groupKind, groupLabels, groupLetter, type GroupLabelInfo } from './groups';
+export { executionOrder } from './executionOrder';
 export * from './seed';
 export * from './memory';
 export * from './services';

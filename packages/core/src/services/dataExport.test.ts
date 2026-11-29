@@ -192,6 +192,8 @@ function validPayload(): ExportPayload {
         completedAt: ts,
       },
     ],
+    plannedGroups: [],
+    workoutGroups: [],
     settings: { ...DEFAULT_SETTINGS },
   };
   return { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: ts, data };

@@ -123,7 +123,7 @@ describe('export v2 -> v3 step', () => {
     const before = JSON.stringify(file);
     const migrated = migrateExportPayload(file) as unknown as ReturnType<typeof v2File>;
     expect(JSON.stringify(file)).toBe(before);
-    expect(migrated.version).toBe(4);
+    expect(migrated.version).toBe(5);
     const [w1] = migrated.data.workouts as unknown as Record<string, unknown>[];
     expect(w1).toMatchObject({ kind: 'routine', name: 'Día A' });
     expect('dayNameSnapshot' in w1!).toBe(false);

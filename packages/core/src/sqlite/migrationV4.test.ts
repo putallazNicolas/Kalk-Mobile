@@ -132,10 +132,10 @@ const snapshotTables = async (driver: Driver): Promise<Record<(typeof TABLES)[nu
 
 describe('sqlite migration v3 -> v4 with real v3 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(4);
+    expect(LATEST_SCHEMA_VERSION).toBe(5);
     const driver = await buildV3Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(4);
+    expect(await version(driver)).toBe(5);
     const before = await driver.all('SELECT * FROM exercises ORDER BY id');
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await driver.all('SELECT * FROM exercises ORDER BY id')).toEqual(before);
@@ -152,10 +152,12 @@ describe('sqlite migration v3 -> v4 with real v3 data', () => {
 
     expect(after.routines).toEqual(before.routines);
     expect(after.routine_days).toEqual(before.routine_days);
-    expect(after.workouts).toEqual(before.workouts);
+    expect(after.workouts).toEqual(
+      before.workouts.map((row) => ({ ...row, planGroupsSnapshot: null })), // v5
+    );
     expect(after.settings).toEqual(before.settings);
     expect(after.workout_exercises).toEqual(
-      before.workout_exercises.map((row) => ({ ...row, plannedSetDurations: null })),
+      before.workout_exercises.map((row) => ({ ...row, plannedSetDurations: null, groupId: null })),
     );
     expect(after.workout_sets).toEqual(
       before.workout_sets.map((row) => ({ ...row, durationSeconds: null })),

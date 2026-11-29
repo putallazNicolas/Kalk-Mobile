@@ -789,7 +789,14 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         const detail = (await r.routines.getById(routine.id))!;
         detail.name = 'mutated';
         detail.days[0]!.name = 'mutated';
-        detail.days.push({ id: 'x', routineId: 'x', name: 'x', order: 9, exercises: [] });
+        detail.days.push({
+          id: 'x',
+          routineId: 'x',
+          name: 'x',
+          order: 9,
+          exercises: [],
+          groups: [],
+        });
         const again = (await r.routines.getById(routine.id))!;
         expect(again.name).toBe('A');
         expect(again.days.map((d) => d.name)).toEqual(['D']);
@@ -1634,6 +1641,668 @@ export function describeRepositoriesContract(name: string, factory: Repositories
     });
 
     // -----------------------------------------------------------------------
+    describe('groups (supersets and circuits, v5)', () => {
+      /** A day with `n` planned exercises of one custom exercise, plus its ids. */
+      async function dayWith(r: Repositories, n: number) {
+        const exercise = await r.exercises.create({ name: 'E', muscleGroup: 'core' });
+        const routine = await r.routines.create({ name: 'R' });
+        const day = await r.routines.addDay(routine.id, { name: 'D' });
+        const planned = await r.routines.addPlannedExercises(
+          day.id,
+          Array.from({ length: n }, () => ({ exerciseId: exercise.id })),
+        );
+        return { exercise, routine, day, ids: planned.map((p) => p.id) };
+      }
+      const dayOf = async (r: Repositories, dayId: string) => (await r.routines.getDay(dayId))!;
+      const orderOf = async (r: Repositories, dayId: string) =>
+        (await dayOf(r, dayId)).exercises.map((e) => e.id);
+      const groupOfPlanned = async (r: Repositories, dayId: string, id: string) =>
+        (await dayOf(r, dayId)).exercises.find((e) => e.id === id)?.groupId;
+      const plannedTombstones = async (r: Repositories) =>
+        (await r.backup.snapshot()).plannedGroups.filter((g) => g.deletedAt !== undefined);
+
+      describe('planned groups', () => {
+        it('create groups members at the first one keeping relative order, with default rests', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 5);
+          const [a, b, c, d, e] = ids as [string, string, string, string, string];
+          const group = await r.routines.createPlannedGroup(day.id, [d, b]);
+          expect(group).toMatchObject({
+            dayId: day.id,
+            restBetweenExercisesSeconds: 60,
+            restBetweenRoundsSeconds: 180,
+          });
+          expect(group.deletedAt).toBeUndefined();
+          expect(await orderOf(r, day.id)).toEqual([a, b, d, c, e]);
+          const detail = await dayOf(r, day.id);
+          expect(detail.exercises.map((x) => x.order)).toEqual([0, 1, 2, 3, 4]);
+          expect(detail.exercises.map((x) => x.groupId)).toEqual([
+            undefined,
+            group.id,
+            group.id,
+            undefined,
+            undefined,
+          ]);
+          expect(detail.groups).toEqual([group]);
+        });
+
+        it('create accepts custom rests and rejects invalid ones', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 3);
+          const two = [ids[0]!, ids[1]!];
+          const group = await r.routines.createPlannedGroup(day.id, two, {
+            restBetweenExercisesSeconds: 0,
+            restBetweenRoundsSeconds: 90,
+          });
+          expect(group).toMatchObject({
+            restBetweenExercisesSeconds: 0,
+            restBetweenRoundsSeconds: 90,
+          });
+          await r.routines.deletePlannedGroup(group.id);
+          for (const bad of [7, -15, 615, 1.5]) {
+            await expect(
+              r.routines.createPlannedGroup(day.id, two, { restBetweenExercisesSeconds: bad }),
+            ).rejects.toBeInstanceOf(ValidationError);
+            await expect(
+              r.routines.createPlannedGroup(day.id, two, { restBetweenRoundsSeconds: bad }),
+            ).rejects.toBeInstanceOf(ValidationError);
+          }
+          expect((await dayOf(r, day.id)).groups).toEqual([]);
+        });
+
+        it('create validates size, duplicates, membership and the day', async () => {
+          const r = await make();
+          const fx = await dayWith(r, 7);
+          const other = await r.routines.addDay(fx.routine.id, { name: 'Otro' });
+          const [foreign] = await r.routines.addPlannedExercises(other.id, [
+            { exerciseId: fx.exercise.id },
+          ]);
+          const before = await orderOf(r, fx.day.id);
+          const rejects = (ids: string[]) =>
+            expect(r.routines.createPlannedGroup(fx.day.id, ids)).rejects.toBeInstanceOf(
+              ValidationError,
+            );
+          await rejects([]);
+          await rejects([fx.ids[0]!]);
+          await rejects(fx.ids); // 7 > MAX_GROUP_SIZE
+          await rejects([fx.ids[0]!, fx.ids[0]!]);
+          await rejects([fx.ids[0]!, foreign!.id]);
+          await expect(
+            r.routines.createPlannedGroup(fx.day.id, [fx.ids[0]!, 'nope']),
+          ).rejects.toBeInstanceOf(NotFoundError);
+          await expect(
+            r.routines.createPlannedGroup('nope', [fx.ids[0]!, fx.ids[1]!]),
+          ).rejects.toBeInstanceOf(NotFoundError);
+          // a group of exactly MAX_GROUP_SIZE is fine
+          await r.routines.createPlannedGroup(fx.day.id, fx.ids.slice(0, 6));
+          // an exercise that is already grouped cannot join another group
+          await rejects([fx.ids[0]!, fx.ids[6]!]);
+          expect(await orderOf(r, fx.day.id)).toEqual(before);
+        });
+
+        it('update patches one rest, validates it and bumps updatedAt', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 2);
+          const group = await r.routines.createPlannedGroup(day.id, ids);
+          const updated = await r.routines.updatePlannedGroup(group.id, {
+            restBetweenRoundsSeconds: 120,
+          });
+          expect(updated).toMatchObject({
+            id: group.id,
+            restBetweenExercisesSeconds: 60,
+            restBetweenRoundsSeconds: 120,
+          });
+          expect(updated.updatedAt > group.updatedAt).toBe(true);
+          expect((await dayOf(r, day.id)).groups).toEqual([updated]);
+          await expect(
+            r.routines.updatePlannedGroup(group.id, { restBetweenExercisesSeconds: 10 }),
+          ).rejects.toBeInstanceOf(ValidationError);
+          await expect(r.routines.updatePlannedGroup('nope', {})).rejects.toBeInstanceOf(
+            NotFoundError,
+          );
+          await r.routines.deletePlannedGroup(group.id);
+          await expect(r.routines.updatePlannedGroup(group.id, {})).rejects.toBeInstanceOf(
+            NotFoundError,
+          );
+        });
+
+        it('addTo places the new members right after the last one, up to the maximum', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 8);
+          const [a, b, c, d, e, f, g, h] = ids as string[] as [
+            string,
+            string,
+            string,
+            string,
+            string,
+            string,
+            string,
+            string,
+          ];
+          const group = await r.routines.createPlannedGroup(day.id, [a, b]);
+          await r.routines.addToPlannedGroup(group.id, [e, c]);
+          expect(await orderOf(r, day.id)).toEqual([a, b, c, e, d, f, g, h]);
+          for (const id of [a, b, c, e]) expect(await groupOfPlanned(r, day.id, id)).toBe(group.id);
+          expect(await groupOfPlanned(r, day.id, d)).toBeUndefined();
+          await expect(r.routines.addToPlannedGroup(group.id, [a])).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+          await expect(r.routines.addToPlannedGroup(group.id, [d, f, g])).rejects.toBeInstanceOf(
+            ValidationError,
+          ); // 4 + 3 > 6
+          await r.routines.addToPlannedGroup(group.id, [d, f]);
+          await expect(r.routines.addToPlannedGroup(group.id, [g])).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+          await expect(r.routines.addToPlannedGroup('nope', [g])).rejects.toBeInstanceOf(
+            NotFoundError,
+          );
+        });
+
+        it('removeFrom places the exercise right after the group and dissolves a group left with one', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 5);
+          const [a, b, c, d, e] = ids as [string, string, string, string, string];
+          const group = await r.routines.createPlannedGroup(day.id, [a, b, c]);
+          await r.routines.removeFromPlannedGroup(a);
+          expect(await orderOf(r, day.id)).toEqual([b, c, a, d, e]);
+          expect(await groupOfPlanned(r, day.id, a)).toBeUndefined();
+          expect((await dayOf(r, day.id)).groups.map((g) => g.id)).toEqual([group.id]);
+          await expect(r.routines.removeFromPlannedGroup(a)).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+
+          await r.routines.removeFromPlannedGroup(c);
+          expect(await orderOf(r, day.id)).toEqual([b, c, a, d, e]);
+          const detail = await dayOf(r, day.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.every((x) => x.groupId === undefined)).toBe(true);
+          const tombstones = await plannedTombstones(r);
+          expect(tombstones.map((g) => g.id)).toEqual([group.id]);
+        });
+
+        it('deleting a member dissolves a group of two but not a group of three', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 5);
+          const [a, b, c, d, e] = ids as [string, string, string, string, string];
+          const pair = await r.routines.createPlannedGroup(day.id, [a, b]);
+          const trio = await r.routines.createPlannedGroup(day.id, [c, d, e]);
+          await r.routines.deletePlannedExercise(a);
+          let detail = await dayOf(r, day.id);
+          expect(detail.exercises.map((x) => [x.id, x.order, x.groupId])).toEqual([
+            [b, 0, undefined],
+            [c, 1, trio.id],
+            [d, 2, trio.id],
+            [e, 3, trio.id],
+          ]);
+          expect(detail.groups.map((g) => g.id)).toEqual([trio.id]);
+          expect((await plannedTombstones(r)).map((g) => g.id)).toEqual([pair.id]);
+
+          await r.routines.deletePlannedExercise(d);
+          detail = await dayOf(r, day.id);
+          expect(detail.groups.map((g) => g.id)).toEqual([trio.id]);
+          await r.routines.deletePlannedExercise(c);
+          detail = await dayOf(r, day.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.map((x) => x.groupId)).toEqual([undefined, undefined]);
+        });
+
+        it('deletePlannedGroup ungroups without moving anything, leaves a tombstone and is idempotent', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const group = await r.routines.createPlannedGroup(day.id, [b, c]);
+          await r.routines.deletePlannedGroup(group.id);
+          expect(await orderOf(r, day.id)).toEqual([a, b, c, d]);
+          const detail = await dayOf(r, day.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.every((x) => x.groupId === undefined)).toBe(true);
+          const [tomb] = await plannedTombstones(r);
+          expect(tomb).toMatchObject({ id: group.id, dayId: day.id });
+          expect(typeof tomb?.deletedAt).toBe('string');
+          await r.routines.deletePlannedGroup(group.id); // no-op
+          await expect(r.routines.deletePlannedGroup('nope')).rejects.toBeInstanceOf(NotFoundError);
+        });
+
+        it('restorePlannedGroup undoes "Desagrupar" with the same id and rests', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const group = await r.routines.createPlannedGroup(day.id, [b, c], {
+            restBetweenExercisesSeconds: 30,
+            restBetweenRoundsSeconds: 150,
+          });
+          await r.routines.deletePlannedGroup(group.id);
+          const restored = await r.routines.restorePlannedGroup(group.id, [b, c]);
+          expect(restored).toMatchObject({
+            id: group.id,
+            restBetweenExercisesSeconds: 30,
+            restBetweenRoundsSeconds: 150,
+          });
+          expect(restored.deletedAt).toBeUndefined();
+          const detail = await dayOf(r, day.id);
+          expect(detail.groups.map((g) => g.id)).toEqual([group.id]);
+          expect(await orderOf(r, day.id)).toEqual([a, b, c, d]);
+          expect(await plannedTombstones(r)).toEqual([]);
+          await expect(r.routines.restorePlannedGroup(group.id, [b, c])).rejects.toBeInstanceOf(
+            ValidationError,
+          ); // not deleted
+          await r.routines.deletePlannedGroup(group.id);
+          await expect(r.routines.restorePlannedGroup(group.id, [b])).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+        });
+
+        it('reorder that splits a group is rejected; moving the whole block is fine', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          await r.routines.createPlannedGroup(day.id, [b, c]);
+          await expect(
+            r.routines.reorderPlannedExercises(day.id, [b, a, c, d]),
+          ).rejects.toBeInstanceOf(ValidationError);
+          expect(await orderOf(r, day.id)).toEqual([a, b, c, d]);
+          await r.routines.reorderPlannedExercises(day.id, [a, d, c, b]); // swaps A1/A2
+          expect(await orderOf(r, day.id)).toEqual([a, d, c, b]);
+          await r.routines.reorderPlannedExercises(day.id, [c, b, a, d]); // block to the front
+          expect(await orderOf(r, day.id)).toEqual([c, b, a, d]);
+        });
+
+        it('groups come in the order of their first member', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const g1 = await r.routines.createPlannedGroup(day.id, [c, d]);
+          const g2 = await r.routines.createPlannedGroup(day.id, [a, b]);
+          expect((await dayOf(r, day.id)).groups.map((g) => g.id)).toEqual([g2.id, g1.id]);
+          await r.routines.reorderPlannedExercises(day.id, [c, d, a, b]);
+          expect((await dayOf(r, day.id)).groups.map((g) => g.id)).toEqual([g1.id, g2.id]);
+        });
+
+        it('a group left with one member (or split) by a strange merge reads as dissolved', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const g1 = await r.routines.createPlannedGroup(day.id, [a, b]);
+          const g2 = await r.routines.createPlannedGroup(day.id, [c, d]);
+          const snapshot = await r.backup.snapshot();
+          for (const p of snapshot.plannedExercises) {
+            if (p.id === b) delete p.groupId; // g1 keeps a single member
+            if (p.id === c) p.order = 3; // g2 is no longer contiguous: d, ?, c
+            if (p.id === d) p.order = 1;
+            if (p.id === a) p.order = 0;
+            if (p.id === b) p.order = 2;
+          }
+          await r.backup.restore(snapshot);
+          const detail = await dayOf(r, day.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.every((x) => x.groupId === undefined)).toBe(true);
+          // the rows are still there: nothing was lost, only the read changed
+          const raw = (await r.backup.snapshot()).plannedGroups.map((g) => g.id).sort();
+          expect(raw).toEqual([g1.id, g2.id].sort());
+        });
+
+        it('duplicate copies the groups with new ids and leaves the original alone', async () => {
+          const r = await make();
+          const { routine, day, ids } = await dayWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const g = await r.routines.createPlannedGroup(day.id, [b, c], {
+            restBetweenExercisesSeconds: 15,
+            restBetweenRoundsSeconds: 120,
+          });
+          await r.routines.createPlannedGroup(day.id, [a, d]);
+          expect(await orderOf(r, day.id)).toEqual([a, d, b, c]);
+          const copy = await r.routines.duplicate(routine.id);
+          const copyDay = (await r.routines.getById(copy.id))!.days[0]!;
+          expect(copyDay.groups).toHaveLength(2);
+          expect(copyDay.groups.every((x) => x.id !== g.id && x.dayId === copyDay.id)).toBe(true);
+          const copied = copyDay.groups.find((x) => x.restBetweenRoundsSeconds === 120)!;
+          expect(copied).toMatchObject({ restBetweenExercisesSeconds: 15 });
+          const members = copyDay.exercises.filter((x) => x.groupId === copied.id);
+          expect(members).toHaveLength(2);
+          expect(copyDay.exercises.map((x) => x.order)).toEqual([0, 1, 2, 3]);
+          const original = await dayOf(r, day.id);
+          expect(original.groups.map((x) => x.id)).toContain(g.id);
+          expect(original.exercises.filter((x) => x.groupId === g.id).map((x) => x.id)).toEqual([
+            b,
+            c,
+          ]);
+          expect(copyDay.exercises.map((x) => x.groupId === copied.id)).toEqual([
+            false,
+            false,
+            true,
+            true,
+          ]);
+          // changing the copy does not touch the original
+          await r.routines.deletePlannedGroup(copied.id);
+          expect((await dayOf(r, day.id)).groups.map((x) => x.id)).toContain(g.id);
+        });
+
+        it('deleting a day or a routine leaves tombstones for its groups', async () => {
+          const r = await make();
+          const one = await dayWith(r, 2);
+          const g1 = await r.routines.createPlannedGroup(one.day.id, one.ids);
+          const second = await r.routines.addDay(one.routine.id, { name: 'Otro' });
+          const planned = await r.routines.addPlannedExercises(second.id, [
+            { exerciseId: one.exercise.id },
+            { exerciseId: one.exercise.id },
+          ]);
+          const g2 = await r.routines.createPlannedGroup(
+            second.id,
+            planned.map((p) => p.id),
+          );
+          await r.routines.deleteDay(one.day.id);
+          let tombstones = await plannedTombstones(r);
+          expect(tombstones.map((g) => g.id)).toEqual([g1.id]);
+          expect((await dayOf(r, second.id)).groups.map((g) => g.id)).toEqual([g2.id]);
+          await r.routines.delete(one.routine.id);
+          tombstones = await plannedTombstones(r);
+          expect(tombstones.map((g) => g.id).sort()).toEqual([g1.id, g2.id].sort());
+          expect((await r.backup.snapshot()).plannedExercises).toEqual([]);
+        });
+
+        it('snapshot and restore carry groups, memberships and tombstones', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 4);
+          const live = await r.routines.createPlannedGroup(day.id, [ids[0]!, ids[1]!]);
+          const dead = await r.routines.createPlannedGroup(day.id, [ids[2]!, ids[3]!]);
+          await r.routines.deletePlannedGroup(dead.id);
+          const snap = await r.backup.snapshot();
+          expect(snap.plannedGroups.map((g) => g.id).sort()).toEqual([live.id, dead.id].sort());
+          const other = await make();
+          await other.backup.restore(snap);
+          expect(await other.backup.snapshot()).toEqual(snap);
+          expect((await dayOf(other, day.id)).groups.map((g) => g.id)).toEqual([live.id]);
+        });
+
+        it('returned groups are copies', async () => {
+          const r = await make();
+          const { day, ids } = await dayWith(r, 2);
+          const group = await r.routines.createPlannedGroup(day.id, ids);
+          group.restBetweenRoundsSeconds = 15;
+          const detail = await dayOf(r, day.id);
+          detail.groups[0]!.restBetweenRoundsSeconds = 15;
+          expect((await dayOf(r, day.id)).groups[0]!.restBetweenRoundsSeconds).toBe(180);
+        });
+      });
+
+      describe('workout groups', () => {
+        async function workoutWith(r: Repositories, n: number) {
+          const exercise = await r.exercises.create({ name: 'E', muscleGroup: 'core' });
+          const workout = await r.workouts.create(workoutInput(Array(n).fill(exercise.id)));
+          return { exercise, workout, ids: workout.exercises.map((e) => e.id) };
+        }
+        const detailOf = async (r: Repositories, id: string) => (await r.workouts.getById(id))!;
+        const orderOfW = async (r: Repositories, id: string) =>
+          (await detailOf(r, id)).exercises.map((e) => e.id);
+        const wTombstones = async (r: Repositories) =>
+          (await r.backup.snapshot()).workoutGroups.filter((g) => g.deletedAt !== undefined);
+
+        it('a new workout has no groups', async () => {
+          const r = await make();
+          const { workout } = await workoutWith(r, 2);
+          expect(workout.groups).toEqual([]);
+          expect(workout.planGroupsSnapshot).toBeUndefined();
+          expect(workout.exercises.every((e) => e.groupId === undefined)).toBe(true);
+        });
+
+        it('create copies NewWorkoutInput.groups and groupIndex, plannedGroupId and planGroupsSnapshot', async () => {
+          const r = await make();
+          const e = await r.exercises.create({ name: 'E', muscleGroup: 'core' });
+          const input = workoutInput([e.id, e.id, e.id, e.id, e.id]);
+          input.groups = [
+            {
+              plannedGroupId: 'pg-1',
+              restBetweenExercisesSeconds: 30,
+              restBetweenRoundsSeconds: 120,
+            },
+            { restBetweenExercisesSeconds: 0, restBetweenRoundsSeconds: 60 },
+          ];
+          input.exercises[1]!.groupIndex = 0;
+          input.exercises[2]!.groupIndex = 0;
+          input.exercises[3]!.groupIndex = 1;
+          input.exercises[4]!.groupIndex = 1;
+          input.planGroupsSnapshot = [
+            {
+              plannedGroupId: 'pg-1',
+              memberIds: ['p1', 'p2'],
+              restBetweenExercisesSeconds: 30,
+              restBetweenRoundsSeconds: 120,
+            },
+          ];
+          const created = await r.workouts.create(input);
+          expect(created.groups).toHaveLength(2);
+          const [g0, g1] = created.groups as [
+            (typeof created.groups)[0],
+            (typeof created.groups)[0],
+          ];
+          expect(g0).toMatchObject({
+            workoutId: created.id,
+            plannedGroupId: 'pg-1',
+            restBetweenExercisesSeconds: 30,
+            restBetweenRoundsSeconds: 120,
+          });
+          expect(g1.plannedGroupId).toBeUndefined();
+          expect(created.exercises.map((x) => x.groupId)).toEqual([
+            undefined,
+            g0.id,
+            g0.id,
+            g1.id,
+            g1.id,
+          ]);
+          expect(created.planGroupsSnapshot).toEqual(input.planGroupsSnapshot);
+          expect(await detailOf(r, created.id)).toEqual(created);
+          expect((await r.workouts.getInProgress())?.planGroupsSnapshot).toEqual(
+            input.planGroupsSnapshot,
+          );
+        });
+
+        it('create rejects groups that are too small, too big, non contiguous or out of range', async () => {
+          const r = await make();
+          const e = await r.exercises.create({ name: 'E', muscleGroup: 'core' });
+          const rests = { restBetweenExercisesSeconds: 60, restBetweenRoundsSeconds: 180 };
+          const build = (n: number, indexes: (number | undefined)[]) => {
+            const input = workoutInput(Array(n).fill(e.id));
+            input.groups = [rests];
+            indexes.forEach((g, i) => {
+              if (g !== undefined) input.exercises[i]!.groupIndex = g;
+            });
+            return input;
+          };
+          const bad = [
+            build(3, [0, undefined, undefined]), // one member
+            build(3, [undefined, undefined, undefined]), // group without members
+            build(3, [0, undefined, 0]), // not contiguous
+            build(7, [0, 0, 0, 0, 0, 0, 0]), // 7 > MAX_GROUP_SIZE
+            build(2, [1, 1]), // no such group
+          ];
+          for (const input of bad) {
+            await expect(r.workouts.create(input)).rejects.toBeInstanceOf(ValidationError);
+          }
+          const badRests = build(2, [0, 0]);
+          badRests.groups = [{ restBetweenExercisesSeconds: 7, restBetweenRoundsSeconds: 180 }];
+          await expect(r.workouts.create(badRests)).rejects.toBeInstanceOf(ValidationError);
+          expect(await r.workouts.getInProgress()).toBeNull();
+          expect((await r.backup.snapshot()).workoutGroups).toEqual([]);
+        });
+
+        it('createWorkoutGroup moves members together, with default rests and "added" groups', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 5);
+          const [a, b, c, d, e] = ids as [string, string, string, string, string];
+          const group = await r.workouts.createWorkoutGroup(workout.id, [d, b]);
+          expect(group).toMatchObject({
+            workoutId: workout.id,
+            restBetweenExercisesSeconds: 60,
+            restBetweenRoundsSeconds: 180,
+          });
+          expect(group.plannedGroupId).toBeUndefined();
+          expect(await orderOfW(r, workout.id)).toEqual([a, b, d, c, e]);
+          const detail = await detailOf(r, workout.id);
+          expect(detail.exercises.map((x) => x.order)).toEqual([0, 1, 2, 3, 4]);
+          expect(detail.groups).toEqual([group]);
+          await expect(r.workouts.createWorkoutGroup(workout.id, [a])).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+          await expect(r.workouts.createWorkoutGroup(workout.id, [a, b])).rejects.toBeInstanceOf(
+            ValidationError,
+          ); // b is grouped
+          await expect(r.workouts.createWorkoutGroup('nope', [a, c])).rejects.toBeInstanceOf(
+            NotFoundError,
+          );
+        });
+
+        it('update, addTo, removeFrom and delete follow the planned rules', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 6);
+          const [a, b, c, d, e, f] = ids as [string, string, string, string, string, string];
+          const group = await r.workouts.createWorkoutGroup(workout.id, [a, b]);
+          const updated = await r.workouts.updateWorkoutGroup(group.id, {
+            restBetweenExercisesSeconds: 0,
+          });
+          expect(updated).toMatchObject({
+            restBetweenExercisesSeconds: 0,
+            restBetweenRoundsSeconds: 180,
+          });
+          await expect(
+            r.workouts.updateWorkoutGroup(group.id, { restBetweenRoundsSeconds: 1000 }),
+          ).rejects.toBeInstanceOf(ValidationError);
+
+          await r.workouts.addToWorkoutGroup(group.id, [d]);
+          expect(await orderOfW(r, workout.id)).toEqual([a, b, d, c, e, f]);
+          await expect(r.workouts.addToWorkoutGroup(group.id, [a])).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+          await expect(r.workouts.addToWorkoutGroup(group.id, ['nope'])).rejects.toBeInstanceOf(
+            NotFoundError,
+          );
+          await r.workouts.addToWorkoutGroup(group.id, [c, e, f]);
+
+          await r.workouts.removeFromWorkoutGroup(a);
+          expect(await orderOfW(r, workout.id)).toEqual([b, d, c, e, f, a]);
+          expect((await detailOf(r, workout.id)).groups.map((g) => g.id)).toEqual([group.id]);
+          await expect(r.workouts.removeFromWorkoutGroup(a)).rejects.toBeInstanceOf(
+            ValidationError,
+          );
+
+          await r.workouts.deleteWorkoutGroup(group.id);
+          const detail = await detailOf(r, workout.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.every((x) => x.groupId === undefined)).toBe(true);
+          expect(await orderOfW(r, workout.id)).toEqual([b, d, c, e, f, a]);
+          expect((await wTombstones(r)).map((g) => g.id)).toEqual([group.id]);
+          await r.workouts.deleteWorkoutGroup(group.id); // idempotent
+        });
+
+        it('removing a member dissolves a group left with one', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const pair = await r.workouts.createWorkoutGroup(workout.id, [a, b]);
+          await r.workouts.removeWorkoutExercise(a);
+          const detail = await detailOf(r, workout.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.map((x) => [x.id, x.order, x.groupId])).toEqual([
+            [b, 0, undefined],
+            [c, 1, undefined],
+            [d, 2, undefined],
+          ]);
+          expect((await wTombstones(r)).map((g) => g.id)).toEqual([pair.id]);
+
+          const bigger = await r.workouts.createWorkoutGroup(workout.id, [b, c, d]);
+          await r.workouts.removeWorkoutExercise(c);
+          expect((await detailOf(r, workout.id)).groups.map((g) => g.id)).toEqual([bigger.id]);
+          await r.workouts.removeWorkoutExercise(d);
+          expect((await detailOf(r, workout.id)).groups).toEqual([]);
+        });
+
+        it('an exercise added after one of the members goes after the group, never inside it', async () => {
+          const r = await make();
+          const { workout, exercise, ids } = await workoutWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          const group = await r.workouts.createWorkoutGroup(workout.id, [b, c]);
+          const [added] = await r.workouts.addWorkoutExercises(
+            workout.id,
+            [{ ...workoutInput([exercise.id]).exercises[0]! }],
+            { afterOrder: 1 }, // between b and c
+          );
+          expect(await orderOfW(r, workout.id)).toEqual([a, b, c, added!.id, d]);
+          const detail = await detailOf(r, workout.id);
+          expect(detail.groups.map((g) => g.id)).toEqual([group.id]);
+          expect(detail.exercises.map((x) => x.groupId)).toEqual([
+            undefined,
+            group.id,
+            group.id,
+            undefined,
+            undefined,
+          ]);
+          // before the group and after it behave as always
+          const [first] = await r.workouts.addWorkoutExercises(
+            workout.id,
+            [{ ...workoutInput([exercise.id]).exercises[0]! }],
+            { afterOrder: 0 },
+          );
+          expect((await orderOfW(r, workout.id)).slice(0, 2)).toEqual([a, first!.id]);
+        });
+
+        it('reorder that splits a group is rejected; the block can move', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 4);
+          const [a, b, c, d] = ids as [string, string, string, string];
+          await r.workouts.createWorkoutGroup(workout.id, [b, c]);
+          await expect(
+            r.workouts.reorderWorkoutExercises(workout.id, [b, a, c, d]),
+          ).rejects.toBeInstanceOf(ValidationError);
+          expect(await orderOfW(r, workout.id)).toEqual([a, b, c, d]);
+          await r.workouts.reorderWorkoutExercises(workout.id, [a, c, b, d]);
+          await r.workouts.reorderWorkoutExercises(workout.id, [c, b, a, d]);
+          expect(await orderOfW(r, workout.id)).toEqual([c, b, a, d]);
+        });
+
+        it('discarding a workout takes its groups with it; finished ones keep them', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 2);
+          await r.workouts.createWorkoutGroup(workout.id, ids);
+          expect((await r.backup.snapshot()).workoutGroups).toHaveLength(1);
+          await r.workouts.discard(workout.id);
+          expect((await r.backup.snapshot()).workoutGroups).toEqual([]);
+
+          const kept = await workoutWith(r, 2);
+          const group = await r.workouts.createWorkoutGroup(kept.workout.id, kept.ids);
+          await r.workouts.update(kept.workout.id, { finishedAt: '2026-01-02T00:00:00.000Z' });
+          expect((await detailOf(r, kept.workout.id)).groups).toEqual([group]);
+        });
+
+        it('a workout group left with one member by a strange merge reads as dissolved', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 3);
+          await r.workouts.createWorkoutGroup(workout.id, [ids[0]!, ids[1]!]);
+          const snapshot = await r.backup.snapshot();
+          for (const e of snapshot.workoutExercises) if (e.id === ids[1]) delete e.groupId;
+          await r.backup.restore(snapshot);
+          const detail = await detailOf(r, workout.id);
+          expect(detail.groups).toEqual([]);
+          expect(detail.exercises.every((x) => x.groupId === undefined)).toBe(true);
+        });
+
+        it('snapshot and restore carry workout groups, tombstones and the plan snapshot', async () => {
+          const r = await make();
+          const { workout, ids } = await workoutWith(r, 4);
+          await r.workouts.update(workout.id, { finishedAt: '2026-01-02T00:00:00.000Z' });
+          const live = await r.workouts.createWorkoutGroup(workout.id, [ids[0]!, ids[1]!]);
+          const dead = await r.workouts.createWorkoutGroup(workout.id, [ids[2]!, ids[3]!]);
+          await r.workouts.deleteWorkoutGroup(dead.id);
+          const snap = await r.backup.snapshot();
+          expect(snap.workoutGroups.map((g) => g.id).sort()).toEqual([live.id, dead.id].sort());
+          const other = await make();
+          await other.backup.restore(snap);
+          expect(await other.backup.snapshot()).toEqual(snap);
+          expect((await detailOf(other, workout.id)).groups.map((g) => g.id)).toEqual([live.id]);
+        });
+      });
+    });
+
+    // -----------------------------------------------------------------------
     describe('backup', () => {
       it('snapshot of a fresh repo has defaults and the seed (when seeded)', async () => {
         const empty = await (await make()).backup.snapshot();
@@ -1642,8 +2311,10 @@ export function describeRepositoriesContract(name: string, factory: Repositories
           routines: [],
           routineDays: [],
           plannedExercises: [],
+          plannedGroups: [],
           workouts: [],
           workoutExercises: [],
+          workoutGroups: [],
           workoutSets: [],
           settings: DEFAULT_SETTINGS,
         });

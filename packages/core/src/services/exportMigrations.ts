@@ -89,6 +89,15 @@ export function migrateExportV3ToV4(payload: Row): Row {
   return { ...payload, data };
 }
 
+/**
+ * v4 -> v5: nothing is grouped (no groups, no snapshot of them), exactly what the files were
+ * before supersets existed.
+ */
+export function migrateExportV4ToV5(payload: Row): Row {
+  const data = isRow(payload.data) ? payload.data : {};
+  return { ...payload, data: { plannedGroups: [], workoutGroups: [], ...data } };
+}
+
 /** A step upgrading a payload from version N to N + 1. Receives and returns the whole envelope. */
 export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<string, unknown>;
 
@@ -101,6 +110,7 @@ export const EXPORT_MIGRATIONS: Record<number, ExportMigrationStep> = {
   1: migrateExportV1ToV2,
   2: migrateExportV2ToV3,
   3: migrateExportV3ToV4,
+  4: migrateExportV4ToV5,
 };
 
 /**

@@ -22,10 +22,12 @@ describe('sqlite migrations', () => {
     expect(await tableNames(driver)).toEqual([
       'exercises',
       'planned_exercises',
+      'planned_groups',
       'routine_days',
       'routines',
       'settings',
       'workout_exercises',
+      'workout_groups',
       'workout_sets',
       'workouts',
     ]);
