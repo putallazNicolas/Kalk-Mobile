@@ -4,12 +4,15 @@ import { EmptyState, ErrorState, LoadingState, ScreenContainer } from '../../com
 import { ActiveWorkout } from '../../components/workout/ActiveWorkout';
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useFocusAsync } from '../../data/useFocusAsync';
+import { useHistoryVersion } from '../../lib/historyVersion';
 import { needsWeight } from '../../lib/weightRule';
 
 export default function WorkoutScreen() {
-  const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
+  const { workoutId, addFirst } = useLocalSearchParams<{ workoutId: string; addFirst?: string }>();
   const repos = useRepositories();
   const services = useServices();
+  // The QuickAddSheet's "Deshacer" changes the workout from outside this screen.
+  const historyVersion = useHistoryVersion();
   const { data, loading, error, reload } = useFocusAsync(async () => {
     const [workout, settings] = await Promise.all([
       repos.workouts.getById(workoutId),
@@ -47,7 +50,7 @@ export default function WorkoutScreen() {
       bests: Object.fromEntries(bestEntries),
       routineName: routine?.name,
     };
-  }, [workoutId]);
+  }, [workoutId, historyVersion]);
 
   if (loading && data === undefined)
     return (
@@ -73,6 +76,7 @@ export default function WorkoutScreen() {
   return (
     <ActiveWorkout
       initial={data.workout}
+      openAddOnStart={addFirst === '1'}
       names={data.names}
       cues={data.cues}
       previous={data.previous}

@@ -274,7 +274,7 @@ describe('Entrenando: discard', () => {
     await fireEvent.press(screen.getAllByLabelText('Agregar ejercicio').at(-1)!);
     await settle();
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/elegir-ejercicio',
+      pathname: '/agregar-ejercicio',
       params: { workoutId: id, afterOrder: '0' },
     });
   });

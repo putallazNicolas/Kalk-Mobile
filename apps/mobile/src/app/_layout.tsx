@@ -178,6 +178,10 @@ function App({ repositories }: { repositories: Repositories }) {
             options={{ title: 'Descanso', ...sheetOptions }}
           />
           <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
+          <Stack.Screen
+            name="agregar-ejercicio"
+            options={{ title: 'Agregar ejercicio', ...sheetOptions }}
+          />
           <Stack.Screen name="ejercicio/nuevo" options={{ title: 'Crear ejercicio' }} />
           <Stack.Screen
             name="ejercicio/[exerciseId]/editar"

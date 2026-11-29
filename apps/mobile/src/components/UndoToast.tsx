@@ -5,6 +5,8 @@ import { Toast, UNDO_TOAST_MS } from './Toast';
 interface UndoRequest {
   message: string;
   onUndo: () => void;
+  /** How long it stays; 5 s by default. */
+  durationMs?: number;
 }
 
 interface Shown extends UndoRequest {
@@ -54,7 +56,7 @@ export function UndoToastHost() {
     <Toast
       key={shown.key}
       tone="undo"
-      durationMs={UNDO_TOAST_MS}
+      durationMs={shown.durationMs ?? UNDO_TOAST_MS}
       message={shown.message}
       actionLabel="Deshacer"
       onAction={shown.onUndo}

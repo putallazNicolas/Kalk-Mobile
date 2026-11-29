@@ -66,6 +66,8 @@ interface ActiveWorkoutProps {
   needsWeight?: Record<string, boolean>;
   /** Settings.restNotifications: the end-of-rest notification (design/S6 §6). */
   restNotifications: RestNotificationState;
+  /** A free workout that was just started opens the QuickAddSheet once (design/G1-3). */
+  openAddOnStart?: boolean;
   /** How long a removal waits for "Deshacer" before it is written (the toast's 5 s). */
   removalDelayMs?: number;
 }
@@ -130,6 +132,7 @@ export function ActiveWorkout({
   restTimerEnabled,
   restNotifications,
   needsWeight = {},
+  openAddOnStart = false,
   removalDelayMs = UNDO_TOAST_MS,
 }: ActiveWorkoutProps) {
   useScreenAwake();
@@ -231,9 +234,20 @@ export function ActiveWorkout({
         ...inputsRef.current,
       };
       setInputsState(inputsRef.current);
-      // Nothing open (e.g. the first exercise of a free workout, or everything done): open the
-      // first one just added, which is what the person is about to do (design/S6 §1, decision 4).
-      if (expandedRef.current === null) setExpanded(added[0]!.id);
+      // Nothing open (e.g. the first exercise of a free workout, or everything done) or the open
+      // one is finished: the one just added becomes the open one, first set framed, no keyboard
+      // (design/S6 §1 decision 4, S7 §5). With sets pending, it stays "Siguiente".
+      const openEx = local.exercises.find((e) => e.id === expandedRef.current);
+      const openFinished = openEx !== undefined && isFinishedExercise(openEx);
+      if (expandedRef.current === null || openFinished) {
+        const target = added[0]!.id;
+        setExpanded(target);
+        setTimeout(() => {
+          const y = blockY.current.get(target);
+          if (y !== undefined)
+            scrollRef.current?.scrollTo({ y: Math.max(0, y - space.md), animated: true });
+        }, SCROLL_DELAY_MS);
+      }
     }
     // The open exercise was replaced (picker in replace mode): open what took its place.
     const open = expandedRef.current;
@@ -646,13 +660,24 @@ export function ActiveWorkout({
     await flushAll();
     const current = currentExercise();
     router.push({
-      pathname: '/elegir-ejercicio',
+      pathname: '/agregar-ejercicio',
       params: {
         workoutId: workoutRef.current.id,
         ...(current ? { afterOrder: String(current.order) } : {}),
       },
     });
   }
+
+  // The sheet opens by itself the first time a free workout starts empty.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!openAddOnStart || autoOpened.current) return;
+    autoOpened.current = true;
+    if (workoutRef.current.kind === 'free' && workoutRef.current.exercises.length === 0)
+      void addExercise();
+    // Once per mount; addExercise reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function reorderExercises() {
     await flushRemoval();
