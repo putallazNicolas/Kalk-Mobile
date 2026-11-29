@@ -27,6 +27,14 @@ export async function scheduleRestEnd(_seconds: number, _next: NextUp): Promise<
   return null;
 }
 
+export async function scheduleTargetReached(
+  _seconds: number,
+  _exerciseName: string,
+  _targetSeconds: number,
+): Promise<string | null> {
+  return null;
+}
+
 export async function cancelRestEnd(_id: string | null): Promise<void> {}
 
 export function lastNotificationError(): string | null {

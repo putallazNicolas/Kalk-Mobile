@@ -7,6 +7,7 @@ import {
   requestNotificationPermission,
   restNotificationsSupported,
   scheduleRestEnd,
+  scheduleTargetReached,
   type NextUp,
 } from '../../lib/restNotifications';
 
@@ -17,6 +18,47 @@ export interface ActiveRest {
   total: number;
   /** What the notification announces; null when nothing is left to do. */
   next: NextUp | null;
+  /** Why the clock runs. Only "set" (rest after a set) for now; supersets add more (S7 §7). */
+  reason: 'set';
+}
+
+/** A set stopwatch running in Entrenando. `startedAt` is a `Date.now()` stamp, never a tick count. */
+export interface RunningSet {
+  setId: string;
+  startedAt: number;
+  /** Planned seconds of the set; undefined when it has none. */
+  targetSeconds?: number;
+}
+
+/**
+ * "Objetivo cumplido" local notification for a running set stopwatch: scheduled when it starts
+ * (notifications 'on' and permission granted) for the moment it reaches the target; cancelled when
+ * the stopwatch stops ("Listo", removal) or the screen unmounts.
+ */
+export function useTargetNotification(
+  running: RunningSet | null,
+  mode: RestNotificationState,
+  exerciseName: string,
+) {
+  const setId = running?.setId;
+  const startedAt = running?.startedAt;
+  const target = running?.targetSeconds;
+  useEffect(() => {
+    if (setId === undefined || startedAt === undefined || !target || mode !== 'on') return;
+    let cancelled = false;
+    let id: string | null = null;
+    void (async () => {
+      if ((await getNotificationPermission()) !== 'granted' || cancelled) return;
+      const left = Math.ceil((startedAt + target * 1000 - Date.now()) / 1000);
+      const scheduled = await scheduleTargetReached(left, exerciseName, target);
+      if (cancelled) void cancelRestEnd(scheduled);
+      else id = scheduled;
+    })();
+    return () => {
+      cancelled = true;
+      void cancelRestEnd(id);
+    };
+  }, [setId, startedAt, target, mode, exerciseName]);
 }
 
 /**
@@ -100,6 +142,8 @@ export function useRestNotification(
   }
 
   return {
+    /** The saved mode, or the answer given on this screen. */
+    mode,
     /** The card belongs to the first rest only: it goes away with it. */
     promptVisible: rest !== null && rest.id === promptRestId,
     restStarted,

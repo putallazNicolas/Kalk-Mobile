@@ -22,7 +22,15 @@ export default function WorkoutScreen() {
     const ids = workout.exercises.map((e) => e.exerciseId);
     const exercises = await repos.exercises.getByIds(ids);
     const names = Object.fromEntries(exercises.map((e) => [e.id, e.name]));
-    const weighted = Object.fromEntries(exercises.map((e) => [e.id, needsWeight(e)]));
+    // A timed exercise never needs kg by its equipment: only `usesLoad` asks for it (timed below).
+    const weighted = Object.fromEntries(
+      exercises.map((e) => [e.id, e.trackingType !== 'time' && needsWeight(e)]),
+    );
+    const timed = Object.fromEntries(
+      exercises
+        .filter((e) => e.trackingType === 'time')
+        .map((e) => [e.id, { usesLoad: e.usesLoad === true }]),
+    );
     const cues = Object.fromEntries(
       exercises.filter((e) => e.notes?.trim()).map((e) => [e.id, e.notes as string]),
     );
@@ -45,6 +53,7 @@ export default function WorkoutScreen() {
       settings,
       names,
       weighted,
+      timed,
       cues,
       previous: Object.fromEntries(prevEntries),
       bests: Object.fromEntries(bestEntries),
@@ -85,6 +94,7 @@ export default function WorkoutScreen() {
       unit={data.settings.unit}
       restTimerEnabled={data.settings.restTimerEnabled}
       needsWeight={data.weighted}
+      timed={data.timed}
       restNotifications={data.settings.restNotifications}
     />
   );

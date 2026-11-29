@@ -1,3 +1,5 @@
+import { formatDurationLabel } from '@gym/core';
+
 /**
  * Texts of the end-of-rest notification (design/S6 §7). Pure: shared by the native module and
  * its web stand-in.
@@ -45,4 +47,14 @@ export function restNotificationText(
     return { title, body: `${prefix}: ${exerciseName}, ${set} ${setNumber} ${of} ${totalSets}` };
   }
   return { title, body: `${prefix}: ${set} ${setNumber} ${of} ${totalSets} · ${exerciseName}` };
+}
+
+/** Target reached on a timed set: "Objetivo cumplido · Plancha 0:45" / "Target reached · Plank 0:45". */
+export function targetNotificationText(
+  exerciseName: string,
+  targetSeconds: number,
+  lang: 'es' | 'en' = deviceLanguage(),
+): NotificationText {
+  const head = lang === 'en' ? 'Target reached' : 'Objetivo cumplido';
+  return { title: `${head} · ${exerciseName} ${formatDurationLabel(targetSeconds)}`, body: '' };
 }

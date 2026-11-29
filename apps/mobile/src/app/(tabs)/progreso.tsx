@@ -1,4 +1,4 @@
-import type { Exercise } from '@gym/core';
+import { formatDurationLabel, type Exercise } from '@gym/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, View } from 'react-native';
@@ -40,11 +40,14 @@ import {
 import {
   RANGES,
   analyzeSessions,
+  analyzeTimeSessions,
   defaultRange,
   inRange,
   type RangeKey,
   type SessionEntry,
+  type TimeSessionEntry,
 } from '../../lib/progress';
+import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, hit, radii, space, stroke } from '../../theme';
 
 /** How many recent finished workouts are scanned to find exercises with history. */
@@ -94,7 +97,15 @@ export default function ProgresoScreen() {
     [selected?.id, base.data],
   );
 
-  const entries = useMemo(() => analyzeSessions(progress.data ?? []), [progress.data]);
+  const isTime = selected?.trackingType === 'time';
+  const entries = useMemo(
+    () => (isTime ? [] : analyzeSessions(progress.data ?? [])),
+    [progress.data, isTime],
+  );
+  const timeEntries = useMemo(
+    () => (isTime ? analyzeTimeSessions(progress.data ?? []) : []),
+    [progress.data, isTime],
+  );
   const now = new Date();
 
   if (base.loading && !base.data)
@@ -113,8 +124,9 @@ export default function ProgresoScreen() {
   if (!data) return null;
 
   const globalEmpty = data.withHistoryCount === 0;
-  const range = pickedRange ?? defaultRange(entries, now);
+  const range = pickedRange ?? defaultRange(isTime ? timeEntries : entries, now);
   const visible = inRange(entries, range, now);
+  const visibleTime = inRange(timeEntries, range, now);
   const loadingProgress = progress.loading && !progress.data;
 
   return (
@@ -146,11 +158,15 @@ export default function ProgresoScreen() {
           <LoadingState />
         ) : progress.error ? (
           <ErrorState message="No pudimos cargar este ejercicio." onRetry={progress.reload} />
-        ) : entries.length === 0 ? (
+        ) : (isTime ? timeEntries : entries).length === 0 ? (
           <EmptyProgress exerciseName={selected?.name} onGo={() => router.navigate('/')} />
         ) : (
           <>
-            <Stats entries={visible} unit={unit} />
+            {isTime ? (
+              <TimeStats entries={visibleTime} unit={unit} />
+            ) : (
+              <Stats entries={visible} unit={unit} />
+            )}
             <View style={styles.chartCard}>
               <View style={styles.chartTop}>
                 <SegmentedControl
@@ -164,23 +180,33 @@ export default function ProgresoScreen() {
                   <View style={styles.legendItem}>
                     <View style={styles.swatchE1rm} />
                     <Text variant="caption" color="textBody">
-                      e1RM
+                      {isTime ? 'Mejor tiempo' : 'e1RM'}
                     </Text>
                   </View>
-                  <View style={styles.legendItem}>
-                    <View style={styles.swatchWeight} />
-                    <Text variant="caption" color="textBody">
-                      Mejor peso
-                    </Text>
-                  </View>
+                  {isTime ? null : (
+                    <View style={styles.legendItem}>
+                      <View style={styles.swatchWeight} />
+                      <Text variant="caption" color="textBody">
+                        Mejor peso
+                      </Text>
+                    </View>
+                  )}
                 </View>
               </View>
-              {visible.length === 0 ? (
+              {(isTime ? visibleTime : visible).length === 0 ? (
                 <View style={styles.noRange}>
                   <Text variant="bodyS" color="textBody" style={styles.center}>
                     No hay sesiones en este rango. Probá con uno más largo.
                   </Text>
                 </View>
+              ) : isTime ? (
+                <ProgressChart
+                  key={`${selected?.id}-${range}-time`}
+                  kind="time"
+                  points={timeChartPoints(visibleTime, unit)}
+                  unit={unit}
+                  summary={timeChartSummary(selected?.name ?? '', visibleTime)}
+                />
               ) : (
                 <ProgressChart
                   key={`${selected?.id}-${range}-${unit}`}
@@ -205,7 +231,18 @@ export default function ProgresoScreen() {
           />
         ) : null}
 
-        {visible.length > 0 ? (
+        {isTime && visibleTime.length > 0 ? (
+          <>
+            <View style={styles.sectionHead}>
+              <Text variant="label">HISTORIAL</Text>
+              <Text variant="caption" color="textTertiary">
+                Mejor tiempo
+              </Text>
+            </View>
+            <HistoryList rows={timeHistoryRows(visibleTime, data.dayNames, unit)} />
+          </>
+        ) : null}
+        {!isTime && visible.length > 0 ? (
           <>
             <View style={styles.sectionHead}>
               <Text variant="label">HISTORIAL</Text>
@@ -254,6 +291,47 @@ function chartSummary(name: string, entries: SessionEntry[], unit: string): stri
   const last = entries[entries.length - 1];
   if (!first || !last) return '';
   return `e1RM de ${name} de ${formatNumber(first.point.bestE1rmKg)} a ${formatNumber(last.point.bestE1rmKg)} ${unit} entre ${formatDayMonth(first.point.date)} y ${formatDayMonth(last.point.date)}. Deslizá para recorrer las sesiones.`;
+}
+
+function timeChartPoints(entries: TimeSessionEntry[], unit: 'kg' | 'lb'): ChartPoint[] {
+  return entries.map((e) => {
+    const d = new Date(e.point.date);
+    return {
+      label: formatDayMonth(d),
+      monthKey: `${d.getFullYear()}-${d.getMonth()}`,
+      monthLabel: formatMonthShort(d),
+      weight: e.best.durationSeconds,
+      e1rm: e.best.durationSeconds,
+      reps: 0,
+      pr: e.pr,
+      timeText: formatTimeSet(e.best, unit),
+    };
+  });
+}
+
+function timeChartSummary(name: string, entries: TimeSessionEntry[]): string {
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  if (!first || !last) return '';
+  return `Mejor tiempo de ${name} de ${formatDurationLabel(first.best.durationSeconds)} a ${formatDurationLabel(last.best.durationSeconds)} entre ${formatDayMonth(first.point.date)} y ${formatDayMonth(last.point.date)}. Deslizá para recorrer las sesiones.`;
+}
+
+function timeHistoryRows(
+  entries: TimeSessionEntry[],
+  dayNames: Map<string, string>,
+  unit: 'kg' | 'lb',
+): HistoryRow[] {
+  return [...entries].reverse().map((e) => {
+    const day = dayNames.get(e.point.workoutId);
+    const sets = `${e.point.sets.length} ${e.point.sets.length === 1 ? 'serie' : 'series'}`;
+    return {
+      key: e.point.workoutId,
+      date: formatWeekdayDayMonth(e.point.date),
+      detail: day ? `${day} · ${sets}` : sets,
+      bestSet: formatTimeSet(e.best, unit),
+      tag: e.pr ? 'PR' : undefined,
+    };
+  });
 }
 
 function historyRows(
@@ -315,6 +393,49 @@ function Stats({ entries, unit }: { entries: SessionEntry[]; unit: 'kg' | 'lb' }
         label="SESIONES"
         value={String(entries.length)}
         sub={`desde ${formatDayMonth(first.point.date)}`}
+        divider
+      />
+    </View>
+  );
+}
+
+/** "MEJOR TIEMPO 0:52 / ANTES 0:50 PR": the best time of the range and the best one before it. */
+function TimeStats({ entries, unit }: { entries: TimeSessionEntry[]; unit: 'kg' | 'lb' }) {
+  if (entries.length === 0)
+    return (
+      <View style={styles.stats}>
+        <StatCell label="MEJOR TIEMPO" value="—" />
+        <StatCell label="SESIONES" value="0" divider />
+      </View>
+    );
+  let bestIndex = 0;
+  entries.forEach((e, i) => {
+    if (e.best.durationSeconds >= (entries[bestIndex]?.best.durationSeconds ?? 0)) bestIndex = i;
+  });
+  const best = entries[bestIndex]!;
+  const before = entries
+    .slice(0, bestIndex)
+    .reduce((max, e) => Math.max(max, e.best.durationSeconds), 0);
+  const load = formatTimeSet(best.best, unit).split(' · ')[0];
+  const hasLoad = best.best.weightKg !== undefined && best.best.weightKg > 0;
+  const sub =
+    bestIndex === 0
+      ? 'Primera sesión'
+      : `ANTES ${formatDurationLabel(before)}${best.pr ? ' · PR' : ''}`;
+  return (
+    <View style={styles.stats}>
+      <StatCell
+        label="MEJOR TIEMPO"
+        value={formatDurationLabel(best.best.durationSeconds)}
+        unit={hasLoad ? `· ${load}` : undefined}
+        sub={sub}
+        subColor={best.pr ? 'success' : 'textSecondary'}
+        subNum
+      />
+      <StatCell
+        label="SESIONES"
+        value={String(entries.length)}
+        sub={`desde ${formatDayMonth(entries[0]!.point.date)}`}
         divider
       />
     </View>

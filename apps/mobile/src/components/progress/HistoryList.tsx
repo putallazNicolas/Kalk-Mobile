@@ -13,8 +13,8 @@ export interface HistoryRow {
   detail: string;
   /** "140 × 5". */
   bestSet: string;
-  /** "163". */
-  e1rm: string;
+  /** "163". Timed exercises have none. */
+  e1rm?: string;
   tag?: 'PR' | 'PR PESO';
 }
 
@@ -52,9 +52,11 @@ export function HistoryList({ rows, collapsedCount = DEFAULT_COLLAPSED }: Histor
             </Text>
           </View>
           <Text variant="numRow">{r.bestSet}</Text>
-          <Text variant="numS" color="textSecondary" style={styles.e1rm}>
-            {r.e1rm}
-          </Text>
+          {r.e1rm !== undefined ? (
+            <Text variant="numS" color="textSecondary" style={styles.e1rm}>
+              {r.e1rm}
+            </Text>
+          ) : null}
         </View>
       ))}
       {canExpand ? (
