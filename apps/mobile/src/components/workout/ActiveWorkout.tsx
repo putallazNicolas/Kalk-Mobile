@@ -47,6 +47,7 @@ import { confirm } from '../ConfirmDialog';
 import { ScreenContainer } from '../ScreenContainer';
 import { ScreenHeader } from '../ScreenHeader';
 import { Text } from '../Text';
+import { TimeKeyboardBar } from '../TimeKeyboardBar';
 import { UNDO_TOAST_MS } from '../Toast';
 import { hideUndoToast, showUndoToast } from '../UndoToast';
 import { AddExerciseButton, EmptyWorkout } from './EmptyWorkout';
@@ -207,6 +208,7 @@ export function ActiveWorkout({
     restNotice.mode,
     names[runningExercise?.exerciseId ?? ''] ?? 'Ejercicio',
   );
+  const [timeEditSetId, setTimeEditSetId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   /** The ⋯ of a group table: its menu, or the list of members to take one out. */
   const [groupMenu, setGroupMenu] = useState<{ groupId: string; step: 'menu' | 'remove' } | null>(
@@ -516,6 +518,15 @@ export function ActiveWorkout({
     if (!current || current.setId !== setId) return;
     // With a load and no kg the set is not completed and the stopwatch keeps running.
     completeTimedSet(setId, stopwatchSeconds(current.startedAt, clockMs()));
+  }
+
+  /** "Siguiente" of the time keyboard bar: the next pending set of the exercise opens its TIEMPO cell. */
+  function nextTime(setId: string) {
+    const ex = workoutRef.current.exercises.find((e) => e.sets.some((s) => s.id === setId));
+    if (!ex) return;
+    const at = ex.sets.findIndex((s) => s.id === setId);
+    const next = ex.sets.slice(at + 1).find((s) => !s.completed);
+    if (next) setTimeEditSetId(next.id);
   }
 
   /** A time typed in the TIEMPO cell: a pending set completes with it, a done one is corrected. */
@@ -1133,6 +1144,9 @@ export function ActiveWorkout({
         onStartSet={startSet}
         onFinishSet={finishSet}
         onCommitTime={commitTime}
+        timeEditSetId={timeEditSetId}
+        onNextTime={nextTime}
+        onTimeEditStarted={() => setTimeEditSetId(null)}
         shake={shake}
         prSets={prSetIds(e, bests[e.exerciseId] ?? 0)}
         focusSetId={e.id === expandedId ? focusSetId : null}
@@ -1366,6 +1380,7 @@ export function ActiveWorkout({
           onClose={() => setMenuId(null)}
         />
       ) : null}
+      <TimeKeyboardBar />
     </ScreenContainer>
   );
 }
