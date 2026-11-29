@@ -31,7 +31,7 @@ export { ScreenHeader } from './ScreenHeader';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { SelectCheck } from './SelectCheck';
 export { SetRow } from './SetRow';
-export { SheetHeader } from './SheetHeader';
+export { SheetGrabber, SheetHeader } from './SheetHeader';
 export { Bump, Stepper } from './Stepper';
 export { Switch } from './Switch';
 export { TabBar } from './TabBar';

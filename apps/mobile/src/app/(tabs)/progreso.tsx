@@ -2,7 +2,7 @@ import { formatDurationLabel, type Exercise } from '@gym/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import {
@@ -15,6 +15,7 @@ import {
   ScreenContainer,
   ScreenHeader,
   SegmentedControl,
+  SheetGrabber,
   Text,
   TextField,
 } from '../../components';
@@ -576,52 +577,62 @@ function ExercisePicker({
     .map((e, i) => ({ e, hasHistory: i < withHistoryCount }))
     .filter(({ e }) => !q || e.name.toLowerCase().includes(q));
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.modal}>
-        <View style={styles.modalHead}>
-          <Text variant="displayM" accessibilityRole="header" style={styles.modalTitle}>
-            Elegí un ejercicio
-          </Text>
-          <IconButton glyph="✕" label="Cerrar" onPress={onClose} />
-        </View>
-        <View style={styles.modalSearch}>
-          <TextField
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar ejercicio"
-            accessibilityLabel="Buscar ejercicio"
-            autoCorrect={false}
-          />
-        </View>
-        <FlatList
-          data={filtered}
-          keyExtractor={(x) => x.e.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.modalList}
-          ListEmptyComponent={<Text variant="caption">Sin resultados.</Text>}
-          renderItem={({ item }) => (
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityState={{ selected: item.e.id === selectedId }}
-              onPress={() => onPick(item.e.id)}
-              style={styles.pickRow}
-              scaleTo={1}
-            >
-              <View style={styles.pickTexts}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {item.e.name}
-                </Text>
-                {item.hasHistory ? (
-                  <Text variant="caption">
-                    {item.e.archived ? 'Con historial · oculto de la lista' : 'Con historial'}
+    // An iOS page sheet (never under the status bar). A Modal is a new native window where the
+    // app's SafeAreaProvider measures nothing, so it gets its own provider for the bottom inset.
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <SafeAreaProvider>
+        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.modal}>
+          <SheetGrabber />
+          <View style={styles.modalHead}>
+            <Text variant="displayM" accessibilityRole="header" style={styles.modalTitle}>
+              Elegí un ejercicio
+            </Text>
+            <IconButton glyph="✕" label="Cerrar" onPress={onClose} />
+          </View>
+          <View style={styles.modalSearch}>
+            <TextField
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Buscar ejercicio"
+              accessibilityLabel="Buscar ejercicio"
+              autoCorrect={false}
+            />
+          </View>
+          <FlatList
+            data={filtered}
+            keyExtractor={(x) => x.e.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.modalList}
+            ListEmptyComponent={<Text variant="caption">Sin resultados.</Text>}
+            renderItem={({ item }) => (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityState={{ selected: item.e.id === selectedId }}
+                onPress={() => onPick(item.e.id)}
+                style={styles.pickRow}
+                scaleTo={1}
+              >
+                <View style={styles.pickTexts}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {item.e.name}
                   </Text>
-                ) : null}
-              </View>
-              {item.e.id === selectedId ? <Icon name="check" size={20} color="accent" /> : null}
-            </PressableScale>
-          )}
-        />
-      </SafeAreaView>
+                  {item.hasHistory ? (
+                    <Text variant="caption">
+                      {item.e.archived ? 'Con historial · oculto de la lista' : 'Con historial'}
+                    </Text>
+                  ) : null}
+                </View>
+                {item.e.id === selectedId ? <Icon name="check" size={20} color="accent" /> : null}
+              </PressableScale>
+            )}
+          />
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
@@ -707,7 +718,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.lg,
-    paddingTop: space.md,
+    paddingTop: space.sm,
   },
   modalTitle: { flex: 1 },
   modalSearch: { padding: space.lg },
