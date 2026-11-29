@@ -1,15 +1,18 @@
+import { groupLabels, MAX_GROUP_SIZE, MIN_GROUP_SIZE, type PlannedExercise } from '@gym/core';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import {
+  Button,
   DashedAddButton,
   EditableTitle,
   EmptyState,
   ErrorState,
   LoadingState,
   PlannedExerciseRow,
+  PlannedGroupBox,
   SavedIndicator,
   ScreenContainer,
   Text,
@@ -18,7 +21,8 @@ import { useRepositories } from '../../../data/DataProvider';
 import { useFocusAsync } from '../../../data/useFocusAsync';
 import { attempt } from '../../../lib/errors';
 import { moveId } from '../../../lib/reorder';
-import { motion, space } from '../../../theme';
+import { ungroupWithUndo } from '../../../lib/ungroup';
+import { colors, motion, space, stroke } from '../../../theme';
 
 export default function DayScreen() {
   const { dayId, isNew } = useLocalSearchParams<{ dayId: string; isNew?: string }>();
@@ -39,6 +43,9 @@ export default function DayScreen() {
     };
   }, [dayId]);
   const [saved, setSaved] = useState(0);
+  /** Group select mode: new group, or adding to an existing one. */
+  const [selecting, setSelecting] = useState<{ addTo?: string } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
 
   if (loading && data === undefined)
     return (
@@ -62,6 +69,19 @@ export default function DayScreen() {
   const { day, names, position } = data;
   const ids = day.exercises.map((e) => e.id);
   const totalSets = day.exercises.reduce((sum, e) => sum + e.plannedSets.length, 0);
+  const labels = groupLabels(day.exercises, day.groups);
+  const byId = new Map(day.exercises.map((e) => [e.id, e]));
+  /** Ungrouped exercises and whole groups, in day order: what the block arrows move. */
+  const units: Unit[] = [];
+  for (const e of day.exercises) {
+    const info = e.groupId ? labels.find((l) => l.groupId === e.groupId) : undefined;
+    if (!info) units.push({ ids: [e.id] });
+    else if (info.memberIds[0] === e.id) units.push({ ids: info.memberIds, groupId: info.groupId });
+  }
+  const ungrouped = day.exercises.filter((e) => !labels.some((l) => l.memberIds.includes(e.id)));
+  const addGroup = selecting?.addTo ? labels.find((l) => l.groupId === selecting.addTo) : undefined;
+  const cap = addGroup ? MAX_GROUP_SIZE - addGroup.memberIds.length : MAX_GROUP_SIZE;
+  const minPicked = addGroup ? 1 : MIN_GROUP_SIZE;
 
   async function persist(run: () => Promise<unknown>) {
     const ok = await attempt(async () => {
@@ -78,14 +98,106 @@ export default function DayScreen() {
     return (await persist(() => repos.routines.updateDay(day.id, { name }))) === true;
   }
 
-  async function move(index: number, delta: -1 | 1) {
-    await persist(() => repos.routines.reorderPlannedExercises(day.id, moveId(ids, index, delta)));
+  async function moveUnit(index: number, delta: -1 | 1) {
+    const order = moveId(
+      units.map((_, i) => String(i)),
+      index,
+      delta,
+    );
+    await persist(() =>
+      repos.routines.reorderPlannedExercises(
+        day.id,
+        order.flatMap((i) => units[Number(i)]?.ids ?? []),
+      ),
+    );
+  }
+
+  async function moveInGroup(unit: Unit, index: number, delta: -1 | 1) {
+    const inner = moveId(unit.ids, index, delta);
+    const start = ids.indexOf(unit.ids[0] ?? '');
+    await persist(() =>
+      repos.routines.reorderPlannedExercises(day.id, [
+        ...ids.slice(0, start),
+        ...inner,
+        ...ids.slice(start + unit.ids.length),
+      ]),
+    );
+  }
+
+  function stopSelecting() {
+    setSelecting(null);
+    setPicked([]);
+  }
+
+  async function confirmSelection() {
+    const addTo = selecting?.addTo;
+    const ok = await persist(() =>
+      addTo
+        ? repos.routines.addToPlannedGroup(addTo, picked)
+        : repos.routines.createPlannedGroup(day.id, picked),
+    );
+    if (ok) stopSelecting();
+  }
+
+  function toggle(id: string) {
+    setPicked((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+    );
+  }
+
+  function open(p: PlannedExercise) {
+    Keyboard.dismiss();
+    router.push({
+      pathname: '/rutina/ejercicio/[plannedId]',
+      params: { plannedId: p.id, dayId: day.id },
+    });
+  }
+
+  function rowOf(p: PlannedExercise, i: number, extra: Partial<RowExtra>) {
+    return (
+      <PlannedExerciseRow
+        planned={p}
+        name={names.get(p.exerciseId) ?? 'Ejercicio'}
+        position={i + 1}
+        canMoveUp={extra.canMoveUp ?? false}
+        canMoveDown={extra.canMoveDown ?? false}
+        onOpen={() => open(p)}
+        onMove={extra.onMove ?? (() => undefined)}
+        groupLabel={extra.groupLabel}
+        select={
+          selecting && !extra.groupLabel
+            ? {
+                selected: picked.includes(p.id),
+                disabled: picked.length >= cap,
+                onToggle: () => toggle(p.id),
+              }
+            : undefined
+        }
+      />
+    );
   }
 
   return (
     <Shell>
       {/* Native header (design/L5 option A): only the chevron; the save status goes on the right. */}
-      <Stack.Screen options={{ headerRight: () => <SavedIndicator stamp={saved} /> }} />
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerRight}>
+              {!selecting && ungrouped.length >= MIN_GROUP_SIZE ? (
+                <Button
+                  title="Agrupar"
+                  variant="ghost"
+                  size="sm"
+                  icon="link"
+                  onPress={() => setSelecting({})}
+                />
+              ) : null}
+              <SavedIndicator stamp={saved} />
+            </View>
+          ),
+        }}
+      />
       <ScrollView
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
@@ -125,49 +237,126 @@ export default function DayScreen() {
               Todavía no hay ejercicios. Agregá el primero.
             </Text>
           ) : null}
-          {day.exercises.map((p, i) => {
-            const name = names.get(p.exerciseId) ?? 'Ejercicio';
+          {units.map((unit, u) => {
+            const info = unit.groupId ? labels.find((l) => l.groupId === unit.groupId) : undefined;
+            const group = info ? day.groups.find((g) => g.id === info.groupId) : undefined;
+            const first = byId.get(unit.ids[0] ?? '');
             return (
               <Animated.View
-                key={p.id}
+                key={unit.ids[0]}
                 layout={reduced ? undefined : LinearTransition.duration(motion.base + 20)}
               >
-                <PlannedExerciseRow
-                  planned={p}
-                  name={name}
-                  position={i + 1}
-                  canMoveUp={i > 0}
-                  canMoveDown={i < day.exercises.length - 1}
-                  onOpen={() => {
-                    Keyboard.dismiss();
-                    router.push({
-                      pathname: '/rutina/ejercicio/[plannedId]',
-                      params: { plannedId: p.id, dayId: day.id },
-                    });
-                  }}
-                  onMove={(delta) => move(i, delta)}
-                />
+                {info && group ? (
+                  <View pointerEvents={selecting ? 'none' : 'auto'} style={selecting && styles.dim}>
+                    <PlannedGroupBox
+                      title={`${info.kind === 'circuit' ? 'Circuito' : 'Superserie'} ${info.letter}`}
+                      restBetweenExercises={group.restBetweenExercisesSeconds}
+                      restBetweenRounds={group.restBetweenRoundsSeconds}
+                      canMoveUp={u > 0}
+                      canMoveDown={u < units.length - 1}
+                      onMove={(delta) => moveUnit(u, delta)}
+                      onOpenRests={() =>
+                        router.push({
+                          pathname: '/rutina/grupo/[groupId]',
+                          params: { groupId: group.id, dayId: day.id },
+                        })
+                      }
+                      onAddMembers={
+                        info.memberIds.length < MAX_GROUP_SIZE && ungrouped.length > 0
+                          ? () => {
+                              setPicked([]);
+                              setSelecting({ addTo: group.id });
+                            }
+                          : undefined
+                      }
+                      onUngroup={() => {
+                        void ungroupWithUndo(repos, group.id, info.memberIds, () => {
+                          setSaved((n) => n + 1);
+                          reload();
+                        });
+                      }}
+                    >
+                      {unit.ids.map((id, m) => {
+                        const p = byId.get(id);
+                        if (!p) return null;
+                        return (
+                          <View key={id}>
+                            {rowOf(p, ids.indexOf(id), {
+                              groupLabel: info.memberLabels[id],
+                              canMoveUp: m > 0,
+                              canMoveDown: m < unit.ids.length - 1,
+                              onMove: (delta) => moveInGroup(unit, m, delta),
+                            })}
+                          </View>
+                        );
+                      })}
+                    </PlannedGroupBox>
+                  </View>
+                ) : first ? (
+                  rowOf(first, ids.indexOf(first.id), {
+                    canMoveUp: u > 0,
+                    canMoveDown: u < units.length - 1,
+                    onMove: (delta) => moveUnit(u, delta),
+                  })
+                ) : null}
               </Animated.View>
             );
           })}
         </View>
 
-        <DashedAddButton
-          title="Agregar ejercicio"
-          onPress={() => {
-            Keyboard.dismiss();
-            router.push({ pathname: '/elegir-ejercicio', params: { dayId: day.id } });
-          }}
-        />
-        {day.exercises.length > 0 ? (
+        {selecting ? null : (
+          <DashedAddButton
+            title="Agregar ejercicio"
+            onPress={() => {
+              Keyboard.dismiss();
+              router.push({ pathname: '/elegir-ejercicio', params: { dayId: day.id } });
+            }}
+          />
+        )}
+        {day.exercises.length > 0 && !selecting ? (
           <Text variant="caption" color="textTertiary" style={styles.footHint}>
             Para quitar un ejercicio, abrilo y tocá «Quitar del día». Así el tacho no queda al lado
             de las flechas.
           </Text>
         ) : null}
       </ScrollView>
+      {selecting ? (
+        <View style={styles.bar}>
+          {picked.length >= cap ? (
+            <Text variant="caption" color="textTertiary" style={styles.barHint}>
+              {`Máximo ${MAX_GROUP_SIZE} ejercicios por grupo`}
+            </Text>
+          ) : null}
+          <View style={styles.barRow}>
+            <Button
+              title="Cancelar"
+              variant="ghost"
+              onPress={stopSelecting}
+              style={styles.cancel}
+            />
+            <Button
+              title={addGroup ? `Agregar (${picked.length})` : `Agrupar (${picked.length})`}
+              disabled={picked.length < minPicked}
+              onPress={confirmSelection}
+              style={styles.confirm}
+            />
+          </View>
+        </View>
+      ) : null}
     </Shell>
   );
+}
+
+interface Unit {
+  ids: string[];
+  groupId?: string;
+}
+
+interface RowExtra {
+  groupLabel: string;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMove: (delta: -1 | 1) => void;
 }
 
 /** Under the native stack header: no top safe area (the header already has it). */
@@ -185,6 +374,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: -space.sm,
   },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  dim: { opacity: 0.45 },
+  bar: {
+    gap: space.sm,
+    paddingTop: space.md,
+    borderTopWidth: stroke.hairline,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  barHint: { textAlign: 'center' },
+  barRow: { flexDirection: 'row', gap: space.sm },
+  cancel: { flex: 1 },
+  confirm: { flex: 2 },
   list: { gap: space.sm + 2 },
   footHint: { textAlign: 'center', paddingHorizontal: space.xs },
 });
