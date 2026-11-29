@@ -14,13 +14,20 @@ export const router = {
 };
 
 /** Minimal expo-router for screen tests: params, a router spy and focus effects run on mount. */
+/** The options the screen last passed to <Stack.Screen> (e.g. to check headerRight is not set). */
+export const stackOptions: { current: { headerRight?: () => ReactNode } | undefined } = {
+  current: undefined,
+};
+
 export const expoRouterMock = {
   useLocalSearchParams: () => routeParams.current,
   useRouter: () => router,
   // Renders only the right side of the native header, so tests can reach its buttons.
   Stack: {
-    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) =>
-      options?.headerRight?.() ?? null,
+    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => {
+      stackOptions.current = options;
+      return options?.headerRight?.() ?? null;
+    },
   },
   // Callers pass a memoized callback (useCallback), so this runs once, like a first focus.
   useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),

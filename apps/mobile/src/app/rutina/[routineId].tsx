@@ -106,7 +106,10 @@ export default function RoutineScreen() {
   return (
     <Shell>
       {/* Native header (design/L5 option A): only the chevron; the save status goes on the right. */}
-      <Stack.Screen options={{ headerRight: () => <SavedIndicator stamp={saved} /> }} />
+      {/* No headerRight until something was saved: an empty item is an empty glass bubble on iOS 26. */}
+      <Stack.Screen
+        options={{ headerRight: saved > 0 ? () => <SavedIndicator stamp={saved} /> : undefined }}
+      />
       <ScrollView
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}

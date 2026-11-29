@@ -177,25 +177,33 @@ export default function DayScreen() {
     );
   }
 
+  const canGroup = !selecting && ungrouped.length >= MIN_GROUP_SIZE;
+
   return (
     <Shell>
-      {/* Native header (design/L5 option A): only the chevron; the save status goes on the right. */}
+      {/*
+        Native header (design/L5 option A): only the chevron; "Agrupar" and the save status go on
+        the right. With nothing to show, no headerRight at all: on iOS 26 any header item gets a
+        glass bubble, so an empty View drew an empty circular button.
+      */}
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <View style={styles.headerRight}>
-              {!selecting && ungrouped.length >= MIN_GROUP_SIZE ? (
-                <Button
-                  title="Agrupar"
-                  variant="ghost"
-                  size="sm"
-                  icon="link"
-                  onPress={() => setSelecting({})}
-                />
-              ) : null}
-              <SavedIndicator stamp={saved} />
-            </View>
-          ),
+          headerRight: !(canGroup || saved > 0)
+            ? undefined
+            : () => (
+                <View style={styles.headerRight}>
+                  {canGroup ? (
+                    <Button
+                      title="Agrupar"
+                      variant="ghost"
+                      size="sm"
+                      icon="link"
+                      onPress={() => setSelecting({})}
+                    />
+                  ) : null}
+                  <SavedIndicator stamp={saved} />
+                </View>
+              ),
         }}
       />
       <ScrollView

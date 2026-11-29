@@ -17,7 +17,23 @@ interface SheetHeaderProps {
   bordered?: boolean;
 }
 
-/** Header of the sheet routes (design/P07c, P07d): eyebrow, title and "Listo". */
+/**
+ * The grabber every sheet draws at its top (design/P07c: 36 × 5, 8 pt from the edge). Besides
+ * signalling "swipe down", it gives the header the air it needs under the iOS 26 sheet corner,
+ * where text 8 pt from the edge looked glued to it.
+ */
+export function SheetGrabber() {
+  return (
+    <View style={styles.grabberWrap} accessibilityElementsHidden importantForAccessibility="no">
+      <View style={styles.grabber} />
+    </View>
+  );
+}
+
+/**
+ * Header of the sheet routes (design/P07c, P07d, G1): grabber, eyebrow, title and "Listo". Every
+ * sheet uses it, so its top spacing is fixed here once.
+ */
 export function SheetHeader({
   eyebrow,
   title,
@@ -27,34 +43,47 @@ export function SheetHeader({
 }: SheetHeaderProps) {
   const router = useRouter();
   return (
-    <View style={[styles.root, bordered && styles.bordered]}>
-      <View style={styles.text}>
-        <Text variant="label" numberOfLines={1}>
-          {eyebrow}
-        </Text>
-        {title ? (
-          <Text variant="sheetTitle" numberOfLines={2} accessibilityRole="header">
-            {title}
+    <View style={bordered && styles.bordered}>
+      <SheetGrabber />
+      <View style={styles.root}>
+        <View style={styles.text}>
+          <Text variant="label" numberOfLines={1}>
+            {eyebrow}
           </Text>
-        ) : null}
-        {subtitle ? <Text variant="caption">{subtitle}</Text> : null}
+          {title ? (
+            <Text variant="sheetTitle" numberOfLines={2} accessibilityRole="header">
+              {title}
+            </Text>
+          ) : null}
+          {subtitle ? <Text variant="caption">{subtitle}</Text> : null}
+        </View>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Listo"
+          onPress={onDone ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+          style={styles.done}
+        >
+          {/* Bone, not orange: no orange in any header (design/L5, navigation option A). */}
+          <Text variant="bodyStrong" color="textPrimary">
+            Listo
+          </Text>
+        </PressableScale>
       </View>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Listo"
-        onPress={onDone ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-        style={styles.done}
-      >
-        {/* Bone, not orange: no orange in any header (design/L5, navigation option A). */}
-        <Text variant="bodyStrong" color="textPrimary">
-          Listo
-        </Text>
-      </PressableScale>
     </View>
   );
 }
 
+const GRABBER_WIDTH = 36;
+const GRABBER_HEIGHT = 5;
+
 const styles = StyleSheet.create({
+  grabberWrap: { alignItems: 'center', paddingTop: space.sm },
+  grabber: {
+    width: GRABBER_WIDTH,
+    height: GRABBER_HEIGHT,
+    borderRadius: GRABBER_HEIGHT / 2,
+    backgroundColor: colors.borderStrong,
+  },
   root: {
     flexDirection: 'row',
     alignItems: 'flex-start',
