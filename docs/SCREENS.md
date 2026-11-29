@@ -130,6 +130,30 @@ Las hojas de edición no llevan este header.
 - **Superseries: no entran.** Queda el lugar (S7 §7): `reason` en el RestTimer, encabezado de grupo posible arriba
   de la card, el cronómetro vive en la fila.
 
+### Superseries y circuitos (`design/S8`, `SS1`–`SS4`; se suma a lo de arriba, que no cambia)
+
+- **Grupo** = 2 a 6 ejercicios hechos vuelta por vuelta (A1, A2, …, An y vuelve a A1). Con 2 se llama
+  **SUPERSERIE**, con 3 o más **CIRCUITO**. Letras A, B, C por orden de los grupos; números por orden dentro del grupo.
+  Vueltas = las series del que más tiene; el que tiene menos se saltea al final. Se pueden mezclar reps y tiempo.
+- **Descansos:** entre miembros, "Entre ejercicios" (1:00 por defecto); al cerrar la vuelta y al terminar el grupo,
+  "Entre vueltas" (3:00). 0:00 = el foco pasa directo. El descanso propio de cada ejercicio se ignora mientras está
+  agrupado.
+- **`GroupTable`** (la planilla, SS2 opción c; las vistas a, b y d quedan descartadas): arriba "SUPERSERIE A · VUELTA 2
+  DE 3", nombre corto, chip de descansos y ⋯. Grilla con una primera columna de 92 pt (letra + nombre corto) y una
+  columna por vuelta (V1…Vn), celdas de 44 pt radio 8: verde lo hecho hoy, borde naranja de 2 lo que toca, borde gris y
+  `textDisabled` lo de la última vez (✓ lo confirma); leyenda abajo. Hasta 5 vueltas entran; con más, la grilla se
+  desplaza en horizontal con la vuelta en curso a la vista. **Panel de carga** debajo: "AHORA · A1 · PRESS BANCA ·
+  V2" y "ant.", inputs KG y REPS de 56 pt (o TIEMPO con ▶, S7) y ✓ de 56 pt. Tocar una celda hecha la abre en el panel.
+- **Foco:** "siguiente" es el siguiente paso de `executionOrder`, no el siguiente ejercicio. El check, el avance y
+  el colapso (S3, S6) siguen igual. Al terminar, **`GroupDoneRow`**: fila verde de 64 pt "SUPERSERIE A · 3 VUELTAS" con
+  el mejor de cada miembro.
+- **`RestTimer`:** "DESCANSO · ENTRE EJERCICIOS" o "DESCANSO · ENTRE VUELTAS" y una segunda línea "Sigue: A2 ·
+  Sentadilla búlgara" (72 pt de alto). La notificación: "A la barra: Sentadilla búlgara · vuelta 2 de 3".
+- **En el gym** (SS3): en el ⋯ de un ejercicio, "Agrupar con…" (`GroupWithSheet`: ejercicios no empezados del entreno,
+  selección múltiple, o "Uno nuevo" con la QuickAddSheet; muestra los descansos). En el ⋯ del grupo, "Agregar al
+  grupo" y "Sacar del grupo". También en el entreno libre. Un ejercicio con series hechas que se agrupa: esas series
+  cuentan como sus primeras vueltas.
+
 ## 4.3 Resumen post-entreno
 
 - Duración, series completadas, volumen total y cantidad de ejercicios.
@@ -144,6 +168,9 @@ Las hojas de edición no llevan este header.
 - **Eliminar** el entreno (con el mismo diálogo de récords y "Deshacer").
 - **En series por tiempo** (S7 §3): si hubo series por tiempo, el Resumen suma su duración total (m:ss) y el récord
   de tiempo aparece con los demás. El volumen solo suma las series de reps.
+- **Grupos** (S8): en "Mejor serie por ejercicio", los miembros quedan juntos bajo "SUPERSERIE A · 3 VUELTAS" con sus
+  letras. La card "Actualizar <día>" suma "+ Superserie: Press banca + Búlgaras, 1:00 · 3:00", "− Superserie A
+  desarmada" y "Superserie A: descansos 1:00 → 0:30". Los récords siguen siendo por ejercicio; Progreso no cambia.
 
 ## 4.4 Mis rutinas (tab Rutinas)
 
@@ -193,6 +220,13 @@ Las hojas de edición no llevan este header.
 - **Ejercicios por tiempo** (`design/G2`, S7 §2): en la hoja, en lugar de las reps, `DurationPicker` como el
   `RestPicker`: lectura m:ss de 76 pt entre −5 s y +5 s (mantener apretado repite), presets 0:20 · 0:30 · 0:45 ·
   1:00 · 1:30 · 2:00, rango 5–600 s; "Igual en todas" y "Por serie". El resumen de la fila dice "3 × 0:45".
+- **Agrupar** (S8 SS-4a, `design/SS1`): botón "Agrupar" en el header → checkboxes en las filas y barra abajo
+  "Agrupar (n)" (se habilita con 2 o más, tope 6) y "Cancelar". **`PlannedGroupBox`**: marco con borde 1,5
+  `borderStrong` radio 16; arriba ícono de enlace, "SUPERSERIE A", chip de descansos ("1:00 · 3:00", abre la
+  **`GroupSheet`**), ⋯ (Agregar al grupo · Desagrupar) y ↑/↓ del bloque; las filas de adentro llevan A1/A2
+  (`GroupBadge`) y no muestran descanso propio. **`GroupSheet`**: dos `RestPicker` ("Entre ejercicios" con presets
+  0:00 · 0:30 · 1:00 · 1:30; "Entre vueltas" con 1:30 · 2:00 · 3:00 · 4:00) y "Desagrupar" abajo en `danger` con
+  "Deshacer". ↑/↓ sobre el grupo mueve el bloque; adentro cambia A1/A2. **Sin arrastrar** (sin librerías).
 
 ## 4.7 Elegir ejercicio
 

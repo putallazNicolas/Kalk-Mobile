@@ -1,10 +1,12 @@
 import type {
   Exercise,
   PlannedExercise,
+  PlannedGroup,
   Routine,
   RoutineDay,
   Workout,
   WorkoutExercise,
+  WorkoutGroup,
   WorkoutSet,
 } from '../contracts';
 import type { SqlDriver, SqlParam } from './driver';
@@ -51,9 +53,46 @@ export const ROUTINE_DAYS: TableSpec<RoutineDay> = {
 };
 export const PLANNED_EXERCISES: TableSpec<PlannedExercise> = {
   table: 'planned_exercises',
-  cols: ['id', 'dayId', 'exerciseId', 'order', 'repsMode', 'plannedSets', 'restSeconds', 'notes'],
+  cols: [
+    'id',
+    'dayId',
+    'exerciseId',
+    'groupId',
+    'order',
+    'repsMode',
+    'plannedSets',
+    'restSeconds',
+    'notes',
+  ],
   bools: [],
   json: ['plannedSets'],
+};
+export const PLANNED_GROUPS: TableSpec<PlannedGroup> = {
+  table: 'planned_groups',
+  cols: [
+    'id',
+    'dayId',
+    'restBetweenExercisesSeconds',
+    'restBetweenRoundsSeconds',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+  ],
+  bools: [],
+};
+export const WORKOUT_GROUPS: TableSpec<WorkoutGroup> = {
+  table: 'workout_groups',
+  cols: [
+    'id',
+    'workoutId',
+    'plannedGroupId',
+    'restBetweenExercisesSeconds',
+    'restBetweenRoundsSeconds',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+  ],
+  bools: [],
 };
 export const WORKOUTS: TableSpec<Workout> = {
   table: 'workouts',
@@ -67,13 +106,14 @@ export const WORKOUTS: TableSpec<Workout> = {
     'finishedAt',
     'notes',
     'planSnapshot',
+    'planGroupsSnapshot',
     'planChangeDecision',
     'deletedAt',
     'ownerId',
     'createdBy',
   ],
   bools: [],
-  json: ['planSnapshot'],
+  json: ['planSnapshot', 'planGroupsSnapshot'],
 };
 export const WORKOUT_EXERCISES: TableSpec<WorkoutExercise> = {
   table: 'workout_exercises',
@@ -81,6 +121,7 @@ export const WORKOUT_EXERCISES: TableSpec<WorkoutExercise> = {
     'id',
     'workoutId',
     'exerciseId',
+    'groupId',
     'order',
     'origin',
     'plannedExerciseId',

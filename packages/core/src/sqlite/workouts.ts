@@ -8,6 +8,7 @@ import {
   type WorkoutDetail,
   type WorkoutExercise,
   type WorkoutExerciseDetail,
+  type WorkoutGroup,
   type WorkoutRepo,
   type WorkoutSet,
 } from '../contracts';
@@ -17,11 +18,16 @@ import {
   assertNonNegativeInt,
   assertNonNegativeNumber,
   assertPositiveInt,
+  assertReorderKeepsGroups,
   assertSameIds,
   assertWorkoutExerciseInput,
   assertWorkoutName,
   buildWorkoutExercise,
+  buildWorkoutGroups,
   compact,
+  createGroupOps,
+  insertionPointOutsideGroups,
+  resolveGroups,
 } from '../rules';
 import { newId } from '../utils';
 import type { SqliteContext } from './context';
@@ -29,6 +35,7 @@ import { inTransaction, type SqlParam } from './driver';
 import {
   WORKOUTS,
   WORKOUT_EXERCISES,
+  WORKOUT_GROUPS,
   WORKOUT_SETS,
   exists,
   fromRow,
@@ -78,11 +85,56 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     sets: await setsOf(e.id),
   });
 
+  const groupsOf = (workoutId: ID) => selectAll(db, WORKOUT_GROUPS, '"workoutId" = ?', [workoutId]);
+
+  /** The workout's exercises and live groups as they are read (see `resolveGroups`). */
   const detail = async (workout: Workout): Promise<WorkoutDetail> => {
+    const view = resolveGroups(await exercisesOf(workout.id), await groupsOf(workout.id));
     const exercises = [];
-    for (const e of await exercisesOf(workout.id)) exercises.push(await withSets(e));
-    return { ...workout, exercises };
+    for (const e of view.items) exercises.push(await withSets(e));
+    return { ...workout, exercises, groups: view.groups };
   };
+
+  const groupOps = createGroupOps<WorkoutExercise, WorkoutGroup>(
+    {
+      assertParent: async (workoutId) => {
+        await getWorkout(workoutId);
+      },
+      getItem: getWorkoutExercise,
+      parentOfItem: (e) => e.workoutId,
+      getGroup: async (id) => {
+        const found = await selectById(db, WORKOUT_GROUPS, id);
+        if (!found) throw new NotFoundError('WorkoutGroup', id);
+        return found;
+      },
+      parentOfGroup: (g) => g.workoutId,
+      itemsOf: exercisesOf,
+      groupsOf,
+      newGroup: (workoutId, rests, at) => ({
+        id: newId(),
+        workoutId,
+        ...rests,
+        createdAt: at,
+        updatedAt: at,
+      }),
+      insertGroup: (g) => insertRow(db, WORKOUT_GROUPS, g),
+      saveGroup: (g) => updateRow(db, WORKOUT_GROUPS, g),
+      writeLayout: async (_workoutId, layout) => {
+        for (const [order, entry] of layout.entries()) {
+          await db.run('UPDATE workout_exercises SET "order" = ?, "groupId" = ? WHERE "id" = ?', [
+            order,
+            entry.groupId ?? null,
+            entry.id,
+          ]);
+        }
+      },
+      touch: async () => {},
+      transaction: (fn) => inTransaction(db, fn),
+      now,
+    },
+    'WorkoutGroup',
+    'workout',
+  );
 
   /** Rewrites `order` as 0..n-1 following the current order (only rows that changed). */
   const renumber = async (workoutId: ID): Promise<void> => {
@@ -106,8 +158,9 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     order: number,
     input: Parameters<typeof buildWorkoutExercise>[2],
     origin: Parameters<typeof buildWorkoutExercise>[3],
+    groupId?: ID,
   ): Promise<WorkoutExercise> => {
-    const built = buildWorkoutExercise(workoutId, order, input, origin);
+    const built = buildWorkoutExercise(workoutId, order, input, origin, groupId);
     await insertRow(db, WORKOUT_EXERCISES, built.exercise);
     for (const set of built.sets) await insertRow(db, WORKOUT_SETS, set);
     return built.exercise;
@@ -132,13 +185,25 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
         name: input.name,
         startedAt: input.startedAt ?? now(),
         planSnapshot: input.planSnapshot?.map((i) => ({ ...i })),
+        planGroupsSnapshot: input.planGroupsSnapshot?.map((g) => ({
+          ...g,
+          memberIds: [...g.memberIds],
+        })),
         ownerId: LOCAL_USER_ID,
         createdBy: LOCAL_USER_ID,
       });
+      const groups = buildWorkoutGroups(workout.id, input.groups, input.exercises, now());
       return inTransaction(db, async () => {
         await insertRow(db, WORKOUTS, workout);
+        for (const row of groups.rows) await insertRow(db, WORKOUT_GROUPS, row);
         for (const [order, e] of input.exercises.entries()) {
-          await insertExercise(workout.id, order, e, e.origin ?? 'planned');
+          await insertExercise(
+            workout.id,
+            order,
+            e,
+            e.origin ?? 'planned',
+            groups.groupIdOf(order),
+          );
         }
         return detail(workout);
       });
@@ -232,11 +297,17 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
       await assertExercisesExist(inputs);
       inputs.forEach(assertWorkoutExerciseInput);
       return inTransaction(db, async () => {
-        const count = (await exercisesOf(workoutId)).length;
-        const at =
+        const existing = await exercisesOf(workoutId);
+        const count = existing.length;
+        const wanted =
           options?.afterOrder === undefined
             ? count
             : Math.min(Math.max(options.afterOrder + 1, 0), count);
+        // Never inside a group: it would split it.
+        const at = insertionPointOutsideGroups(
+          resolveGroups(existing, await groupsOf(workoutId)).items,
+          wanted,
+        );
         await db.run(
           'UPDATE workout_exercises SET "order" = "order" + ? WHERE "workoutId" = ? AND "order" >= ?',
           [inputs.length, workoutId, at],
@@ -255,6 +326,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
         // Its sets go with it through ON DELETE CASCADE.
         await db.run('DELETE FROM workout_exercises WHERE "id" = ?', [id]);
         await renumber(we.workoutId);
+        await groupOps.afterItemRemoved(we.workoutId, we);
       });
     },
 
@@ -265,12 +337,20 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
         orderedIds,
         'orderedIds',
       );
+      assertReorderKeepsGroups(await exercisesOf(workoutId), await groupsOf(workoutId), orderedIds);
       await inTransaction(db, async () => {
         for (const [order, id] of orderedIds.entries()) {
           await db.run('UPDATE workout_exercises SET "order" = ? WHERE "id" = ?', [order, id]);
         }
       });
     },
+
+    createWorkoutGroup: (workoutId, workoutExerciseIds, rests) =>
+      groupOps.create(workoutId, workoutExerciseIds, rests),
+    updateWorkoutGroup: (groupId, patch) => groupOps.update(groupId, patch),
+    addToWorkoutGroup: (groupId, workoutExerciseIds) => groupOps.addTo(groupId, workoutExerciseIds),
+    removeFromWorkoutGroup: (workoutExerciseId) => groupOps.removeFrom(workoutExerciseId),
+    deleteWorkoutGroup: (groupId) => groupOps.remove(groupId),
 
     async addSet(workoutExerciseId) {
       await getWorkoutExercise(workoutExerciseId);

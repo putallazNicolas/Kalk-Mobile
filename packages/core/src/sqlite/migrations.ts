@@ -152,6 +152,18 @@ async function applySeedV4(db: SqlDriver): Promise<void> {
 }
 
 /**
+ * v5 (contracts "Superseries"): groups of exercises.
+ *
+ * Design (nothing existing is rewritten: two new tables and two nullable columns, so every
+ * exercise reads as ungrouped):
+ * - `planned_groups` and `workout_groups`: the rests and a `deletedAt` tombstone (V2 sync). Only
+ *   `workout_groups` references its parent (a discarded workout takes its groups with it);
+ *   `planned_groups.dayId` has no foreign key so a deleted day or routine can leave tombstones.
+ * - `planned_exercises` and `workout_exercises`: ADD `groupId` (NULL), the membership.
+ * - `workouts`: ADD `planGroupsSnapshot` (JSON, NULL: workouts started before v5 have none).
+ */
+
+/**
  * Schema history. Never edit an applied migration: append a new one.
  * Conventions: booleans are INTEGER 0/1, optional values are NULL, timestamps are ISO TEXT,
  * weights are REAL kilograms. Column names match entity property names (quoted).
@@ -292,6 +304,35 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE workout_exercises ADD COLUMN "plannedSetDurations" TEXT`,
       `ALTER TABLE workout_sets ADD COLUMN "durationSeconds" INTEGER`,
       applySeedV4,
+    ],
+  },
+  {
+    version: 5,
+    up: [
+      `CREATE TABLE planned_groups (
+        "id" TEXT PRIMARY KEY NOT NULL,
+        "dayId" TEXT NOT NULL,
+        "restBetweenExercisesSeconds" INTEGER NOT NULL,
+        "restBetweenRoundsSeconds" INTEGER NOT NULL,
+        "createdAt" TEXT NOT NULL,
+        "updatedAt" TEXT NOT NULL,
+        "deletedAt" TEXT
+      )`,
+      `CREATE TABLE workout_groups (
+        "id" TEXT PRIMARY KEY NOT NULL,
+        "workoutId" TEXT NOT NULL REFERENCES workouts("id") ON DELETE CASCADE,
+        "plannedGroupId" TEXT,
+        "restBetweenExercisesSeconds" INTEGER NOT NULL,
+        "restBetweenRoundsSeconds" INTEGER NOT NULL,
+        "createdAt" TEXT NOT NULL,
+        "updatedAt" TEXT NOT NULL,
+        "deletedAt" TEXT
+      )`,
+      `CREATE INDEX idx_planned_groups_day ON planned_groups("dayId")`,
+      `CREATE INDEX idx_workout_groups_workout ON workout_groups("workoutId")`,
+      `ALTER TABLE planned_exercises ADD COLUMN "groupId" TEXT`,
+      `ALTER TABLE workout_exercises ADD COLUMN "groupId" TEXT`,
+      `ALTER TABLE workouts ADD COLUMN "planGroupsSnapshot" TEXT`,
     ],
   },
 ];

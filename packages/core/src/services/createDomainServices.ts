@@ -9,14 +9,17 @@ import {
   type DeletionImpactRecord,
   type Exercise,
   type ExerciseProgressPoint,
+  type GroupRests,
   type ID,
   type NewWorkoutExerciseInput,
+  type NewWorkoutGroupInput,
   type PersonalRecord,
   type PlanChanges,
   type PlannedSet,
   type PreviousPerformance,
   type RecentExercise,
   type RepeatableFreeWorkout,
+  type RoutineDayDetail,
   type TrackingType,
   type WeeklyStat,
   type WorkoutDetail,
@@ -25,7 +28,9 @@ import {
   type WorkoutSet,
   type WorkoutSummary,
   type WorkoutSummaryExercise,
+  type WorkoutSummaryGroup,
 } from '../contracts';
+import { groupLabels } from '../groups';
 import { summarizePlannedSets } from '../plan';
 import { trackingFields } from '../rules';
 import { convertPlannedSets, repsListToDurations, repsToSeconds } from '../trackingConversion';
@@ -36,7 +41,13 @@ import {
   withoutDeletedWorkouts,
 } from './dataExport';
 import { freeWorkoutName } from './muscleRegions';
-import { dayMatchesSnapshot, diffPlan, hasChanges, planChangeItems } from './planChanges';
+import {
+  dayMatchesSnapshot,
+  diffPlan,
+  hasChanges,
+  planChangeItems,
+  type GroupPlanDiff,
+} from './planChanges';
 import {
   bestSetOf,
   bestTimeSetOf,
@@ -49,6 +60,10 @@ import {
   volumeOf,
   weekStartOf,
 } from './stats';
+
+const sameGroupRests = (a: GroupRests, b: GroupRests): boolean =>
+  a.restBetweenExercisesSeconds === b.restBetweenExercisesSeconds &&
+  a.restBetweenRoundsSeconds === b.restBetweenRoundsSeconds;
 
 /** "3 × 10" when every set is the same, "10 · 8 · 6" otherwise. */
 function summarizeList(plannedSets: PlannedSet[]): string {
@@ -273,10 +288,12 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     if (workout.planChangeDecision) {
       return { status: 'decided', dayName, items: [], decision: workout.planChangeDecision };
     }
-    const diff = diffPlan(workout, snapshot);
+    const diff = diffPlan(workout, snapshot, workout.planGroupsSnapshot);
     if (!hasChanges(diff)) return { status: 'none', dayName, items: [] };
     const day = workout.dayId ? await repos.routines.getDay(workout.dayId) : null;
-    if (!dayMatchesSnapshot(day, snapshot)) return { status: 'routineChanged', dayName, items: [] };
+    if (!dayMatchesSnapshot(day, snapshot, workout.planGroupsSnapshot)) {
+      return { status: 'routineChanged', dayName, items: [] };
+    }
     const catalog = await exerciseCatalog([
       ...workout.exercises.map((e) => e.exerciseId),
       ...snapshot.map((i) => i.exerciseId),
@@ -286,6 +303,65 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       dayName,
       items: planChangeItems(diff, (id) => catalog.get(id)?.name ?? ''),
     };
+  };
+
+  /**
+   * Leaves the day's groups as the workout ended (S8 §3, SS-5a), after its exercises were added,
+   * removed and resized. A group whose members changed is ungrouped and regrouped under the same
+   * id (restore), so the plan keeps a stable id; the final reorder then puts it all in place.
+   */
+  const reconcileGroups = async (
+    dayId: ID,
+    groups: GroupPlanDiff,
+    newIdOf: Map<ID, ID | undefined>,
+  ): Promise<void> => {
+    const targets = groups.targets
+      .map((t) => ({
+        plannedGroupId: t.plannedGroupId,
+        rests: t.rests,
+        ids: t.members.flatMap(
+          (m) => m.plannedExerciseId ?? newIdOf.get(m.workoutExerciseId) ?? [],
+        ),
+      }))
+      .filter((t) => t.ids.length >= 2);
+    const key = (ids: ID[]): string => [...ids].sort().join('|');
+    const membersOf = (day: RoutineDayDetail, groupId: ID): ID[] =>
+      day.exercises.filter((p) => p.groupId === groupId).map((p) => p.id);
+
+    // 1. Ungroup every group that disappeared or whose members changed.
+    const before = await repos.routines.getDay(dayId);
+    if (!before) throw new NotFoundError('RoutineDay', dayId);
+    for (const group of before.groups) {
+      const target = targets.find((t) => t.plannedGroupId === group.id);
+      if (!target || key(target.ids) !== key(membersOf(before, group.id))) {
+        await repos.routines.deletePlannedGroup(group.id);
+      }
+    }
+    // 2. Regroup (or create) the targets, and set their rests.
+    const after = await repos.routines.getDay(dayId);
+    if (!after) throw new NotFoundError('RoutineDay', dayId);
+    for (const target of targets) {
+      const same = after.groups.find((g) => g.id === target.plannedGroupId);
+      if (same) {
+        if (!sameGroupRests(same, target.rests)) {
+          await repos.routines.updatePlannedGroup(same.id, target.rests);
+        }
+        continue;
+      }
+      let id: ID | undefined;
+      if (target.plannedGroupId !== undefined) {
+        try {
+          id = (await repos.routines.restorePlannedGroup(target.plannedGroupId, target.ids)).id;
+        } catch (error) {
+          if (!(error instanceof NotFoundError)) throw error;
+        }
+      }
+      if (id === undefined) {
+        id = (await repos.routines.createPlannedGroup(dayId, target.ids, target.rests)).id;
+      } else {
+        await repos.routines.updatePlannedGroup(id, target.rests);
+      }
+    }
   };
 
   const workoutEnd = (w: { startedAt: string; finishedAt?: string }): string =>
@@ -300,12 +376,19 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       }
       const exercises: NewWorkoutExerciseInput[] = [];
       const catalog = await exerciseCatalog(day.exercises.map((p) => p.exerciseId));
+      const groups: NewWorkoutGroupInput[] = day.groups.map((g) => ({
+        plannedGroupId: g.id,
+        restBetweenExercisesSeconds: g.restBetweenExercisesSeconds,
+        restBetweenRoundsSeconds: g.restBetweenRoundsSeconds,
+      }));
       for (const planned of day.exercises) {
+        const groupIndex = day.groups.findIndex((g) => g.id === planned.groupId);
         const plannedSetReps = planned.plannedSets.map((set) => set.reps);
         const timed = catalog.get(planned.exerciseId)?.trackingType === 'time';
         exercises.push({
           exerciseId: planned.exerciseId,
           plannedExerciseId: planned.id,
+          ...(groupIndex >= 0 ? { groupIndex } : {}),
           plannedSets: plannedSetReps.length,
           plannedReps: summarizePlannedSets(planned),
           plannedSetReps,
@@ -332,6 +415,13 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           order: p.order,
           sets: p.plannedSets.length,
         })),
+        planGroupsSnapshot: day.groups.map((g) => ({
+          plannedGroupId: g.id,
+          memberIds: day.exercises.filter((p) => p.groupId === g.id).map((p) => p.id),
+          restBetweenExercisesSeconds: g.restBetweenExercisesSeconds,
+          restBetweenRoundsSeconds: g.restBetweenRoundsSeconds,
+        })),
+        groups,
         startedAt: nowIso(),
         exercises,
       });
@@ -530,7 +620,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const workout = await requireWorkout(workoutId);
       const day = workout.dayId ? await repos.routines.getDay(workout.dayId) : null;
       if (!day) throw new NotFoundError('RoutineDay', workout.dayId ?? '');
-      const diff = diffPlan(workout, workout.planSnapshot ?? []);
+      const diff = diffPlan(workout, workout.planSnapshot ?? [], workout.planGroupsSnapshot);
       const plannedById = new Map(day.exercises.map((p) => [p.id, p]));
 
       // Not one transaction: services only see the repositories (see DECISIONS). The day keeps
@@ -563,6 +653,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         await repos.routines.deletePlannedExercise(removed.plannedExerciseId);
       }
       const newIdOf = new Map(diff.added.map((a, i) => [a.workoutExerciseId, created[i]?.id]));
+      await reconcileGroups(day.id, diff.groups, newIdOf);
       await repos.routines.reorderPlannedExercises(
         day.id,
         diff.finalOrder.flatMap((f) => {
@@ -606,10 +697,12 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
     async getWorkoutSummary(workoutId): Promise<WorkoutSummary> {
       const detail = await requireWorkout(workoutId);
-      const { exercises: workoutExercises, ...workout } = detail;
+      const { exercises: workoutExercises, groups: workoutGroups, ...workout } = detail;
       const sets = allSets(detail);
       const catalog = await exerciseCatalog(workoutExercises.map((e) => e.exerciseId));
 
+      const labels = groupLabels(workoutExercises, workoutGroups);
+      const labelOf = new Map(labels.flatMap((l) => Object.entries(l.memberLabels)));
       const exercises: WorkoutSummaryExercise[] = workoutExercises.map((we) => {
         const bestSet = bestSetOf(we.sets);
         const bestTimeSet = bestTimeSetOf(we.sets, catalog.get(we.exerciseId)?.usesLoad === true);
@@ -624,8 +717,23 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           ...(bestSet ? { bestSet } : {}),
           ...(bestTimeSet ? { bestTimeSet } : {}),
           durationSecondsTotal: timedSecondsOf(we.sets),
+          ...(we.groupId !== undefined
+            ? { groupId: we.groupId, groupLabel: labelOf.get(we.id) ?? '' }
+            : {}),
         };
       });
+      const summaryGroups: WorkoutSummaryGroup[] = labels.map((l) => ({
+        groupId: l.groupId,
+        letter: l.letter,
+        kind: l.kind,
+        roundsDone: Math.max(
+          0,
+          ...workoutExercises
+            .filter((we) => we.groupId === l.groupId)
+            .map((we) => completedSets(we.sets).length),
+        ),
+        workoutExerciseIds: l.memberIds,
+      }));
 
       const personalRecords = await personalRecordsOf(detail, catalog);
 
@@ -638,6 +746,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         timedSecondsTotal: timedSecondsOf(sets),
         exerciseCount: exercises.filter((e) => e.completedSets > 0).length,
         exercises,
+        groups: summaryGroups,
         personalRecords,
       };
     },

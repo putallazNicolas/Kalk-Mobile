@@ -152,10 +152,43 @@ export interface PlannedSet {
 //   | { kind: 'pct1rm'; value: number }
 //   | { kind: 'rpe'; value: number };
 
+// ---------------------------------------------------------------------------
+// Groups: supersets and circuits (design/S8, contracts v5)
+// ---------------------------------------------------------------------------
+
+/** UI limit of members per group (S8 §1); no technical limit beyond it. A group needs 2+. */
+export const MIN_GROUP_SIZE = 2;
+export const MAX_GROUP_SIZE = 6;
+/** Rests of a new group (S8 §1). Both 0..MAX_REST_SECONDS, step REST_STEP_SECONDS; 0 = no rest. */
+export const DEFAULT_REST_BETWEEN_EXERCISES_SECONDS = 60;
+export const DEFAULT_REST_BETWEEN_ROUNDS_SECONDS = 180;
+
+/**
+ * A group of planned exercises of one day, done round by round (A1, A2, …, An, back to A1).
+ * "SUPERSERIE" with 2 members, "CIRCUITO" with 3+ (derived, never stored). Membership lives on
+ * each PlannedExercise (`groupId`), members are always contiguous in `order`, and letters/numbers
+ * (A1, B2…) are computed from the day order. While grouped, the members' own `restSeconds` is
+ * ignored. V2 sync: ids are client UUIDs; deleting sets `deletedAt` (tombstone, never purged).
+ */
+export interface PlannedGroup {
+  id: ID;
+  dayId: ID;
+  /** After each member that is not the last of the round. */
+  restBetweenExercisesSeconds: number;
+  /** After the last member of a round (and after the whole group). */
+  restBetweenRoundsSeconds: number;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+  /** Tombstone (ungrouped or dissolved). Every read ignores deleted groups. */
+  deletedAt?: ISODateString;
+}
+
 export interface PlannedExercise {
   id: ID;
   dayId: ID;
   exerciseId: ID;
+  /** The PlannedGroup it belongs to (v5); undefined = not grouped. */
+  groupId?: ID;
   /** 0-based position inside the day. Contiguous after any mutation. */
   order: number;
   repsMode: RepsMode;
@@ -191,6 +224,15 @@ export interface PlanSnapshotItem {
   sets: number;
 }
 
+/** One planned group as it was when a routine workout started (S8 §4). */
+export interface PlanGroupSnapshotItem {
+  plannedGroupId: ID;
+  /** PlannedExercise ids, in order (A1, A2…). */
+  memberIds: ID[];
+  restBetweenExercisesSeconds: number;
+  restBetweenRoundsSeconds: number;
+}
+
 export const PLAN_CHANGE_DECISIONS = ['applied', 'kept'] as const;
 /** What the user chose on the "Actualizar <día>" card of the summary. */
 export type PlanChangeDecision = (typeof PLAN_CHANGE_DECISIONS)[number];
@@ -219,6 +261,11 @@ export interface Workout extends Owned {
   /** Set once the user answered the "Actualizar <día>" card (never asked again). */
   planChangeDecision?: PlanChangeDecision;
   /**
+   * v5: the day's groups when the routine workout started (S8 §4), next to planSnapshot, for the
+   * "Actualizar <día>" diff. Undefined for free workouts and workouts started before v5.
+   */
+  planGroupsSnapshot?: PlanGroupSnapshotItem[];
+  /**
    * Soft delete (design/S6 "Deshacer"). Deleted workouts are kept as tombstones (V2 sync) and
    * every read filters them out: they never count for history, records or stats.
    */
@@ -229,10 +276,29 @@ export const WORKOUT_ITEM_ORIGINS = ['planned', 'added'] as const;
 /** "planned": came from the routine when the workout started. "added": added during it. */
 export type WorkoutItemOrigin = (typeof WORKOUT_ITEM_ORIGINS)[number];
 
+/**
+ * A group of a workout (S8 §4): copied from the PlannedGroup when the workout starts, or built
+ * during it ("Agrupar con…", `plannedGroupId` undefined). Same rules as PlannedGroup (2+ members,
+ * contiguous, membership on WorkoutExercise.groupId, tombstone on delete).
+ */
+export interface WorkoutGroup {
+  id: ID;
+  workoutId: ID;
+  /** The PlannedGroup it was copied from; undefined = built during the workout. */
+  plannedGroupId?: ID;
+  restBetweenExercisesSeconds: number;
+  restBetweenRoundsSeconds: number;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+  deletedAt?: ISODateString;
+}
+
 export interface WorkoutExercise {
   id: ID;
   workoutId: ID;
   exerciseId: ID;
+  /** The WorkoutGroup it belongs to (v5); undefined = not grouped. The round of a set is its setIndex. */
+  groupId?: ID;
   /** 0-based position inside the workout. Contiguous; editable during the workout. */
   order: number;
   /** "added" shows the AGREGADO tag. Free workouts: every exercise is "added". */

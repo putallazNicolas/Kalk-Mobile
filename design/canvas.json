@@ -2,6 +2,48 @@
   "v": 3,
   "attachments": {},
   "boards": {
+    "SS1-Armar.dc.html": {
+      "h": 1650,
+      "page": "superseries",
+      "title": "SS1 · Superseries en Armar día · aprobado 29 nov",
+      "w": 2300,
+      "x": 0,
+      "y": 0
+    },
+    "SS2-Entrenando.dc.html": {
+      "h": 3250,
+      "page": "superseries",
+      "title": "SS2 · Superserie en Entrenando: banco + búlgaras, 3 vueltas · aprobado 29 nov (planilla)",
+      "w": 2300,
+      "x": 0,
+      "y": 1770
+    },
+    "SS3-Sobre-la-marcha.dc.html": {
+      "h": 1650,
+      "page": "superseries",
+      "title": "SS3 · Agrupar sobre la marcha · aprobado 29 nov",
+      "w": 2300,
+      "x": 0,
+      "y": 5140
+    },
+    "SS4-Prototipo-Superserie.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "page": "superseries",
+      "radius": 44,
+      "title": "SS4 · Prototipo: superserie en Entrenando",
+      "w": 393,
+      "x": 2380,
+      "y": 0
+    },
+    "S8-Notas-Superseries.dc.html": {
+      "h": 4200,
+      "page": "superseries",
+      "title": "S8 · Notas de superseries (aprobado 29 nov)",
+      "w": 1100,
+      "x": 2380,
+      "y": 972
+    },
     "A-Ficha.dc.html": {
       "h": 640,
       "page": "direcciones",
@@ -533,7 +575,12 @@
     "G1-Agregar-en-el-gym.dc.html",
     "G2-Ejercicios-por-tiempo.dc.html",
     "G3-Prototipo-Gym.dc.html",
-    "S7-Notas-Gym.dc.html"
+    "S7-Notas-Gym.dc.html",
+    "SS1-Armar.dc.html",
+    "SS2-Entrenando.dc.html",
+    "SS3-Sobre-la-marcha.dc.html",
+    "SS4-Prototipo-Superserie.dc.html",
+    "S8-Notas-Superseries.dc.html"
   ],
   "pages": [
     {
@@ -563,6 +610,10 @@
     {
       "id": "en-el-gym",
       "name": "En el gym"
+    },
+    {
+      "id": "superseries",
+      "name": "Superseries"
     }
   ],
   "title": "Gym App Rediseño"

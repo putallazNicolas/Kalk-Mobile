@@ -3,6 +3,10 @@ import {
   EQUIPMENT,
   EXPORT_FORMAT,
   EXPORT_VERSION,
+  MAX_GROUP_SIZE,
+  MAX_REST_SECONDS,
+  MIN_GROUP_SIZE,
+  REST_STEP_SECONDS,
   MUSCLE_GROUPS,
   PLAN_CHANGE_DECISIONS,
   REST_NOTIFICATION_STATES,
@@ -15,9 +19,12 @@ import {
   type Exercise,
   type ExportPayload,
   type ImportResult,
+  type PlanGroupSnapshotItem,
   type PlanSnapshotItem,
+  type PlannedGroup,
   type Settings,
   type TrackingType,
+  type WorkoutGroup,
   type WorkoutSet,
 } from '../contracts';
 import { buildSeedExercises } from '../memory';
@@ -191,6 +198,125 @@ function readPlanSnapshot(value: unknown): PlanSnapshotItem[] | undefined {
   });
 }
 
+function readPlanGroupsSnapshot(value: unknown): PlanGroupSnapshotItem[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new ValidationError('must be an array');
+  return value.map((raw: unknown, i) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ValidationError(`[${i}]: must be an object`);
+    }
+    const r = new RowReader(raw as Row, `[${i}]`);
+    const memberIds = r.raw('memberIds');
+    if (!Array.isArray(memberIds) || memberIds.some((id) => typeof id !== 'string')) {
+      throw new ValidationError(`[${i}].memberIds: must be an array of strings`);
+    }
+    return {
+      plannedGroupId: r.string('plannedGroupId'),
+      memberIds: memberIds as string[],
+      restBetweenExercisesSeconds: r.int('restBetweenExercisesSeconds', 0),
+      restBetweenRoundsSeconds: r.int('restBetweenRoundsSeconds', 0),
+    };
+  });
+}
+
+/** Group rests as stored: whole seconds, 0..MAX_REST_SECONDS in REST_STEP_SECONDS steps. */
+function readGroupRest(r: RowReader, field: string): number {
+  const v = r.raw(field);
+  try {
+    return assertRestSeconds(v) ?? r.int(field, 0);
+  } catch {
+    throw new SkippedRow(
+      `${field} must be 0..${MAX_REST_SECONDS} in steps of ${REST_STEP_SECONDS}`,
+    );
+  }
+}
+
+interface GroupedItem {
+  id: string;
+  groupId?: string;
+  order: number;
+}
+
+/**
+ * S8 §5: a group must exist, have 2..MAX_GROUP_SIZE members of its own day/workout and its members
+ * must be contiguous. Anything else is ungrouped and reported (never an abort): the members lose
+ * their `groupId` and the group row is dropped. Deleted groups (tombstones) are kept when their
+ * parent is still there; nobody references them.
+ */
+function sanitizeGroups<G extends { id: string; deletedAt?: string }, I extends GroupedItem>(
+  options: {
+    kind: 'planned' | 'workout';
+    groups: G[];
+    items: I[];
+    parentOfGroup: (g: G) => string;
+    parentOfItem: (i: I) => string;
+    parents: Set<string>;
+    itemTable: string;
+  },
+  skipped: string[],
+): { groups: G[]; items: I[] } {
+  const { groups, items, parentOfGroup, parentOfItem, parents } = options;
+  const byGroup = new Map<string, I[]>();
+  for (const item of items) {
+    if (item.groupId !== undefined) {
+      byGroup.set(item.groupId, [...(byGroup.get(item.groupId) ?? []), item]);
+    }
+  }
+  const ordered = new Map<string, I[]>();
+  for (const item of items) {
+    const parent = parentOfItem(item);
+    ordered.set(parent, [...(ordered.get(parent) ?? []), item]);
+  }
+  for (const list of ordered.values()) list.sort((a, b) => a.order - b.order);
+
+  const kept: G[] = [];
+  const ungroup = new Set<string>();
+  const known = new Set<string>();
+  groups.forEach((group, index) => {
+    known.add(group.id);
+    const where = `${options.kind}Groups[${index}]`;
+    const parent = parentOfGroup(group);
+    const members = byGroup.get(group.id) ?? [];
+    if (group.deletedAt !== undefined) {
+      // A tombstone is kept for sync, but nothing may still point at it.
+      for (const m of members) ungroup.add(m.id);
+      if (parents.has(parent)) kept.push(group);
+      return;
+    }
+    let problem: string | undefined;
+    if (!parents.has(parent))
+      problem = `its ${options.kind === 'planned' ? 'day' : 'workout'} does not exist`;
+    else if (members.length < MIN_GROUP_SIZE) problem = 'it has fewer than 2 members';
+    else if (members.length > MAX_GROUP_SIZE)
+      problem = `it has more than ${MAX_GROUP_SIZE} members`;
+    else if (members.some((m) => parentOfItem(m) !== parent)) {
+      problem = 'its members belong to another day or workout';
+    } else {
+      const siblings = ordered.get(parent) ?? [];
+      const at = members.map((m) => siblings.indexOf(m)).sort((a, b) => a - b);
+      if (at.some((p, i) => i > 0 && p !== (at[i - 1] ?? 0) + 1)) {
+        problem = 'its members are not contiguous';
+      }
+    }
+    if (problem) {
+      skipped.push(`${where}: group ungrouped, ${problem}`);
+      for (const m of members) ungroup.add(m.id);
+      return;
+    }
+    kept.push(group);
+  });
+
+  const cleanItems = items.map((item) => {
+    if (item.groupId === undefined) return item;
+    if (!known.has(item.groupId)) {
+      skipped.push(`${options.itemTable}: exercise ${item.id} ungrouped, its group does not exist`);
+      return clean({ ...item, groupId: undefined });
+    }
+    return ungroup.has(item.id) ? clean({ ...item, groupId: undefined }) : item;
+  });
+  return { groups: kept, items: cleanItems };
+}
+
 /** Renumbers `setIndex` 0..n-1 per workout exercise following the current index order. */
 function closeSetIndexGaps(sets: WorkoutSet[]): WorkoutSet[] {
   const indexes = new Map<string, number[]>();
@@ -351,6 +477,7 @@ export function validateSnapshotWithSkipped(
       id: r.string('id'),
       dayId: r.string('dayId'),
       exerciseId,
+      groupId: r.optString('groupId'),
       order: r.int('order', 0),
       ...r.nested('plannedSets', () =>
         normalizePlan(
@@ -366,6 +493,33 @@ export function validateSnapshotWithSkipped(
     return p;
   });
 
+  const plannedGroupRows = readTable(
+    { plannedGroups: data.plannedGroups ?? [] },
+    'plannedGroups',
+    (r) => ({
+      id: r.string('id'),
+      dayId: r.string('dayId'),
+      restBetweenExercisesSeconds: readGroupRest(r, 'restBetweenExercisesSeconds'),
+      restBetweenRoundsSeconds: readGroupRest(r, 'restBetweenRoundsSeconds'),
+      createdAt: r.iso('createdAt'),
+      updatedAt: r.iso('updatedAt'),
+      deletedAt: r.optIso('deletedAt'),
+    }),
+    skipped,
+  );
+  const plannedGrouped = sanitizeGroups<PlannedGroup, (typeof plannedExercises)[number]>(
+    {
+      kind: 'planned',
+      groups: plannedGroupRows,
+      items: plannedExercises,
+      parentOfGroup: (g) => g.dayId,
+      parentOfItem: (p) => p.dayId,
+      parents: dayIds,
+      itemTable: 'plannedExercises',
+    },
+    skipped,
+  );
+
   const workouts = readTable(data, 'workouts', (r) => {
     const routineId = r.optString('routineId');
     const dayId = r.optString('dayId');
@@ -380,6 +534,7 @@ export function validateSnapshotWithSkipped(
       finishedAt: r.optIso('finishedAt'),
       notes: r.optString('notes'),
       planSnapshot: r.nested('planSnapshot', readPlanSnapshot),
+      planGroupsSnapshot: r.nested('planGroupsSnapshot', readPlanGroupsSnapshot),
       planChangeDecision: r.optOneOf('planChangeDecision', PLAN_CHANGE_DECISIONS),
       deletedAt: r.optIso('deletedAt'),
       ownerId: r.string('ownerId'),
@@ -393,6 +548,7 @@ export function validateSnapshotWithSkipped(
       id: r.string('id'),
       workoutId: r.string('workoutId'),
       exerciseId: r.string('exerciseId'),
+      groupId: r.optString('groupId'),
       order: r.int('order', 0),
       origin: r.oneOf('origin', WORKOUT_ITEM_ORIGINS),
       plannedExerciseId: r.optString('plannedExerciseId'),
@@ -408,6 +564,33 @@ export function validateSnapshotWithSkipped(
     requireRef(exerciseIds, we.exerciseId, `workoutExercises[${i}]`, 'exerciseId', 'exercise');
     return we;
   });
+  const workoutGroupRows = readTable(
+    { workoutGroups: data.workoutGroups ?? [] },
+    'workoutGroups',
+    (r) => ({
+      id: r.string('id'),
+      workoutId: r.string('workoutId'),
+      plannedGroupId: r.optString('plannedGroupId'),
+      restBetweenExercisesSeconds: readGroupRest(r, 'restBetweenExercisesSeconds'),
+      restBetweenRoundsSeconds: readGroupRest(r, 'restBetweenRoundsSeconds'),
+      createdAt: r.iso('createdAt'),
+      updatedAt: r.iso('updatedAt'),
+      deletedAt: r.optIso('deletedAt'),
+    }),
+    skipped,
+  );
+  const workoutGrouped = sanitizeGroups<WorkoutGroup, (typeof workoutExercises)[number]>(
+    {
+      kind: 'workout',
+      groups: workoutGroupRows,
+      items: workoutExercises,
+      parentOfGroup: (g) => g.workoutId,
+      parentOfItem: (e) => e.workoutId,
+      parents: workoutIds,
+      itemTable: 'workoutExercises',
+    },
+    skipped,
+  );
   const workoutExerciseIds = new Set(workoutExercises.map((w) => w.id));
   const exerciseOfWorkoutExercise = new Map(workoutExercises.map((w) => [w.id, w.exerciseId]));
 
@@ -455,9 +638,11 @@ export function validateSnapshotWithSkipped(
       exercises,
       routines,
       routineDays,
-      plannedExercises,
+      plannedExercises: plannedGrouped.items,
+      plannedGroups: plannedGrouped.groups,
       workouts,
-      workoutExercises,
+      workoutExercises: workoutGrouped.items,
+      workoutGroups: workoutGrouped.groups,
       workoutSets,
       settings: readSettings(data.settings),
     },
@@ -481,7 +666,11 @@ export function withoutDeletedWorkouts(data: DataSnapshot): DataSnapshot {
   const workoutExercises = data.workoutExercises.filter((e) => workoutIds.has(e.workoutId));
   const exerciseIds = new Set(workoutExercises.map((e) => e.id));
   const workoutSets = data.workoutSets.filter((s) => exerciseIds.has(s.workoutExerciseId));
-  return { ...data, workouts, workoutExercises, workoutSets };
+  const workoutGroups = data.workoutGroups.filter((g) => workoutIds.has(g.workoutId));
+  // Tombstones of deleted days stay on the device too: the file has no day for them.
+  const dayIds = new Set(data.routineDays.map((d) => d.id));
+  const plannedGroups = data.plannedGroups.filter((g) => dayIds.has(g.dayId));
+  return { ...data, workouts, workoutExercises, workoutSets, workoutGroups, plannedGroups };
 }
 
 export function buildExportPayload(

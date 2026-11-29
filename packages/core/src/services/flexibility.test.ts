@@ -693,7 +693,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
   });
 
   describe('export', () => {
-    it('exports version 4 without soft-deleted workouts, exercises or sets', async () => {
+    it('exports version 5 without soft-deleted workouts, exercises or sets', async () => {
       const ctx = await setup();
       const fx = await routineFixture(ctx);
       const done = async () => {
@@ -709,7 +709,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       await ctx.repos.workouts.softDelete(gone);
 
       const payload = await ctx.services.exportAllData();
-      expect(payload.version).toBe(4);
+      expect(payload.version).toBe(5);
       expect(payload.data.workouts.map((w) => w.id)).toEqual([keep]);
       expect(new Set(payload.data.workoutExercises.map((e) => e.workoutId))).toEqual(
         new Set([keep]),

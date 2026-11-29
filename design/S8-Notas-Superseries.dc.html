@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas de superseries</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+pre,code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+code{color:#F4F4F2;font-size:12.5px}
+</style>
+</helmet>
+<div style="width:1100px;height:4200px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S8 · SUPERSERIES Y GRUPOS · PARA EL DESARROLLADOR · APROBADO 29 NOV</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas de superseries</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en SS1, SS2 y SS3, prototipo en SS4. Se apoya en S1 a S7.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 29 NOV 2026</span><b style="color:#F4F4F2">SS-1a · SS-2a · SS-3c (planilla) · SS-4a · SS-5a</b>, con un tope de 6 ejercicios por grupo. Es lo que se implementa. La vista en Entrenando es la <b style="color:#F4F4F2">planilla (c)</b> de SS2: las vistas (a), (b) y (d) quedan descartadas. El prototipo SS4 muestra la lógica del foco y de los descansos con la vista (a): la lógica vale, el dibujo es el de SS2 (c).</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">1 · DECISIONES (ELEGIDAS EL 29 NOV)</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">SS-1</b><b>Qué es un grupo</b><span style="color:#C9C9CC">(a) una sola cosa con 2 o más ejercicios: el nombre (SUPERSERIE / CIRCUITO) sale de la cantidad · (b) dos tipos con reglas distintas</span><span><b style="color:#FF5B1F">(a)</b> Una regla, dos nombres.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">SS-2</b><b>Distinta cantidad de series</b><span style="color:#C9C9CC">(a) las vueltas son las del que más tiene, y el que tiene menos se saltea al final · (b) obligar a que todos tengan las mismas</span><span><b style="color:#FF5B1F">(a)</b> No obliga a planificar raro.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">SS-3</b><b>Vista en Entrenando</b><span style="color:#C9C9CC">(a) una card por grupo, ordenada por vuelta · (b) una card por ejercicio dentro de un marco · (c) planilla: ejercicios × vueltas, con un panel de carga · (d) paso a paso, solo lo que toca (rompe «todas las series visibles»)</span><span><b style="color:#FF5B1F">(c)</b> Entra en una pantalla aunque sean 4 o 5 ejercicios. (a) queda como segunda opción.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">SS-4</b><b>Agrupar en Armar día</b><span style="color:#C9C9CC">(a) botón «Agrupar», elegir 2 o más · (b) «Agrupar con el siguiente» en el ⋯ · (c) arrastrar</span><span><b style="color:#FF5B1F">(a)</b> Igual de fácil para 2 que para 5. Sin librerías.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">SS-5</b><b>Grupo armado en el gym</b><span style="color:#C9C9CC">(a) se ofrece en «Actualizar &lt;día&gt;» como un cambio más · (b) solo se arman en Armar día</span><span><b style="color:#FF5B1F">(a)</b> Mismo criterio que S6.</span></div>
+    </div>
+    <span style="font-size:13px;color:#9A9A9F">Sin decisión: tope de 6 ejercicios por grupo en la interfaz (sin límite técnico). Se puede mezclar reps y tiempo en un grupo. Los descansos arrancan en 1:00 entre ejercicios y 3:00 entre vueltas. Los récords siguen siendo por ejercicio.</span>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">2 · REGLAS DEL GRUPO</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Orden de ejecución.</b> Vuelta por vuelta: A1, A2, …, An y vuelve a A1. La cantidad de vueltas es la cantidad de series del que más tiene. En una vuelta, el ejercicio que ya no tiene series se saltea.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Descansos.</b> Después de cada miembro que no es el último de la vuelta: <code>restBetweenExercises</code>. Después del último de la vuelta: <code>restBetweenRounds</code>. Al terminar el grupo, también <code>restBetweenRounds</code>. «0:00» = sin descanso, el foco pasa directo. El <code>restSeconds</code> de cada ejercicio se ignora mientras está agrupado.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Letras.</b> A, B, C… por orden de los grupos en el día. Números por orden dentro del grupo (A1, A2). Se calculan, no se guardan. Nombre: SUPERSERIE si son 2, CIRCUITO si son 3 o más.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Mínimo dos.</b> Un grupo que queda con un solo ejercicio (porque se sacó o se quitó otro) se disuelve solo, y ese ejercicio vuelve a usar su descanso.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Contiguos.</b> Los miembros van siempre seguidos en <code>order</code>. Al agrupar ejercicios separados, se juntan en la posición del primero. ↑/↓ sobre el grupo mueve el bloque entero; dentro del grupo, ↑/↓ cambia el orden A1/A2.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Flujo cerrado (S3, S6).</b> El check, el avance automático y el colapso siguen igual: «siguiente» es el siguiente paso en el orden de ejecución, no el siguiente ejercicio de la lista. Todas las series quedan visibles en la planilla. Los ejercicios por tiempo (S7) muestran m:ss en sus celdas, y el panel de carga usa el cronómetro de S7.</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">3 · COMPONENTES NUEVOS O QUE CAMBIAN</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>COMPONENTE</span><span>ESTADO</span><span>QUÉ HACE</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupSelectMode</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">En Armar día, el botón «Agrupar» del header muestra checkboxes en las filas y una barra abajo con «Agrupar (n)», que se habilita con 2 o más. «Cancelar» sale del modo.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>PlannedGroupBox</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Marco con borde de 1,5 en <code>borderStrong</code> y radio 16. Arriba: ícono de enlace, «SUPERSERIE A», chip con los descansos («1:00 · 3:00», abre la hoja del grupo), ⋯ (Agregar al grupo · Desagrupar) y ↑/↓ del bloque. Las filas de adentro llevan la letra A1/A2 y no muestran descanso propio.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupSheet</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Hoja con dos <code>RestPicker</code> de S4 («Entre ejercicios» y «Entre vueltas»), con presets propios: 0:00 · 0:30 · 1:00 · 1:30 y 1:30 · 2:00 · 3:00 · 4:00. «Desagrupar» va abajo, en <code>danger</code>, con «Deshacer».</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupBadge</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Letra y número en Barlow Condensed 800 de 16 pt, en una caja de 34 × 26 con radio 7. Estados: neutro, pendiente, en foco (<code>accentMuted</code> + <code>accent</code>) y hecho (verde). Reemplaza al número de serie dentro del grupo.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupTable (Entrenando)</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">La card del grupo en curso, como <b style="color:#F4F4F2">planilla</b> (opción c).<br>• Arriba: «SUPERSERIE A · VUELTA 2 DE 3», el nombre corto, el chip de descansos (36 pt, 12 pt de margen a los costados) y ⋯.<br>• Grilla: una primera columna de 92 pt con la letra y el nombre corto, y una columna por vuelta (V1…Vn), con celdas de 44 pt y radio 8. Verde (<code>successMuted</code>): lo hecho hoy, con su valor. Naranja (borde de 2 en <code>accent</code>): lo que toca. Borde <code>#2A2A2E</code> y texto <code>textDisabled</code>: lo de la última vez, que ✓ confirma. Abajo va la leyenda «Hoy» / «La última vez (✓ lo confirma)».<br>• Hasta 5 vueltas entran en el ancho. Con más, la grilla se desplaza en horizontal dentro de la card, siempre con la vuelta en curso a la vista.<br>• <b style="color:#F4F4F2">Panel de carga</b> debajo de la grilla: «AHORA · A1 · PRESS BANCA · V2» y «ant.» a la derecha, inputs KG y REPS de 56 pt (o TIEMPO con ▶ si el ejercicio es por tiempo, S7) y un ✓ de 56 pt. Tocar una celda hecha la abre en el panel para corregirla.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupDoneRow</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">El colapso del grupo: fila verde de 64 pt con «SUPERSERIE A · 3 VUELTAS» y el mejor de cada miembro. Igual que el colapso de un ejercicio (S3).</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>RestTimer</b><span style="color:#FF5B1F">Cambia</span><span style="color:#C9C9CC">Usa el <code>reason</code> de S7: <code>'exercise'</code> (label «DESCANSO · ENTRE EJERCICIOS») o <code>'round'</code> («DESCANSO · ENTRE VUELTAS»). Suma una segunda línea: «Sigue: A2 · Sentadilla búlgara». La altura pasa de 68 a 72 pt.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupWithSheet</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">«Agrupar con…» en el ⋯ de un ejercicio en Entrenando: ejercicios del entreno que no empezaste (selección múltiple) o «Uno nuevo», que abre la <code>QuickAddSheet</code> de S7. Muestra los descansos y lleva «Agrupar». También existen «Agregar al grupo» y «Sacar del grupo» desde el ⋯ del grupo.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>PlanChangesCard</b><span style="color:#FF5B1F">Cambia</span><span style="color:#C9C9CC">Suma líneas: «+ Superserie: Press banca + Búlgaras, 1:00 · 3:00», «− Superserie A desarmada», «Superserie A: descansos 1:00 → 0:30».</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>Resumen · mejor serie</b><span style="color:#FF5B1F">Cambia</span><span style="color:#C9C9CC">Los miembros de un grupo quedan juntos bajo un subtítulo («SUPERSERIE A · 3 VUELTAS»), con sus letras. Los récords siguen siendo por ejercicio. Progreso no cambia.</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">4 · DATOS NUEVOS</span>
+      <span style="font-size:13px;color:#9A9A9F">Referencia: <code>packages/core/src/contracts/entities.ts</code>. Los cambia el orquestador.</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Planificado</b><br>• Entidad nueva <code>PlannedGroup</code>: <code>id</code>, <code>dayId</code>, <code>restBetweenExercisesSeconds</code>, <code>restBetweenRoundsSeconds</code>, <code>updatedAt</code>.<br>• <code>PlannedExercise.groupId?: ID | null</code>. El orden dentro del grupo sale de <code>order</code>, porque los miembros van seguidos. No hace falta un campo aparte.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">En el entreno</b><br>• Entidad nueva <code>WorkoutGroup</code>: <code>id</code>, <code>workoutId</code>, <code>plannedGroupId?: ID | null</code> (<code>null</code> = armado en el momento), los dos descansos y <code>updatedAt</code>. Se copia al empezar, como el resto del snapshot.<br>• <code>WorkoutExercise.groupId?: ID | null</code>.<br>• <code>WorkoutSet</code> no cambia. La vuelta de una serie es su índice dentro del ejercicio.<br>• <code>Workout.planSnapshot</code> (S6) suma los grupos: <code>{ plannedGroupId, memberIds, rests }</code>, para el diff de «Actualizar &lt;día&gt;».</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Derivado, sin guardar</b><br>Las letras A/B, los números A1/A2, el nombre SUPERSERIE o CIRCUITO, la vuelta actual, el orden de ejecución y qué descanso toca: todo se calcula a partir de <code>order</code>, <code>groupId</code> y las series.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Aviso de descanso (S6)</b><br>El cuerpo de la notificación nombra al siguiente y la vuelta: «A la barra: Sentadilla búlgara · vuelta 2 de 3» / «Back to the bar: Bulgarian split squat · round 2 of 3».</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">5 · MIGRACIÓN, EXPORT/IMPORT Y SINCRONIZACIÓN V2</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Migración</b><br>Dos tablas nuevas y dos columnas que pueden quedar vacías (<code>groupId</code>). Los datos existentes no se tocan: todo queda sin agrupar.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Export / import</b><br>• Se sube la versión del formato (la siguiente a la de S7).<br>• Se suman los arrays <code>plannedGroups</code> y <code>workoutGroups</code>, y <code>groupId</code> en los ejercicios.<br>• Al importar se valida: el grupo existe, tiene 2 o más miembros del mismo día o entreno, y los miembros van seguidos. Si algo no cuadra, se desagrupa y se informa, sin abortar.<br>• Un archivo viejo se importa sin grupos.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Pensado para la sincronización de la V2</b><br>• Ids generados en el teléfono (UUID), como el resto de las entidades: un grupo creado sin conexión no choca.<br>• La pertenencia vive en el ejercicio (<code>groupId</code>), no en una lista dentro del grupo. Si dos dispositivos cambian cosas distintas, cada ejercicio se resuelve por su propio <code>updatedAt</code>.<br>• Al leer, se aplica la regla «mínimo dos» y la de miembros seguidos. Un grupo que quedó con uno se disuelve, así una fusión rara nunca deja un estado imposible.<br>• Al borrar un grupo queda una marca de borrado (<code>deletedAt</code>), como en S6, para que no reaparezca.</div>
+      <pre style="margin:0;padding:16px;border-radius:14px;background:#141416;border:1px solid #2A2A2E;font-size:12px;line-height:1.6;color:#E4E4E2;white-space:pre">// Boceto orientativo
+
+interface PlannedGroup {
+  id: ID; dayId: ID;
+  restBetweenExercisesSeconds: number; // 0..600
+  restBetweenRoundsSeconds: number;    // 0..600
+  updatedAt: ISODateString;
+  deletedAt?: ISODateString;
+}
+interface PlannedExercise { /* ... */ groupId?: ID | null; }
+
+interface WorkoutGroup {
+  id: ID; workoutId: ID;
+  plannedGroupId?: ID | null;          // null = armado en el gym
+  restBetweenExercisesSeconds: number;
+  restBetweenRoundsSeconds: number;
+  updatedAt: ISODateString;
+}
+interface WorkoutExercise { /* ... */ groupId?: ID | null; }
+
+// executionOrder(exercises) → [{ exerciseId, setIndex,
+//   round, restAfter: { seconds, reason } }]
+// Una sola función pura, con tests: la usan Entrenando,
+// el RestTimer y la notificación.</pre>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">6 · QUÉ SE VALIDA EN EXPO GO</span>
+      <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;background:#141416"><span>Modo «Agrupar» con checkboxes y la barra de abajo</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Mover grupos e intercambiar A1/A2 con ↑/↓ (<code>LinearTransition</code>). Sin arrastrar: no se agrega ninguna librería.</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Avance del foco por vuelta y descansos corto y largo (la función <code>executionOrder</code>, con tests unitarios)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Notificación con «vuelta 2 de 3» y «Sigue: …» en el temporizador</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Export/import de ida y vuelta con grupos</span><b style="color:#3DDC84">Sí</b></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">7 · CASOS BORDE</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E;font-size:13.5px;line-height:1.5;color:#C9C9CC">• <b style="color:#F4F4F2">Agrupar con un ejercicio que ya tenía series hechas:</b> esas series cuentan como sus primeras vueltas, y el foco va al primer paso pendiente en el orden de ejecución.<br>• <b style="color:#F4F4F2">Quitar una serie de un miembro (S6):</b> si era la última, ese miembro se saltea en esa vuelta.<br>• <b style="color:#F4F4F2">«+ Serie» dentro del grupo:</b> suma una serie al miembro elegido y, si hace falta, una vuelta más.<br>• <b style="color:#F4F4F2">Cerrar el descanso con ✕:</b> el foco ya está en el siguiente. No cambia nada.<br>• <b style="color:#F4F4F2">Cronómetro de serie (S7) dentro del grupo:</b> igual que siempre. Al terminar arranca el descanso que corresponde (corto o largo).</div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":4200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

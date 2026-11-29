@@ -5,10 +5,12 @@ import { readSettings, writeSettings } from './settings';
 import {
   EXERCISES,
   PLANNED_EXERCISES,
+  PLANNED_GROUPS,
   ROUTINES,
   ROUTINE_DAYS,
   WORKOUTS,
   WORKOUT_EXERCISES,
+  WORKOUT_GROUPS,
   WORKOUT_SETS,
   insertRow,
   selectAll,
@@ -21,7 +23,9 @@ const INSERT_ORDER = [
   ['routines', ROUTINES],
   ['routineDays', ROUTINE_DAYS],
   ['plannedExercises', PLANNED_EXERCISES],
+  ['plannedGroups', PLANNED_GROUPS],
   ['workouts', WORKOUTS],
+  ['workoutGroups', WORKOUT_GROUPS],
   ['workoutExercises', WORKOUT_EXERCISES],
   ['workoutSets', WORKOUT_SETS],
 ] as const;

@@ -34,6 +34,8 @@ import { newId, normalizeText } from '../utils';
 
 import { assertRestSeconds, defaultPlan, normalizePlan } from '../plan';
 
+export * from './groups';
+
 /** Trims `name`; it can't be empty nor longer than `max` characters (ValidationError). */
 export function assertName(name: unknown, label = 'name', max?: number): string {
   if (typeof name !== 'string' || name.trim() === '') {
@@ -197,7 +199,18 @@ export function clonePlannedExercise(p: PlannedExercise): PlannedExercise {
 }
 
 export function cloneWorkout(w: Workout): Workout {
-  return w.planSnapshot ? { ...w, planSnapshot: w.planSnapshot.map((i) => ({ ...i })) } : { ...w };
+  return {
+    ...w,
+    ...(w.planSnapshot ? { planSnapshot: w.planSnapshot.map((i) => ({ ...i })) } : {}),
+    ...(w.planGroupsSnapshot
+      ? {
+          planGroupsSnapshot: w.planGroupsSnapshot.map((g) => ({
+            ...g,
+            memberIds: [...g.memberIds],
+          })),
+        }
+      : {}),
+  };
 }
 
 export function cloneWorkoutExercise(w: WorkoutExercise): WorkoutExercise {
@@ -279,11 +292,13 @@ export function buildWorkoutExercise(
   order: number,
   input: NewWorkoutExerciseInput,
   origin: WorkoutItemOrigin,
+  groupId?: ID,
 ): { exercise: WorkoutExercise; sets: WorkoutSet[] } {
   const exercise: WorkoutExercise = compact({
     id: newId(),
     workoutId,
     exerciseId: input.exerciseId,
+    groupId,
     order,
     origin,
     plannedExerciseId: input.plannedExerciseId,

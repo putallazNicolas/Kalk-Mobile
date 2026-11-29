@@ -3,11 +3,13 @@ import {
   type Exercise,
   type ID,
   type PlannedExercise,
+  type PlannedGroup,
   type Routine,
   type RoutineDay,
   type Settings,
   type Workout,
   type WorkoutExercise,
+  type WorkoutGroup,
   type WorkoutSet,
 } from '../contracts';
 
@@ -17,8 +19,10 @@ export interface MemoryState {
   routines: Map<ID, Routine>;
   routineDays: Map<ID, RoutineDay>;
   plannedExercises: Map<ID, PlannedExercise>;
+  plannedGroups: Map<ID, PlannedGroup>;
   workouts: Map<ID, Workout>;
   workoutExercises: Map<ID, WorkoutExercise>;
+  workoutGroups: Map<ID, WorkoutGroup>;
   workoutSets: Map<ID, WorkoutSet>;
   settings: Partial<Settings>;
 }
@@ -35,8 +39,10 @@ export function createEmptyState(): MemoryState {
     routines: new Map(),
     routineDays: new Map(),
     plannedExercises: new Map(),
+    plannedGroups: new Map(),
     workouts: new Map(),
     workoutExercises: new Map(),
+    workoutGroups: new Map(),
     workoutSets: new Map(),
     settings: {},
   };
