@@ -1,4 +1,5 @@
 import {
+  groupLabels,
   plannedRepsForSet,
   plannedRepsToNumber,
   type PreviousPerformance,
@@ -28,6 +29,7 @@ import { attempt } from '../../lib/errors';
 import { inputToKg, inputToReps, weightToInput } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
 import { isFinishedExercise, moveId } from '../../lib/reorder';
+import { isUnitDone, restPlanAfter, stepsOf, unitKey } from '../../lib/groupFlow';
 import { restSecondsFor } from '../../lib/rest';
 import { STOPWATCH_MAX_SECONDS, stopwatchSeconds } from '../../lib/timeFormat';
 import { useNow } from '../../lib/useNow';
@@ -43,6 +45,7 @@ import { hideUndoToast, showUndoToast } from '../UndoToast';
 import { AddExerciseButton, EmptyWorkout } from './EmptyWorkout';
 import { ExerciseBlock, type ExerciseMode, type SetInput } from './ExerciseBlock';
 import { ExerciseMenu } from './ExerciseMenu';
+import { GroupDoneRow, GroupRow, GroupTable, type GroupMember } from './GroupTable';
 import { RestNotificationPrompt } from './RestNotificationPrompt';
 import { RestTimerBar } from './RestTimerBar';
 import {
@@ -115,14 +118,20 @@ function clockMs(): number {
 }
 
 let restCount = 0;
-function restFrom(seconds: number, next: ActiveRest['next']): ActiveRest {
+function restFrom(
+  seconds: number,
+  next: ActiveRest['next'],
+  reason: ActiveRest['reason'] = 'set',
+  sigue?: string,
+): ActiveRest {
   restCount += 1;
   return {
     id: restCount,
     endsAt: Date.now() + seconds * 1000,
     total: seconds,
     next,
-    reason: 'set',
+    reason,
+    ...(sigue === undefined ? {} : { sigue }),
   };
 }
 
@@ -361,8 +370,14 @@ export function ActiveWorkout({
       const w = workoutRef.current;
       const idx = w.exercises.findIndex((e) => e.id === exerciseId);
       const ex = w.exercises[idx];
-      // Something was undone, or the person opened another exercise meanwhile: leave it.
-      if (!ex || expandedRef.current !== exerciseId || ex.sets.some((s) => !s.completed)) return;
+      // Something was undone, or the person opened another exercise meanwhile: leave it. A group
+      // folds as one: any of its members can be the open one.
+      if (
+        !ex ||
+        unitKey(w, expandedRef.current) !== unitKey(w, exerciseId) ||
+        !isUnitDone(w, exerciseId)
+      )
+        return;
       const nextId = firstPendingId(w, idx);
       setExpanded(nextId);
       if (!nextId) return;
@@ -376,12 +391,20 @@ export function ActiveWorkout({
   }
 
   /** Every completed set (also the last one) starts, or restarts, the rest of its exercise. */
-  function startRestAfter(ex: WorkoutExerciseDetail) {
-    const restFor = restSecondsFor(ex);
+  function startRestAfter(ex: WorkoutExerciseDetail, setId: string) {
+    // With groups the rest and what comes next follow the execution order (S8 §2); without them
+    // it is the exercise's own rest and the next set of the list, as always.
+    const plan =
+      workoutRef.current.groups.length > 0 ? restPlanAfter(workoutRef.current, setId, names) : null;
+    const restFor = plan ? plan.seconds : restSecondsFor(ex);
     // "Sin descanso" (0) shows no bar, and drops a bar left over from the previous exercise.
     if (restTimerEnabled) {
       const started =
-        restFor > 0 ? restFrom(restFor, nextUpAfter(workoutRef.current, ex.id, names)) : null;
+        restFor > 0
+          ? plan
+            ? restFrom(restFor, plan.next, plan.reason, plan.sigue)
+            : restFrom(restFor, nextUpAfter(workoutRef.current, ex.id, names))
+          : null;
       setRest(started);
       if (started) restNotice.restStarted(started.id);
     }
@@ -445,9 +468,8 @@ export function ActiveWorkout({
 
     TextInput.State?.currentlyFocusedInput?.()?.blur(); // absent on web
     Keyboard.dismiss();
-    startRestAfter(ex);
-    const after = workoutRef.current.exercises[exIndex];
-    if (!after?.sets.some((s) => !s.completed)) scheduleCollapse(ex.id);
+    startRestAfter(ex, setId);
+    if (isUnitDone(workoutRef.current, ex.id)) scheduleCollapse(ex.id);
 
     void enqueue(async () => {
       const updated = await attempt(() =>
@@ -550,9 +572,9 @@ export function ActiveWorkout({
 
     // Every ✓ (also the last set) starts, or restarts, the rest. The next pending set only gets
     // the visual focus frame (focusSetId); its input is not focused.
-    startRestAfter(ex);
+    startRestAfter(ex, setId);
 
-    if (!after?.sets.some((s) => !s.completed)) scheduleCollapse(ex.id);
+    if (isUnitDone(workoutRef.current, ex.id)) scheduleCollapse(ex.id);
 
     void enqueue(async () => {
       const updated = await attempt(() => services.completeSet(setId, { weightKg, reps }));
@@ -663,7 +685,7 @@ export function ActiveWorkout({
     patchExercise(ex.id, (e) => ({ ...e, sets: renumbered(e.sets.filter((s) => s.id !== setId)) }));
     // Removing the only pending set leaves the exercise finished: fold it like a ✓ would.
     const left = workoutRef.current.exercises.find((e) => e.id === ex.id);
-    if (left && expandedRef.current === ex.id && !left.sets.some((s) => !s.completed))
+    if (left && expandedRef.current === ex.id && isUnitDone(workoutRef.current, ex.id))
       scheduleCollapse(ex.id);
     beginRemoval({ kind: 'set', set, exerciseId: ex.id, index, timer: null }, 'Serie quitada');
   }
@@ -887,12 +909,31 @@ export function ActiveWorkout({
 
   // Mode of every exercise: the open one, finished ones, the next pending one and the rest.
   const openIndex = workout.exercises.findIndex((e) => e.id === expandedId && !e.skipped);
+  const openExercise = openIndex >= 0 ? workout.exercises[openIndex] : undefined;
+  const openGroupId = openExercise?.groupId;
   const collapsedPending = workout.exercises
     .map((e, i) => ({ e, i }))
-    .filter(({ e, i }) => !e.skipped && i !== openIndex && e.sets.some((s) => !s.completed));
+    .filter(
+      ({ e, i }) =>
+        !e.skipped &&
+        i !== openIndex &&
+        (e.groupId === undefined || e.groupId !== openGroupId) &&
+        e.sets.some((s) => !s.completed),
+    );
   const nextId = (collapsedPending.find(({ i }) => i > openIndex) ?? collapsedPending[0])?.e.id;
-  const openExercise = openIndex >= 0 ? workout.exercises[openIndex] : undefined;
-  const focusSetId = openExercise?.sets.find((s) => !s.completed)?.id ?? null;
+  // Groups: the focus is the next pending step of the execution order, not of the list (S8 §2).
+  const groupInfo = new Map(
+    groupLabels(workout.exercises, workout.groups).map((g) => [g.groupId, g]),
+  );
+  const allSteps = groupInfo.size > 0 ? stepsOf(workout) : [];
+  const doneSetIds = new Set(
+    workout.exercises.flatMap((e) => e.sets.filter((s) => s.completed).map((s) => s.id)),
+  );
+  const focusSetId =
+    openGroupId !== undefined && groupInfo.has(openGroupId)
+      ? (allSteps.find((st) => st.groupId === openGroupId && !doneSetIds.has(st.setId))?.setId ??
+        null)
+      : (openExercise?.sets.find((s) => !s.completed)?.id ?? null);
   const allDone =
     totals.totalSets > 0 &&
     totals.doneSets === totals.totalSets &&
@@ -905,6 +946,136 @@ export function ActiveWorkout({
     if (!e.sets.some((s) => !s.completed) && e.sets.length > 0) return 'done';
     return e.id === nextId ? 'next' : 'later';
   }
+
+  function renderGroup(groupId: string, key: string) {
+    const info = groupInfo.get(groupId)!;
+    const group = workout.groups.find((g) => g.id === groupId)!;
+    const all = workout.exercises.filter((e) => e.groupId === groupId);
+    const members: GroupMember[] = all
+      .filter((e) => !e.skipped)
+      .map((e) => ({
+        exercise: e,
+        label: info.memberLabels[e.id] ?? info.letter,
+        name: names[e.exerciseId] ?? 'Ejercicio',
+        timed: timed[e.exerciseId],
+        previous: previous[e.exerciseId],
+      }));
+    const steps = allSteps.filter((st) => st.groupId === groupId);
+    const rounds = steps[0]?.rounds ?? 0;
+    const layoutY = (y: number) => all.forEach((e) => blockY.current.set(e.id, y));
+    const firstId = members[0]?.exercise.id ?? all[0]!.id;
+    const open = openGroupId === groupId;
+    const done = steps.length > 0 && steps.every((st) => doneSetIds.has(st.setId));
+    const open_ = () => {
+      void flushAll();
+      setExpanded(
+        members.find((m) => m.exercise.sets.some((s) => !s.completed))?.exercise.id ?? firstId,
+      );
+    };
+    let block;
+    if (members.length === 0) block = null;
+    else if (open)
+      block = (
+        <GroupTable
+          kind={info.kind}
+          letter={info.letter}
+          members={members}
+          steps={steps}
+          restBetweenExercisesSeconds={group.restBetweenExercisesSeconds}
+          restBetweenRoundsSeconds={group.restBetweenRoundsSeconds}
+          unit={unit}
+          inputs={inputs}
+          running={running}
+          shake={shake}
+          onCollapse={() => {
+            void flushAll();
+            setExpanded(null);
+          }}
+          onStartSet={startSet}
+          onFinishSet={finishSet}
+          onCommitTime={commitTime}
+          onToggleComplete={toggleComplete}
+          onChangeKg={(id, t) => mutateInputs(id, { kg: t })}
+          onChangeReps={(id, t) => mutateInputs(id, { reps: t })}
+          onBlurSet={persist}
+          registerRef={registerRef}
+          onBlockLayout={layoutY}
+        />
+      );
+    else if (done)
+      block = (
+        <GroupDoneRow
+          kind={info.kind}
+          letter={info.letter}
+          rounds={rounds}
+          members={members}
+          unit={unit}
+          onOpen={open_}
+          onBlockLayout={layoutY}
+        />
+      );
+    else
+      block = (
+        <GroupRow
+          kind={info.kind}
+          letter={info.letter}
+          members={members}
+          rounds={rounds}
+          next={all.some((e) => e.id === nextId)}
+          onOpen={open_}
+          onBlockLayout={layoutY}
+        />
+      );
+    return (
+      <View key={key} style={styles.groupStack}>
+        {block}
+        {all.filter((e) => e.skipped).map((e) => renderExercise(e, workout.exercises.indexOf(e)))}
+      </View>
+    );
+  }
+
+  function renderExercise(e: WorkoutExerciseDetail, i: number) {
+    return (
+      <ExerciseBlock
+        key={e.id}
+        exercise={e}
+        name={names[e.exerciseId] ?? 'Ejercicio'}
+        // AGREGADO only makes sense against a plan: in a free workout every exercise is added.
+        added={workout.kind === 'routine' && e.origin === 'added'}
+        position={i}
+        count={workout.exercises.length}
+        mode={modeOf(e)}
+        previous={previous[e.exerciseId]}
+        unit={unit}
+        inputs={inputs}
+        cues={cues?.[e.exerciseId]}
+        timed={timed[e.exerciseId]}
+        running={running}
+        onStartSet={startSet}
+        onFinishSet={finishSet}
+        onCommitTime={commitTime}
+        shake={shake}
+        prSets={prSetIds(e, bests[e.exerciseId] ?? 0)}
+        focusSetId={e.id === expandedId ? focusSetId : null}
+        onToggleExpand={() => {
+          void flushAll();
+          setExpanded(expandedRef.current === e.id ? null : e.id);
+        }}
+        onOpenMenu={() => setMenuId(e.id)}
+        onAddSet={() => void addSet(e)}
+        onRemoveSet={removeSet}
+        onChangeKg={(id, t) => mutateInputs(id, { kg: t })}
+        onChangeReps={(id, t) => mutateInputs(id, { reps: t })}
+        onBlurSet={persist}
+        onToggleComplete={toggleComplete}
+        registerRef={registerRef}
+        focusKey={focusKey}
+        onBlockLayout={(y) => blockY.current.set(e.id, y)}
+      />
+    );
+  }
+
+  const renderedGroups = new Set<string>();
 
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
@@ -957,44 +1128,14 @@ export function ActiveWorkout({
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        {workout.exercises.map((e, i) => (
-          <ExerciseBlock
-            key={e.id}
-            exercise={e}
-            name={names[e.exerciseId] ?? 'Ejercicio'}
-            // AGREGADO only makes sense against a plan: in a free workout every exercise is added.
-            added={workout.kind === 'routine' && e.origin === 'added'}
-            position={i}
-            count={workout.exercises.length}
-            mode={modeOf(e)}
-            previous={previous[e.exerciseId]}
-            unit={unit}
-            inputs={inputs}
-            cues={cues?.[e.exerciseId]}
-            timed={timed[e.exerciseId]}
-            running={running}
-            onStartSet={startSet}
-            onFinishSet={finishSet}
-            onCommitTime={commitTime}
-            shake={shake}
-            prSets={prSetIds(e, bests[e.exerciseId] ?? 0)}
-            focusSetId={e.id === expandedId ? focusSetId : null}
-            onToggleExpand={() => {
-              void flushAll();
-              setExpanded(expandedRef.current === e.id ? null : e.id);
-            }}
-            onOpenMenu={() => setMenuId(e.id)}
-            onAddSet={() => void addSet(e)}
-            onRemoveSet={removeSet}
-            onChangeKg={(id, t) => mutateInputs(id, { kg: t })}
-            onChangeReps={(id, t) => mutateInputs(id, { reps: t })}
-            onBlurSet={persist}
-            onToggleComplete={toggleComplete}
-            registerRef={registerRef}
-            focusKey={focusKey}
-            onBlockLayout={(y) => blockY.current.set(e.id, y)}
-          />
-        ))}
+        {workout.exercises.map((e, i) => {
+          if (e.groupId !== undefined && groupInfo.has(e.groupId)) {
+            if (renderedGroups.has(e.groupId)) return null;
+            renderedGroups.add(e.groupId);
+            return renderGroup(e.groupId, e.groupId);
+          }
+          return renderExercise(e, i);
+        })}
         {workout.exercises.length === 0 ? (
           <EmptyWorkout onAdd={addExercise} />
         ) : (
@@ -1026,6 +1167,8 @@ export function ActiveWorkout({
           totalSeconds={rest.total}
           onAddTime={addRest}
           onDismiss={() => setRest(null)}
+          reason={rest.reason}
+          sigue={rest.sigue}
         />
       ) : null}
       {menuExercise ? (
@@ -1052,6 +1195,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', gap: space.sm },
   strip: { gap: space.sm + 2, paddingBottom: space.md },
   content: { gap: space.sm, paddingBottom: REST_BAR_CLEARANCE },
+  groupStack: { gap: space.sm },
   allDone: {
     marginTop: space.sm,
     alignItems: 'center',

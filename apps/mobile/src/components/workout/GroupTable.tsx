@@ -1,0 +1,774 @@
+import {
+  DEFAULT_SET_DURATION_SECONDS,
+  plannedRepsForSet,
+  type ExecutionStep,
+  type GroupKind,
+  type PreviousPerformance,
+  type WeightUnit,
+  type WorkoutExerciseDetail,
+  type WorkoutSet,
+} from '@gym/core';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+  type TextInputInstance,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { formatClock } from '../../lib/format';
+import { haptics } from '../../lib/haptics';
+import { bestText, doneCell, groupShortName, previousCell, rowName } from '../../lib/groupFlow';
+import { colors, hit, inputType, radii, space, stroke } from '../../theme';
+import { Icon } from '../icons';
+import { PressableScale } from '../PressableScale';
+import { Text } from '../Text';
+import { TimeSetRow } from '../TimeSetRow';
+import type { SetInput } from './ExerciseBlock';
+
+const NAME_COL = 92;
+const CELL = 44;
+const GAP = space.xs;
+/** Up to this many rounds fit on the screen; more scroll sideways. */
+const MAX_FIT = 5;
+const INPUT_H = 56;
+const SHAKE_DX = 6;
+const SHAKE_MS = 240;
+
+/** A member of a group as the screen sees it. */
+export interface GroupMember {
+  exercise: WorkoutExerciseDetail;
+  /** "A1", "A2"… */
+  label: string;
+  name: string;
+  timed?: { usesLoad: boolean };
+  previous: PreviousPerformance | null | undefined;
+}
+
+/** "SUPERSERIE A" / "CIRCUITO B". */
+export function groupTitle(kind: GroupKind, letter: string): string {
+  return `${kind === 'circuit' ? 'CIRCUITO' : 'SUPERSERIE'} ${letter}`;
+}
+
+function turns(n: number): string {
+  return `${n} ${n === 1 ? 'VUELTA' : 'VUELTAS'}`;
+}
+
+/** The letter + number tag of a member (A1). */
+export function GroupBadge({ label, active = false }: { label: string; active?: boolean }) {
+  return (
+    <View style={[styles.badge, active && styles.badgeActive]}>
+      <Text variant="badge" color={active ? 'onAccent' : 'textSecondary'}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+interface GroupTableProps {
+  kind: GroupKind;
+  letter: string;
+  members: GroupMember[];
+  /** Steps of this group in execution order (done ones included). */
+  steps: ExecutionStep[];
+  restBetweenExercisesSeconds: number;
+  restBetweenRoundsSeconds: number;
+  unit: WeightUnit;
+  inputs: Record<string, SetInput>;
+  running?: { setId: string; startedAt: number } | null;
+  shake: { setId: string; n: number; field: 'kg' | 'reps' } | null;
+  onCollapse: () => void;
+  onStartSet: (setId: string) => void;
+  onFinishSet: (setId: string) => void;
+  onCommitTime: (setId: string, seconds: number) => void;
+  onToggleComplete: (setId: string) => void;
+  onChangeKg: (setId: string, text: string) => void;
+  onChangeReps: (setId: string, text: string) => void;
+  onBlurSet: (setId: string) => void;
+  registerRef: (key: string, el: TextInputInstance | null) => void;
+  onBlockLayout: (y: number) => void;
+}
+
+type CellState = 'done' | 'current' | 'pending';
+
+/**
+ * The planilla of a group in progress (design/SS2 option c, S8 §3): one row per member, one
+ * column per round, and the load panel of the step that is up (or of a done cell being corrected).
+ */
+export function GroupTable({
+  kind,
+  letter,
+  members,
+  steps,
+  restBetweenExercisesSeconds,
+  restBetweenRoundsSeconds,
+  unit,
+  inputs,
+  running = null,
+  shake,
+  onCollapse,
+  onStartSet,
+  onFinishSet,
+  onCommitTime,
+  onToggleComplete,
+  onChangeKg,
+  onChangeReps,
+  onBlurSet,
+  registerRef,
+  onBlockLayout,
+}: GroupTableProps) {
+  const [editId, setEditId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  const setById = new Map<string, WorkoutSet>();
+  for (const m of members) for (const s of m.exercise.sets) setById.set(s.id, s);
+  const focusStep = steps.find((s) => !setById.get(s.setId)?.completed);
+  const editStep = editId ? steps.find((s) => s.setId === editId) : undefined;
+  const panelStep = editStep ?? focusStep ?? steps[steps.length - 1];
+  const rounds = steps[0]?.rounds ?? 0;
+  const currentRound = panelStep?.round ?? rounds;
+  const scrolls = rounds > MAX_FIT;
+
+  // More than five rounds: keep the current one in view.
+  useEffect(() => {
+    if (!scrolls) return;
+    scrollRef.current?.scrollTo({
+      x: Math.max(0, (currentRound - 2) * (CELL + GAP)),
+      animated: true,
+    });
+  }, [scrolls, currentRound]);
+
+  const memberOf = (id: string) => members.find((m) => m.exercise.id === id);
+  const panelMember = panelStep ? memberOf(panelStep.workoutExerciseId) : undefined;
+  const panelSet = panelStep ? setById.get(panelStep.setId) : undefined;
+
+  function stateOf(set: WorkoutSet): CellState {
+    if (set.id === panelStep?.setId) return 'current';
+    return set.completed ? 'done' : 'pending';
+  }
+
+  function press(set: WorkoutSet) {
+    // A done cell opens in the panel to be corrected; the one that is up is already there.
+    if (!set.completed || running) return;
+    haptics.light();
+    setEditId(set.id);
+  }
+
+  function renderCell(m: GroupMember, round: number) {
+    const set = [...m.exercise.sets].sort((a, b) => a.setIndex - b.setIndex)[round - 1];
+    if (!set) return <View key={round} style={styles.cellEmpty} />;
+    const state = stateOf(set);
+    const timed = m.timed !== undefined;
+    const value = set.completed
+      ? doneCell(set, inputs[set.id], unit, timed)
+      : (previousCell(m.previous, set.setIndex, unit, timed) ?? '');
+    return (
+      <Pressable
+        key={set.id}
+        accessibilityRole="button"
+        accessibilityLabel={`${m.label}, vuelta ${round}, ${
+          set.completed ? `hecha, ${value}` : state === 'current' ? 'te toca' : 'pendiente'
+        }`}
+        onPress={() => press(set)}
+        style={[
+          styles.cell,
+          set.completed && styles.cellDone,
+          state === 'current' ? styles.cellCurrent : !set.completed && styles.cellPending,
+        ]}
+      >
+        <Text
+          variant="numS"
+          color={set.completed ? 'textPrimary' : 'textDisabled'}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={styles.cellText}
+        >
+          {value}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  const roundList = Array.from({ length: rounds }, (_, i) => i + 1);
+  const columns = (
+    <View>
+      <View style={styles.gridRow}>
+        {roundList.map((r) => (
+          <View key={r} style={styles.colHead}>
+            <Text variant="label" color={r === currentRound ? 'accent' : 'textTertiary'}>
+              {`V${r}`}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {members.map((m) => (
+        <View key={m.exercise.id} style={styles.gridRow}>
+          {roundList.map((r) => renderCell(m, r))}
+        </View>
+      ))}
+    </View>
+  );
+
+  return (
+    <View onLayout={(e) => onBlockLayout(e.nativeEvent.layout.y)} style={styles.card}>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${groupTitle(kind, letter)}, vuelta ${currentRound} de ${rounds}`}
+          accessibilityHint="Tocá para contraer"
+          accessibilityState={{ expanded: true }}
+          onPress={onCollapse}
+          style={styles.title}
+        >
+          <Text variant="label" color="accent">
+            {`${groupTitle(kind, letter)} · VUELTA ${currentRound} DE ${rounds}`}
+          </Text>
+          <Text variant="displayM" numberOfLines={1}>
+            {groupShortName(members.map((m) => m.name))}
+          </Text>
+        </Pressable>
+        <View
+          accessible
+          accessibilityLabel={`Descansos: ${formatClock(restBetweenExercisesSeconds)} entre ejercicios, ${formatClock(restBetweenRoundsSeconds)} entre vueltas`}
+          style={styles.restChip}
+        >
+          <Text variant="numS" color="textSecondary">
+            {`${formatClock(restBetweenExercisesSeconds)} · ${formatClock(restBetweenRoundsSeconds)}`}
+          </Text>
+        </View>
+        {/* The menu of the group comes in a later PR: the slot stays. */}
+        <View style={styles.menuSlot} importantForAccessibility="no-hide-descendants">
+          <Icon name="more" size={22} color="textDisabled" />
+        </View>
+      </View>
+
+      <View style={styles.grid}>
+        <View style={styles.nameCol}>
+          <View style={styles.colHead} />
+          {members.map((m) => (
+            <View key={m.exercise.id} style={styles.nameCell}>
+              <GroupBadge label={m.label} active={m.exercise.id === panelStep?.workoutExerciseId} />
+              <Text variant="caption" color="textBody" numberOfLines={1} style={styles.flex}>
+                {rowName(m.name)}
+              </Text>
+            </View>
+          ))}
+        </View>
+        {scrolls ? (
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.flex}
+          >
+            {columns}
+          </ScrollView>
+        ) : (
+          <View style={styles.flex}>{columns}</View>
+        )}
+      </View>
+
+      <View style={styles.legend}>
+        <LegendItem style={styles.cellDone} label="Hoy" />
+        <LegendItem style={styles.cellCurrent} label="Te toca" />
+        <LegendItem style={styles.cellPending} label="Última vez · ✓ lo confirma" />
+      </View>
+
+      {panelStep && panelSet && panelMember ? (
+        <LoadPanel
+          key={panelSet.id}
+          step={panelStep}
+          member={panelMember}
+          set={panelSet}
+          unit={unit}
+          input={inputs[panelSet.id] ?? { kg: '', reps: '' }}
+          running={running}
+          shake={shake}
+          correcting={editStep !== undefined}
+          onStartSet={onStartSet}
+          onFinishSet={onFinishSet}
+          onCommitTime={onCommitTime}
+          onChangeKg={onChangeKg}
+          onChangeReps={onChangeReps}
+          onBlurSet={onBlurSet}
+          registerRef={registerRef}
+          onCheck={() => {
+            if (editStep) {
+              // A correction is saved with the field's blur: the ✓ only closes it.
+              onBlurSet(editStep.setId);
+              setEditId(null);
+              return;
+            }
+            onToggleComplete(panelSet.id);
+          }}
+          onUndo={() => onToggleComplete(panelSet.id)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function LegendItem({ style, label }: { style: object; label: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, style]} />
+      <Text variant="caption" color="textTertiary">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+interface LoadPanelProps {
+  step: ExecutionStep;
+  member: GroupMember;
+  set: WorkoutSet;
+  unit: WeightUnit;
+  input: SetInput;
+  running: { setId: string; startedAt: number } | null;
+  shake: { setId: string; n: number; field: 'kg' | 'reps' } | null;
+  correcting: boolean;
+  onStartSet: (setId: string) => void;
+  onFinishSet: (setId: string) => void;
+  onCommitTime: (setId: string, seconds: number) => void;
+  onChangeKg: (setId: string, text: string) => void;
+  onChangeReps: (setId: string, text: string) => void;
+  onBlurSet: (setId: string) => void;
+  registerRef: (key: string, el: TextInputInstance | null) => void;
+  onCheck: () => void;
+  onUndo: () => void;
+}
+
+/** "AHORA · A1 · PRESS BANCA · V2", ant. on the right, and KG / REPS (or TIEMPO ▶) and the ✓. */
+function LoadPanel({
+  step,
+  member,
+  set,
+  unit,
+  input,
+  running,
+  shake,
+  correcting,
+  onStartSet,
+  onFinishSet,
+  onCommitTime,
+  onChangeKg,
+  onChangeReps,
+  onBlurSet,
+  registerRef,
+  onCheck,
+  onUndo,
+}: LoadPanelProps) {
+  const reduced = useReducedMotion();
+  const { exercise, timed } = member;
+  const round = step.round ?? set.setIndex + 1;
+  const index = exercise.sets.findIndex((s) => s.id === set.id);
+  const previous = previousCell(member.previous, set.setIndex, unit, timed !== undefined);
+  const shakeX = useSharedValue(0);
+  const firstShake = useRef(shake?.setId === set.id ? shake.n : 0);
+  const shakeN = shake?.setId === set.id ? shake.n : 0;
+  const shakeField = shake?.setId === set.id ? shake.field : undefined;
+  useEffect(() => {
+    if (shakeN === firstShake.current) return;
+    firstShake.current = shakeN;
+    if (reduced) return;
+    shakeX.value = 0;
+    const one = () => [
+      withTiming(SHAKE_DX, { duration: SHAKE_MS / 4 }),
+      withTiming(-SHAKE_DX, { duration: SHAKE_MS / 2 }),
+      withTiming(0, { duration: SHAKE_MS / 4 }),
+    ];
+    shakeX.value = withSequence(...one(), ...one());
+  }, [shakeN, reduced, shakeX]);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
+
+  const [kgFocus, setKgFocus] = useState(false);
+  const [repsFocus, setRepsFocus] = useState(false);
+  const head = `${correcting ? 'CORRIGIENDO' : 'AHORA'} · ${member.label} · ${member.name} · V${round}`;
+  const where = `${member.label}, vuelta ${round}`;
+  const durations = exercise.plannedSetDurations ?? [];
+  const plannedSeconds = durations[index] ?? durations[durations.length - 1];
+
+  return (
+    <View style={styles.panel}>
+      <View style={styles.panelHead}>
+        <Text variant="label" color="accent" numberOfLines={1} style={styles.flex}>
+          {head}
+        </Text>
+        <Text variant="caption" color="textTertiary" numberOfLines={1}>
+          {previous ? `ant. ${previous}` : 'ant. —'}
+        </Text>
+      </View>
+      {timed ? (
+        <TimeSetRow
+          index={round}
+          previousText={previous}
+          seconds={set.durationSeconds}
+          plannedSeconds={
+            plannedSeconds ?? (set.completed ? undefined : DEFAULT_SET_DURATION_SECONDS)
+          }
+          usesLoad={timed.usesLoad}
+          kg={input.kg}
+          completed={set.completed}
+          startedAt={running?.setId === set.id ? running.startedAt : undefined}
+          focused={!set.completed}
+          shakeSignal={shakeN}
+          onChangeKg={(t) => onChangeKg(set.id, t)}
+          onBlurKg={() => onBlurSet(set.id)}
+          kgInputRef={(el) => registerRef(`${set.id}:kg`, el)}
+          onStart={() => onStartSet(set.id)}
+          onFinish={() => onFinishSet(set.id)}
+          onUndo={onUndo}
+          onCommitTime={(sec) => onCommitTime(set.id, sec)}
+        />
+      ) : (
+        <View style={styles.inputs}>
+          <View style={styles.field}>
+            <Text variant="label" color="textTertiary">
+              {unit === 'kg' ? 'Kg' : 'Lb'}
+            </Text>
+            <Animated.View style={shakeField === 'kg' ? shakeStyle : undefined}>
+              <TextInput
+                ref={(el) => registerRef(`${set.id}:kg`, el)}
+                style={[styles.input, kgFocus && styles.inputFocused]}
+                value={input.kg}
+                onChangeText={(t) => onChangeKg(set.id, t)}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={colors.textDisabled}
+                selectionColor={colors.accent}
+                selectTextOnFocus
+                accessibilityLabel={`Kg, ${where}`}
+                onFocus={() => setKgFocus(true)}
+                onBlur={() => {
+                  setKgFocus(false);
+                  onBlurSet(set.id);
+                }}
+              />
+            </Animated.View>
+          </View>
+          <View style={styles.field}>
+            <Text variant="label" color="textTertiary">
+              Reps
+            </Text>
+            <Animated.View style={shakeField === 'reps' ? shakeStyle : undefined}>
+              <TextInput
+                ref={(el) => registerRef(`${set.id}:reps`, el)}
+                style={[styles.input, repsFocus && styles.inputFocused]}
+                value={input.reps}
+                onChangeText={(t) => onChangeReps(set.id, t)}
+                keyboardType="number-pad"
+                placeholder={
+                  plannedRepsForSet(exercise.plannedSetReps, index) || exercise.plannedReps
+                }
+                placeholderTextColor={colors.textDisabled}
+                selectionColor={colors.accent}
+                selectTextOnFocus
+                accessibilityLabel={`Repeticiones, ${where}`}
+                onFocus={() => setRepsFocus(true)}
+                onBlur={() => {
+                  setRepsFocus(false);
+                  onBlurSet(set.id);
+                }}
+              />
+            </Animated.View>
+          </View>
+          <PressableScale
+            accessibilityRole="checkbox"
+            accessibilityLabel={`Completar ${where}`}
+            accessibilityState={{ checked: set.completed }}
+            onPress={() => {
+              if (!set.completed) haptics.success();
+              onCheck();
+            }}
+            scaleTo={1}
+            style={[styles.check, set.completed && styles.checkDone]}
+          >
+            <Icon
+              name="check"
+              size={26}
+              color={set.completed ? 'onAccent' : 'accent'}
+              strokeWidth={3.2}
+            />
+          </PressableScale>
+        </View>
+      )}
+    </View>
+  );
+}
+
+interface GroupDoneRowProps {
+  kind: GroupKind;
+  letter: string;
+  rounds: number;
+  members: GroupMember[];
+  unit: WeightUnit;
+  onOpen: () => void;
+  onBlockLayout: (y: number) => void;
+}
+
+/** The collapsed finished group: green 64 pt row with the best of each member. */
+export function GroupDoneRow({
+  kind,
+  letter,
+  rounds,
+  members,
+  unit,
+  onOpen,
+  onBlockLayout,
+}: GroupDoneRowProps) {
+  const bests = members
+    .map((m) => {
+      const best = bestText(m.exercise, unit, m.timed !== undefined);
+      return best === undefined ? undefined : `${rowName(m.name)} ${best}`;
+    })
+    .filter((b): b is string => b !== undefined)
+    .join(' · ');
+  const title = `${groupTitle(kind, letter)} · ${turns(rounds)}`;
+  return (
+    <View onLayout={(e) => onBlockLayout(e.nativeEvent.layout.y)} style={styles.doneCard}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}${bests ? `, ${bests}` : ''}`}
+        accessibilityHint="Tocá para abrir y editar"
+        onPress={onOpen}
+        style={styles.doneRow}
+      >
+        <View style={styles.doneDisc}>
+          <Icon name="check" size={16} color="onAccent" strokeWidth={3.2} />
+        </View>
+        <View style={styles.flex}>
+          <Text variant="label" color="success" numberOfLines={1}>
+            {title}
+          </Text>
+          {bests ? (
+            <Text variant="caption" color="textBody" numberOfLines={1}>
+              {bests}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+interface GroupRowProps {
+  kind: GroupKind;
+  letter: string;
+  members: GroupMember[];
+  rounds: number;
+  /** The one that comes after the open exercise (stronger), or a later one. */
+  next: boolean;
+  onOpen: () => void;
+  onBlockLayout: (y: number) => void;
+}
+
+/** A group that was not started (or was folded with sets left): a compact row that opens it. */
+export function GroupRow({
+  kind,
+  letter,
+  members,
+  rounds,
+  next,
+  onOpen,
+  onBlockLayout,
+}: GroupRowProps) {
+  const title = `${groupTitle(kind, letter)} · ${groupShortName(members.map((m) => m.name))}`;
+  return (
+    <View
+      onLayout={(e) => onBlockLayout(e.nativeEvent.layout.y)}
+      style={next ? styles.nextCard : styles.laterCard}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${next ? 'Siguiente: ' : ''}${title}, ${turns(rounds).toLowerCase()}`}
+        accessibilityHint="Tocá para abrir"
+        onPress={onOpen}
+        style={styles.groupRow}
+      >
+        <View style={styles.flex}>
+          {next ? <Text variant="label">Siguiente</Text> : null}
+          <Text variant="displayS" color={next ? 'textPrimary' : 'textTertiary'} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        <Text variant="numMd" color={next ? 'textSecondary' : 'textTertiary'}>
+          {turns(rounds).toLowerCase()}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  card: {
+    paddingTop: space.md + 2,
+    paddingBottom: space.sm + 2,
+    paddingHorizontal: space.sm,
+    borderRadius: radii.xl,
+    backgroundColor: colors.surface,
+    borderWidth: stroke.hairline,
+    borderColor: colors.accentBorder,
+    gap: space.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    paddingLeft: space.sm - 2,
+  },
+  title: { flex: 1, gap: 2, minHeight: hit.min },
+  restChip: {
+    height: 36,
+    paddingHorizontal: space.sm + 2,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuSlot: {
+    width: hit.min,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grid: { flexDirection: 'row', gap: GAP },
+  nameCol: { width: NAME_COL, gap: GAP },
+  nameCell: {
+    height: CELL,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+  },
+  colHead: { height: 16, width: CELL, alignItems: 'center', justifyContent: 'center' },
+  gridRow: { flexDirection: 'row', gap: GAP, marginBottom: GAP },
+  cell: {
+    width: CELL,
+    height: CELL,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+    borderWidth: stroke.hairline,
+    borderColor: colors.transparent,
+  },
+  cellEmpty: { width: CELL, height: CELL },
+  cellText: { textAlign: 'center' },
+  cellDone: { backgroundColor: colors.successMuted },
+  cellCurrent: { borderWidth: stroke.thick, borderColor: colors.accent },
+  cellPending: { borderWidth: stroke.hairline, borderColor: colors.border },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.md,
+    paddingHorizontal: space.sm - 2,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  legendDot: {
+    width: 14,
+    height: 14,
+    borderRadius: radii.xs * 2,
+    borderWidth: stroke.hairline,
+    borderColor: colors.transparent,
+  },
+  badge: {
+    minWidth: 30,
+    height: 24,
+    paddingHorizontal: space.xs + 2,
+    borderRadius: radii.sm - 2,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeActive: { backgroundColor: colors.accent },
+  panel: {
+    gap: space.sm,
+    padding: space.sm,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+  },
+  panelHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  inputs: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  field: { flex: 1, gap: space.xs },
+  input: {
+    ...inputType.numMInput,
+    height: INPUT_H,
+    padding: 0,
+    textAlign: 'center',
+    color: colors.textPrimary,
+    borderRadius: radii.md,
+    backgroundColor: colors.background,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+  },
+  inputFocused: { borderWidth: stroke.thick, borderColor: colors.accent },
+  check: {
+    width: INPUT_H,
+    height: INPUT_H,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.md,
+    borderWidth: stroke.regular,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentFaint,
+  },
+  checkDone: { backgroundColor: colors.success, borderColor: colors.success },
+  doneCard: {
+    borderRadius: radii.lg,
+    backgroundColor: colors.successFaint,
+    borderWidth: stroke.hairline,
+    borderColor: colors.successBorder,
+    overflow: 'hidden',
+  },
+  doneRow: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.md + 2,
+  },
+  doneDisc: {
+    width: 28,
+    height: 28,
+    borderRadius: radii.pill,
+    backgroundColor: colors.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nextCard: {
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  laterCard: {
+    borderRadius: radii.lg,
+    borderWidth: stroke.hairline,
+    borderColor: colors.divider,
+    overflow: 'hidden',
+  },
+  groupRow: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.md + 2,
+  },
+});

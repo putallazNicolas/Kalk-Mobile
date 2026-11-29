@@ -1,4 +1,4 @@
-import type { RestNotificationState, WorkoutDetail } from '@gym/core';
+import type { RestNotificationState, RestReason, WorkoutDetail } from '@gym/core';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -18,8 +18,10 @@ export interface ActiveRest {
   total: number;
   /** What the notification announces; null when nothing is left to do. */
   next: NextUp | null;
-  /** Why the clock runs. Only "set" (rest after a set) for now; supersets add more (S7 §7). */
-  reason: 'set';
+  /** Why the clock runs: after a set, between exercises of a group, or between its rounds. */
+  reason: RestReason;
+  /** Second line of the bar for a group: "A2 · Sentadilla búlgara". */
+  sigue?: string;
 }
 
 /** A set stopwatch running in Entrenando. `startedAt` is a `Date.now()` stamp, never a tick count. */

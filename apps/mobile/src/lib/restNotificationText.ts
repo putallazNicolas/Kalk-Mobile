@@ -13,6 +13,9 @@ export interface NextUp {
   totalSets?: number;
   /** The next set belongs to another exercise than the one just done. */
   newExercise: boolean;
+  /** Grouped step: its 1-based round and the rounds of the group ("vuelta 2 de 3"). */
+  round?: number;
+  rounds?: number;
 }
 
 export interface NotificationText {
@@ -39,7 +42,11 @@ export function restNotificationText(
   const prefix = lang === 'en' ? 'Back to the bar' : 'A la barra';
   const set = lang === 'en' ? 'set' : 'serie';
   const of = lang === 'en' ? 'of' : 'de';
-  const { exerciseName, setNumber, totalSets, newExercise } = next;
+  const { exerciseName, setNumber, totalSets, newExercise, round, rounds } = next;
+  if (round !== undefined && rounds !== undefined) {
+    const turn = lang === 'en' ? 'round' : 'vuelta';
+    return { title, body: `${prefix}: ${exerciseName} · ${turn} ${round} ${of} ${rounds}` };
+  }
   if (setNumber === undefined || totalSets === undefined) {
     return { title, body: `${prefix}: ${exerciseName}` };
   }
