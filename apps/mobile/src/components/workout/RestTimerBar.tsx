@@ -1,3 +1,4 @@
+import type { RestReason } from '@gym/core';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -18,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { formatClock } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
+import { restLabel } from '../../lib/groupFlow';
 import { useNow } from '../../lib/useNow';
 import { colors, elevation, hit, motion, radii, space, stroke } from '../../theme';
 import { Icon } from '../icons';
@@ -32,6 +34,10 @@ interface RestTimerBarProps {
   /** Bumps the end by 15 s. */
   onAddTime: () => void;
   onDismiss: () => void;
+  /** Why the clock runs; a group's rests say "entre ejercicios" / "entre vueltas". */
+  reason?: RestReason;
+  /** What comes next in a group: "A2 · Sentadilla búlgara" (second line of the bar). */
+  sigue?: string;
 }
 
 const RING = 44;
@@ -50,7 +56,14 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
  * At zero it reads "A LA BARRA", turns green and leaves by itself after 5 s; swiping it down
  * more than 40pt also dismisses it.
  */
-export function RestTimerBar({ endsAt, totalSeconds, onAddTime, onDismiss }: RestTimerBarProps) {
+export function RestTimerBar({
+  endsAt,
+  totalSeconds,
+  onAddTime,
+  onDismiss,
+  reason = 'set',
+  sigue,
+}: RestTimerBarProps) {
   const reduced = useReducedMotion();
   const now = useNow(250);
   const remaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
@@ -123,9 +136,13 @@ export function RestTimerBar({ endsAt, totalSeconds, onAddTime, onDismiss }: Res
       >
         <Animated.View style={dragStyle} pointerEvents="box-none">
           <View
-            style={[styles.bar, done && styles.barDone]}
+            style={[styles.bar, sigue !== undefined && styles.barTall, done && styles.barDone]}
             accessibilityLiveRegion="polite"
-            accessibilityLabel={done ? 'Descanso terminado, a la barra' : 'Descanso'}
+            accessibilityLabel={
+              done
+                ? 'Descanso terminado, a la barra'
+                : `${restLabel(reason)}${sigue ? `. Sigue: ${sigue}` : ''}`
+            }
           >
             <Svg width={RING} height={RING} accessibilityElementsHidden>
               <Circle
@@ -151,11 +168,16 @@ export function RestTimerBar({ endsAt, totalSeconds, onAddTime, onDismiss }: Res
             </Svg>
             <View style={styles.texts}>
               <Text variant="label" color={done ? 'success' : 'textSecondary'}>
-                {done ? 'A la barra' : 'Descanso'}
+                {done ? 'A la barra' : restLabel(reason)}
               </Text>
               <Animated.View style={[styles.timeWrap, bumpStyle]}>
                 <Text variant="numL">{formatClock(remaining)}</Text>
               </Animated.View>
+              {sigue !== undefined ? (
+                <Text variant="caption" color="textBody" numberOfLines={1}>
+                  {`Sigue: ${sigue}`}
+                </Text>
+              ) : null}
             </View>
             <PressableScale
               accessibilityRole="button"
@@ -200,6 +222,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderRaised,
     ...elevation.floating,
   },
+  barTall: { minHeight: 72 },
   barDone: { borderColor: colors.successBorderStrong },
   texts: { flex: 1 },
   timeWrap: { alignSelf: 'flex-start' },
