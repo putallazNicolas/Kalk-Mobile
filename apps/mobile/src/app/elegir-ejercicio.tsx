@@ -208,6 +208,15 @@ export default function PickExerciseScreen() {
   }
 
   function menuItems(exercise: Exercise): ActionMenuItem[] {
+    // Catalog exercises can't be edited or deleted, only changed between reps and time.
+    if (!exercise.isCustom)
+      return [
+        {
+          label: 'Cambiar tipo de registro',
+          icon: 'pencil',
+          onPress: () => openEdit(exercise.id),
+        },
+      ];
     return [
       { label: 'Editar ejercicio', icon: 'pencil', onPress: () => openEdit(exercise.id) },
       {

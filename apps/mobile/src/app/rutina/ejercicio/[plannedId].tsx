@@ -1,5 +1,7 @@
 import {
+  DEFAULT_SET_DURATION_SECONDS,
   EQUIPMENT_LABELS,
+  formatDurationLabel,
   MAX_PLANNED_SETS,
   MUSCLE_GROUP_LABELS,
   type Exercise,
@@ -21,6 +23,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Bump,
+  DurationPicker,
+  DurationStepper,
   EmptyState,
   ErrorState,
   Icon,
@@ -101,6 +105,11 @@ export default function EditPlannedExerciseSheet() {
   );
 }
 
+/** m:ss of a seconds string. */
+function secLabel(seconds: string): string {
+  return formatDurationLabel(Number(seconds));
+}
+
 function Sheet({ children }: { children: React.ReactNode }) {
   return <View style={styles.sheet}>{children}</View>;
 }
@@ -110,8 +119,17 @@ interface Plan {
   reps: string[];
 }
 
-function planOf(planned: PlannedExercise): Plan {
-  return { mode: planned.repsMode, reps: planned.plannedSets.map((s) => s.reps) };
+/**
+ * For timed exercises `reps` holds each set's seconds as a string ("45"), so the series and mode
+ * logic below is the same for both kinds; it becomes `durationSeconds` only when saved.
+ */
+function planOf(planned: PlannedExercise, timed: boolean): Plan {
+  return {
+    mode: planned.repsMode,
+    reps: planned.plannedSets.map((s) =>
+      timed ? String(s.durationSeconds ?? DEFAULT_SET_DURATION_SECONDS) : s.reps,
+    ),
+  };
 }
 
 function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
@@ -122,7 +140,8 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
   const insets = useSafeAreaInsets();
   const bar = useRepsBar();
 
-  const [plan, setPlanState] = useState<Plan>(() => planOf(planned));
+  const timed = exercise?.trackingType === 'time';
+  const [plan, setPlanState] = useState<Plan>(() => planOf(planned, timed));
   const planRef = useRef(plan);
   const [notice, setNotice] = useState('');
   const [notes, setNotes] = useState(planned.notes ?? '');
@@ -141,7 +160,7 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
     // A write failed: show what is really stored.
     void repos.routines.getDay(dayId).then((day) => {
       const stored = day?.exercises.find((e) => e.id === planned.id);
-      if (stored) showPlan(planOf(stored));
+      if (stored) showPlan(planOf(stored, timed));
     });
   });
 
@@ -149,7 +168,9 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
     showPlan(next);
     saver.save({
       repsMode: next.mode,
-      plannedSets: next.reps.map((reps) => ({ reps })),
+      plannedSets: next.reps.map((reps) =>
+        timed ? { reps: '', durationSeconds: Number(reps) } : { reps },
+      ),
     });
   }
 
@@ -191,7 +212,9 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
     setNotice(
       allEqual
         ? ''
-        : `Las series tenían reps distintas: quedó «${keep}» en todas. Volvé a «Por serie» para recuperar ${current.reps.join(' · ')}.`,
+        : timed
+          ? `Las series tenían tiempos distintos: quedó ${secLabel(keep)} en todas. Volvé a «Por serie» para recuperar ${current.reps.map(secLabel).join(' · ')}.`
+          : `Las series tenían reps distintas: quedó «${keep}» en todas. Volvé a «Por serie» para recuperar ${current.reps.join(' · ')}.`,
     );
     setPlan({ mode, reps: current.reps.map(() => keep) });
   }
@@ -290,14 +313,14 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
 
         <View style={styles.group}>
           <View style={styles.rowBetween}>
-            <Text variant="label">Reps</Text>
+            <Text variant="label">{timed ? 'Tiempo' : 'Reps'}</Text>
             <View style={styles.toggle}>
               <SegmentedControl
                 variant="mode"
                 options={MODE_OPTIONS}
                 value={plan.mode}
                 onChange={changeMode}
-                accessibilityLabel="Modo de reps"
+                accessibilityLabel={timed ? 'Modo de tiempo' : 'Modo de reps'}
               />
             </View>
           </View>
@@ -334,27 +357,42 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
                     {sets} ×
                   </Text>
                 </PressableScale>
-                <View style={styles.sameInput}>
-                  <RepsInput
-                    value={first}
-                    onCommit={setSame}
-                    index={0}
-                    bar={bar}
-                    size="big"
-                    placeholder="8-10"
-                    accessibilityLabel="Reps en todas las series"
-                  />
-                </View>
-                <Text variant="caption" color="textTertiary" style={styles.sameHint}>
-                  {'tocá para\nescribir'}
-                </Text>
+                {timed ? (
+                  <View style={styles.sameInput}>
+                    <Text variant="numL">{secLabel(first)}</Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={styles.sameInput}>
+                      <RepsInput
+                        value={first}
+                        onCommit={setSame}
+                        index={0}
+                        bar={bar}
+                        size="big"
+                        placeholder="8-10"
+                        accessibilityLabel="Reps en todas las series"
+                      />
+                    </View>
+                    <Text variant="caption" color="textTertiary" style={styles.sameHint}>
+                      {'tocá para\nescribir'}
+                    </Text>
+                  </>
+                )}
               </View>
-              <PresetChips
-                presets={REPS_PRESETS}
-                value={presetValue}
-                onPick={setSame}
-                accessibilityLabel="Reps frecuentes"
-              />
+              {timed ? (
+                <DurationPicker
+                  value={Number(first) || DEFAULT_SET_DURATION_SECONDS}
+                  onChange={(seconds) => setSame(String(seconds))}
+                />
+              ) : (
+                <PresetChips
+                  presets={REPS_PRESETS}
+                  value={presetValue}
+                  onPick={setSame}
+                  accessibilityLabel="Reps frecuentes"
+                />
+              )}
             </Animated.View>
           ) : (
             <Animated.View
@@ -372,19 +410,36 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
                   label="Igualar a la serie 1"
                   onPress={() => fill(plan.reps.map(() => first))}
                 />
-                <FillChip label="Escalera −2" onPress={() => fill(stairReps(first, sets))} />
-                <FillChip label="5 · 3 · 1" onPress={() => fill(fiveThreeOne(sets))} />
+                {timed ? null : (
+                  <>
+                    <FillChip label="Escalera −2" onPress={() => fill(stairReps(first, sets))} />
+                    <FillChip label="5 · 3 · 1" onPress={() => fill(fiveThreeOne(sets))} />
+                  </>
+                )}
               </ScrollView>
-              <PlannedSetHeader />
-              {plan.reps.map((reps, i) => (
-                <PlannedSetRow
-                  key={i}
-                  index={i}
-                  reps={reps}
-                  onChange={(next) => setOne(i, next)}
-                  bar={bar}
-                />
-              ))}
+              {timed ? null : <PlannedSetHeader />}
+              {plan.reps.map((reps, i) =>
+                timed ? (
+                  <View key={i} style={styles.timedRow}>
+                    <Text variant="numRow" color="accent" style={styles.timedIndex}>
+                      {i + 1}
+                    </Text>
+                    <DurationStepper
+                      label={`Serie ${i + 1}`}
+                      value={Number(reps) || DEFAULT_SET_DURATION_SECONDS}
+                      onChange={(seconds) => setOne(i, String(seconds))}
+                    />
+                  </View>
+                ) : (
+                  <PlannedSetRow
+                    key={i}
+                    index={i}
+                    reps={reps}
+                    onChange={(next) => setOne(i, next)}
+                    bar={bar}
+                  />
+                ),
+              )}
               <View style={styles.setActions}>
                 <PressableScale
                   accessibilityRole="button"
@@ -418,8 +473,9 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
                 </PressableScale>
               </View>
               <Text variant="caption" color="textTertiary" style={styles.hint}>
-                Tocá el número para escribir rangos («8-10») o AMRAP. La columna CARGA queda
-                reservada para más adelante.
+                {timed
+                  ? 'Cada serie tiene su propio objetivo, de 0:05 a 10:00.'
+                  : 'Tocá el número para escribir rangos («8-10») o AMRAP. La columna CARGA queda reservada para más adelante.'}
               </Text>
             </Animated.View>
           )}
@@ -539,6 +595,18 @@ const styles = StyleSheet.create({
   sameInput: { flex: 1, minWidth: 0, height: inputHeight.repsBig, justifyContent: 'center' },
   sameHint: { textAlign: 'right' },
   sameSets: { minHeight: hit.min, justifyContent: 'center' },
+  timedRow: {
+    minHeight: hit.row,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.md,
+    borderRadius: radii.lg - 2,
+    backgroundColor: colors.surface,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+  },
+  timedIndex: { width: 24, textAlign: 'center' },
   setActions: { flexDirection: 'row', gap: space.sm, paddingTop: space.xs },
   setAction: {
     flex: 1,
