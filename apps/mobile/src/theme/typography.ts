@@ -62,6 +62,8 @@ export const type = {
   rowName: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 22, ...upper },
   /** Sheet title (design/P07c), 27 ExtraBold. */
   sheetTitle: { fontFamily: fonts.display, fontSize: 27, lineHeight: 28, ...upper },
+  /** Group letter and number (A1, B2) in a GroupBadge, 16. */
+  groupBadge: { fontFamily: fonts.display, fontSize: 16, lineHeight: 18, ...tnum },
   /** "POR SERIE" tag, 11. */
   tag: {
     fontFamily: fonts.bodyBold,
