@@ -1,4 +1,5 @@
 import {
+  MAX_GROUP_SIZE,
   groupLabels,
   plannedRepsForSet,
   plannedRepsToNumber,
@@ -43,6 +44,7 @@ import { Text } from '../Text';
 import { UNDO_TOAST_MS } from '../Toast';
 import { hideUndoToast, showUndoToast } from '../UndoToast';
 import { AddExerciseButton, EmptyWorkout } from './EmptyWorkout';
+import { ActionSheet } from '../ActionSheet';
 import { ExerciseBlock, type ExerciseMode, type SetInput } from './ExerciseBlock';
 import { ExerciseMenu } from './ExerciseMenu';
 import { GroupDoneRow, GroupRow, GroupTable, type GroupMember } from './GroupTable';
@@ -200,6 +202,10 @@ export function ActiveWorkout({
     names[runningExercise?.exerciseId ?? ''] ?? 'Ejercicio',
   );
   const [menuId, setMenuId] = useState<string | null>(null);
+  /** The ⋯ of a group table: its menu, or the list of members to take one out. */
+  const [groupMenu, setGroupMenu] = useState<{ groupId: string; step: 'menu' | 'remove' } | null>(
+    null,
+  );
   const [finishing, setFinishing] = useState(false);
   const [shake, setShake] = useState<{
     setId: string;
@@ -258,22 +264,35 @@ export function ActiveWorkout({
   // Exercises added or reordered from another screen (picker, reorder sheet) arrive in `initial`
   // when the screen reloads on focus. Merge only the structure: the local sets, inputs and the
   // rest timer stay as they are.
-  const incomingStructure = initial.exercises.map((e) => `${e.id}:${e.order}`).join(',');
-  useEffect(() => {
+  const structureOf = (w: WorkoutDetail) =>
+    [
+      w.exercises.map((e) => `${e.id}:${e.order}:${e.groupId ?? ''}`).join(','),
+      w.groups
+        .map((g) => `${g.id}:${g.restBetweenExercisesSeconds}:${g.restBetweenRoundsSeconds}`)
+        .join(','),
+    ].join('|');
+  const incomingStructure = structureOf(initial);
+  function mergeStructure(initial: WorkoutDetail) {
     const local = workoutRef.current;
-    if (local.exercises.map((e) => `${e.id}:${e.order}`).join(',') === incomingStructure) return;
+    if (structureOf(local) === structureOf(initial)) return;
     const mine = new Map(local.exercises.map((e) => [e.id, e]));
     // An exercise waiting for its "Deshacer" is still in the database but gone from the screen.
     const hidden = pendingRemoval.current?.kind === 'exercise' ? pendingRemoval.current : null;
     const incoming = initial.exercises.filter((e) => e.id !== hidden?.exercise.id);
     const added = incoming.filter((e) => !mine.has(e.id));
+    // Exercises that just joined a group: the group opens on the first of them.
+    const grouped = incoming.find(
+      (e) => e.groupId !== undefined && mine.get(e.id)?.groupId === undefined && mine.has(e.id),
+    );
     mutateWorkout((w) => ({
       ...w,
+      groups: initial.groups,
       exercises: incoming.map((e) => {
         const current = mine.get(e.id);
-        return current ? { ...current, order: e.order } : e;
+        return current ? { ...current, order: e.order, groupId: e.groupId } : e;
       }),
     }));
+    if (grouped) setExpanded(grouped.id);
     if (added.length > 0) {
       inputsRef.current = {
         ...buildInputs({ ...initial, exercises: added }, unit),
@@ -299,9 +318,11 @@ export function ActiveWorkout({
     const open = expandedRef.current;
     if (open !== null && !incoming.some((e) => e.id === open))
       setExpanded(added[0]?.id ?? firstPendingId({ ...initial, exercises: incoming }));
-    // Only a different structure should merge; the other values are read at that moment.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [incomingStructure]);
+  }
+
+  // Only a different structure should merge; the other values are read at that moment.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => mergeStructure(initial), [incomingStructure]);
 
   function registerRef(key: string, el: TextInputInstance | null) {
     if (!el) {
@@ -781,6 +802,48 @@ export function ActiveWorkout({
     }
   }
 
+  /** Opens the GroupWithSheet (S8 §3): new group with this exercise, add to a group, or its rests. */
+  async function openGroupSheet(params: {
+    mode: 'new' | 'add' | 'rests';
+    exerciseId?: string;
+    groupId?: string;
+  }) {
+    await flushRemoval();
+    await flushAll();
+    router.push({
+      pathname: '/agrupar-con',
+      params: { workoutId: workoutRef.current.id, ...params },
+    });
+  }
+
+  /** Re-reads the structure after a group change: the focus follows the execution order again. */
+  async function reloadGroups() {
+    await queue.current;
+    const fresh = await attempt(() => repos.workouts.getById(workoutRef.current.id));
+    if (fresh) mergeStructure(fresh);
+  }
+
+  async function removeFromGroup(exerciseId: string) {
+    const ok = await enqueue(() =>
+      attempt(async () => {
+        await repos.workouts.removeFromWorkoutGroup(exerciseId);
+        return true;
+      }),
+    );
+    if (ok) await reloadGroups();
+  }
+
+  async function ungroup(groupId: string) {
+    const ok = await enqueue(() =>
+      attempt(async () => {
+        await repos.workouts.deleteWorkoutGroup(groupId);
+        return true;
+      }),
+    );
+    if (!ok) return;
+    await reloadGroups();
+  }
+
   /** Deletes the workout in progress for real (it never reached the history) and goes to Hoy. */
   async function discardNow() {
     await flushRemoval();
@@ -991,6 +1054,7 @@ export function ActiveWorkout({
             void flushAll();
             setExpanded(null);
           }}
+          onOpenMenu={() => setGroupMenu({ groupId, step: 'menu' })}
           onStartSet={startSet}
           onFinishSet={finishSet}
           onCommitTime={commitTime}
@@ -1076,6 +1140,22 @@ export function ActiveWorkout({
   }
 
   const renderedGroups = new Set<string>();
+  const menuGroup = groupMenu ? groupInfo.get(groupMenu.groupId) : undefined;
+  const groupMenuInfo = menuGroup
+    ? {
+        groupId: menuGroup.groupId,
+        kind: menuGroup.kind,
+        letter: menuGroup.letter,
+        members: menuGroup.memberIds.map((id) => {
+          const e = workout.exercises.find((x) => x.id === id);
+          return {
+            id,
+            label: menuGroup.memberLabels[id] ?? menuGroup.letter,
+            name: names[e?.exerciseId ?? ''] ?? 'Ejercicio',
+          };
+        }),
+      }
+    : null;
 
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
@@ -1171,6 +1251,54 @@ export function ActiveWorkout({
           sigue={rest.sigue}
         />
       ) : null}
+      {groupMenuInfo ? (
+        <ActionSheet
+          visible
+          label={
+            groupMenu?.step === 'remove'
+              ? 'Sacar del grupo'
+              : `${groupMenuInfo.kind === 'circuit' ? 'Circuito' : 'Superserie'} ${groupMenuInfo.letter}`
+          }
+          items={
+            groupMenu?.step === 'remove'
+              ? groupMenuInfo.members.map((m) => ({
+                  label: `${m.label} · ${m.name}`,
+                  icon: 'minus' as const,
+                  onPress: () => void removeFromGroup(m.id),
+                }))
+              : [
+                  ...(groupMenuInfo.members.length < MAX_GROUP_SIZE
+                    ? [
+                        {
+                          label: 'Agregar al grupo',
+                          icon: 'add' as const,
+                          onPress: () =>
+                            void openGroupSheet({ mode: 'add', groupId: groupMenuInfo.groupId }),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: 'Sacar del grupo',
+                    icon: 'minus' as const,
+                    onPress: () => setGroupMenu({ groupId: groupMenuInfo.groupId, step: 'remove' }),
+                  },
+                  {
+                    label: 'Cambiar descansos',
+                    icon: 'clock' as const,
+                    onPress: () =>
+                      void openGroupSheet({ mode: 'rests', groupId: groupMenuInfo.groupId }),
+                  },
+                  {
+                    label: 'Desagrupar',
+                    icon: 'trash' as const,
+                    destructive: true,
+                    onPress: () => void ungroup(groupMenuInfo.groupId),
+                  },
+                ]
+          }
+          onClose={() => setGroupMenu(null)}
+        />
+      ) : null}
       {menuExercise ? (
         <ExerciseMenu
           visible
@@ -1182,6 +1310,11 @@ export function ActiveWorkout({
           onReplace={() => void replaceExercise(menuExercise)}
           onMoveUp={() => moveExercise(menuExercise, -1)}
           onMoveDown={() => moveExercise(menuExercise, 1)}
+          onGroupWith={
+            menuExercise.groupId === undefined
+              ? () => void openGroupSheet({ mode: 'new', exerciseId: menuExercise.id })
+              : undefined
+          }
           onToggleSkip={() => void toggleSkip(menuExercise)}
           onRemove={() => void removeExercise(menuExercise)}
           onClose={() => setMenuId(null)}

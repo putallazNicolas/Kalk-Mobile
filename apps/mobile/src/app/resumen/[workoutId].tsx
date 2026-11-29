@@ -23,6 +23,7 @@ import {
   Text,
   TextField,
 } from '../../components';
+import { GroupBadge } from '../../components/GroupBadge';
 import { PlanChangesCard } from '../../components/summary/PlanChangesCard';
 import { RecordLights } from '../../components/summary/RecordLights';
 import { useRepositories, useServices } from '../../data/DataProvider';
@@ -255,6 +256,7 @@ export default function SummaryScreen() {
   const noteValue = notes ?? data.workout.notes ?? '';
   const rows = prRows(data);
   const prIds = new Set(rows.map((r) => r.exerciseId));
+  const groupById = new Map((data.groups ?? []).map((g) => [g.groupId, g]));
   const started = new Date(data.workout.startedAt);
   const dateText = formatDate(started);
   const timeRange = data.workout.finishedAt
@@ -416,36 +418,54 @@ export default function SummaryScreen() {
             </Text>
           </View>
           <View style={styles.table}>
-            {data.exercises.map((e, i) => (
-              <View
-                key={e.workoutExerciseId}
-                style={[styles.tableRow, i < data.exercises.length - 1 && styles.tableRowBorder]}
-              >
-                <View style={[styles.flex, styles.nameCell]}>
-                  <Text
-                    variant="bodyM"
-                    color={e.skipped ? 'textSecondary' : 'textPrimary'}
-                    numberOfLines={2}
-                    style={styles.shrink}
-                  >
-                    {e.exerciseName}
-                  </Text>
-                  {prIds.has(e.exerciseId) ? <PrTag /> : null}
+            {data.exercises.map((e, i) => {
+              const group = e.groupId ? groupById.get(e.groupId) : undefined;
+              const first =
+                group !== undefined && group.workoutExerciseIds[0] === e.workoutExerciseId;
+              const last = i === data.exercises.length - 1;
+              return (
+                <View key={e.workoutExerciseId}>
+                  {first ? (
+                    <View style={styles.groupHead}>
+                      <Text variant="label" color="accent">
+                        {`${group.kind === 'circuit' ? 'CIRCUITO' : 'SUPERSERIE'} ${group.letter} · ${group.roundsDone} ${group.roundsDone === 1 ? 'VUELTA' : 'VUELTAS'}`}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <View style={[styles.tableRow, !last && styles.tableRowBorder]}>
+                    <View style={[styles.flex, styles.nameCell]}>
+                      {group && e.groupLabel ? <GroupBadge label={e.groupLabel} /> : null}
+                      <Text
+                        variant="bodyM"
+                        color={e.skipped ? 'textSecondary' : 'textPrimary'}
+                        numberOfLines={2}
+                        style={styles.shrink}
+                      >
+                        {e.exerciseName}
+                      </Text>
+                      {prIds.has(e.exerciseId) ? <PrTag /> : null}
+                    </View>
+                    <Text
+                      variant="numMd"
+                      style={styles.colSet}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {e.bestTimeSet
+                        ? formatTimeSet(e.bestTimeSet, unit)
+                        : e.bestSet
+                          ? `${formatNumber(kgToUnit(e.bestSet.weightKg, unit))} × ${e.bestSet.reps}`
+                          : e.skipped
+                            ? 'Saltado'
+                            : '—'}
+                    </Text>
+                    <Text variant="numMd" color="textSecondary" style={styles.colE1rm}>
+                      {e.bestSet ? formatNumber(kgToUnit(e.bestSet.e1rmKg, unit), 0) : '—'}
+                    </Text>
+                  </View>
                 </View>
-                <Text variant="numMd" style={styles.colSet} numberOfLines={1} adjustsFontSizeToFit>
-                  {e.bestTimeSet
-                    ? formatTimeSet(e.bestTimeSet, unit)
-                    : e.bestSet
-                      ? `${formatNumber(kgToUnit(e.bestSet.weightKg, unit))} × ${e.bestSet.reps}`
-                      : e.skipped
-                        ? 'Saltado'
-                        : '—'}
-                </Text>
-                <Text variant="numMd" color="textSecondary" style={styles.colE1rm}>
-                  {e.bestSet ? formatNumber(kgToUnit(e.bestSet.e1rmKg, unit), 0) : '—'}
-                </Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </View>
 
@@ -545,6 +565,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.md + 2,
   },
+  groupHead: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xs },
   tableRowBorder: { borderBottomWidth: stroke.hairline, borderBottomColor: colors.divider },
   nameCell: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   colSet: { width: 88, textAlign: 'right' },

@@ -88,6 +88,8 @@ interface GroupTableProps {
   running?: { setId: string; startedAt: number } | null;
   shake: { setId: string; n: number; field: 'kg' | 'reps' } | null;
   onCollapse: () => void;
+  /** The ⋯ of the group: add, take out, rests, ungroup. */
+  onOpenMenu: () => void;
   onStartSet: (setId: string) => void;
   onFinishSet: (setId: string) => void;
   onCommitTime: (setId: string, seconds: number) => void;
@@ -117,6 +119,7 @@ export function GroupTable({
   running = null,
   shake,
   onCollapse,
+  onOpenMenu,
   onStartSet,
   onFinishSet,
   onCommitTime,
@@ -247,10 +250,14 @@ export function GroupTable({
             {`${formatClock(restBetweenExercisesSeconds)} · ${formatClock(restBetweenRoundsSeconds)}`}
           </Text>
         </View>
-        {/* The menu of the group comes in a later PR: the slot stays. */}
-        <View style={styles.menuSlot} importantForAccessibility="no-hide-descendants">
-          <Icon name="more" size={22} color="textDisabled" />
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Menú de ${groupTitle(kind, letter)}`}
+          onPress={onOpenMenu}
+          style={styles.menuSlot}
+        >
+          <Icon name="more" size={22} color="textSecondary" />
+        </Pressable>
       </View>
 
       <View style={styles.grid}>

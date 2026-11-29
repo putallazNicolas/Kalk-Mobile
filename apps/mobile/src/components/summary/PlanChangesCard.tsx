@@ -36,11 +36,20 @@ function lineOf(item: PlanChangeItem): { sign: string; text: string } {
       };
     case 'groupRemoved':
       return { sign: '−', text: `${groupName(item.size)} ${item.letter} desarmada` };
-    case 'groupRestsChanged':
+    case 'groupRestsChanged': {
+      // Only what changed: "1:00 → 0:30", or both "1:00 · 3:00 → 0:30 · 2:00".
+      const between = item.from.restBetweenExercisesSeconds !== item.to.restBetweenExercisesSeconds;
+      const rounds = item.from.restBetweenRoundsSeconds !== item.to.restBetweenRoundsSeconds;
+      const pick = (r: typeof item.from) =>
+        [
+          ...(between ? [formatClock(r.restBetweenExercisesSeconds)] : []),
+          ...(rounds ? [formatClock(r.restBetweenRoundsSeconds)] : []),
+        ].join(' · ');
       return {
         sign: '↕',
-        text: `${groupName(item.size)} ${item.letter}: descansos ${formatClock(item.from.restBetweenExercisesSeconds)} → ${formatClock(item.to.restBetweenExercisesSeconds)}`,
+        text: `${groupName(item.size)} ${item.letter}: descansos ${pick(item.from)} → ${pick(item.to)}`,
       };
+    }
     case 'groupMembersChanged':
       return {
         sign: item.added.length >= item.removed.length ? '+' : '−',
