@@ -10,6 +10,7 @@ import SummaryScreen from '../app/resumen/[workoutId]';
 import { ConfirmHost } from '../components/ConfirmDialog';
 import { ActiveWorkout } from '../components/workout/ActiveWorkout';
 import { DataProvider } from '../data/DataProvider';
+import { panelScrollTarget } from '../lib/groupFlow';
 
 import { routeParams, router } from './routerMock';
 
@@ -167,5 +168,16 @@ describe('Resumen with a group made during the workout', () => {
     expect(await screen.findByText('SUPERSERIE A · 2 VUELTAS')).toBeTruthy();
     expect(screen.getByText('A1')).toBeTruthy();
     expect(screen.getByText('A2')).toBeTruthy();
+  });
+});
+
+describe('load panel above the rest bar', () => {
+  it('asks for a scroll only when the panel is hidden under the bar', () => {
+    // Viewport 600, bar covers 140: the panel must end above 460 of the viewport.
+    const base = { viewportHeight: 600, clearance: 140 };
+    expect(panelScrollTarget({ ...base, scrollY: 0, panelBottom: 400 })).toBeNull();
+    expect(panelScrollTarget({ ...base, scrollY: 0, panelBottom: 560 })).toBe(100);
+    expect(panelScrollTarget({ ...base, scrollY: 100, panelBottom: 560 })).toBeNull();
+    expect(panelScrollTarget({ ...base, scrollY: 0, panelBottom: 560, clearance: 0 })).toBeNull();
   });
 });

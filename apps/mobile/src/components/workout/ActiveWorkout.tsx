@@ -30,7 +30,13 @@ import { attempt } from '../../lib/errors';
 import { inputToKg, inputToReps, weightToInput } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
 import { isFinishedExercise, moveId } from '../../lib/reorder';
-import { isUnitDone, restPlanAfter, stepsOf, unitKey } from '../../lib/groupFlow';
+import {
+  isUnitDone,
+  panelScrollTarget,
+  restPlanAfter,
+  stepsOf,
+  unitKey,
+} from '../../lib/groupFlow';
 import { restSecondsFor } from '../../lib/rest';
 import { STOPWATCH_MAX_SECONDS, stopwatchSeconds } from '../../lib/timeFormat';
 import { useNow } from '../../lib/useNow';
@@ -217,6 +223,9 @@ export function ActiveWorkout({
   const pendingFocus = useRef<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const blockY = useRef(new Map<string, number>());
+  /** The open group's table: y of its card and bottom of its load panel (inside the card). */
+  const panelPos = useRef({ cardY: 0, bottom: 0 });
+  const scrollPos = useRef({ y: 0, height: 0 });
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Saves run one after another, in tap order. */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -1025,7 +1034,10 @@ export function ActiveWorkout({
       }));
     const steps = allSteps.filter((st) => st.groupId === groupId);
     const rounds = steps[0]?.rounds ?? 0;
-    const layoutY = (y: number) => all.forEach((e) => blockY.current.set(e.id, y));
+    const layoutY = (y: number) => {
+      all.forEach((e) => blockY.current.set(e.id, y));
+      if (open) panelPos.current.cardY = y;
+    };
     const firstId = members[0]?.exercise.id ?? all[0]!.id;
     const open = openGroupId === groupId;
     const done = steps.length > 0 && steps.every((st) => doneSetIds.has(st.setId));
@@ -1055,6 +1067,9 @@ export function ActiveWorkout({
             setExpanded(null);
           }}
           onOpenMenu={() => setGroupMenu({ groupId, step: 'menu' })}
+          onPanelBottom={(b) => {
+            panelPos.current.bottom = b;
+          }}
           onStartSet={startSet}
           onFinishSet={finishSet}
           onCommitTime={commitTime}
@@ -1139,6 +1154,30 @@ export function ActiveWorkout({
     );
   }
 
+  // A group's load panel must not hide under the floating rest bar: after every step (the focus
+  // moves, a rest starts) scroll it into view, only when it is hidden. Ungrouped exercises scroll
+  // as before.
+  const restActive = rest !== null;
+  const panelFocus = openGroupId !== undefined ? `${focusSetId}:${rest?.id ?? 0}` : null;
+  useEffect(() => {
+    if (panelFocus === null) return;
+    const id = setTimeout(() => {
+      const { cardY, bottom } = panelPos.current;
+      const { y, height } = scrollPos.current;
+      if (height <= 0) return;
+      const target = panelScrollTarget({
+        panelBottom: cardY + bottom,
+        scrollY: y,
+        viewportHeight: height,
+        clearance: restActive ? REST_BAR_CLEARANCE : 0,
+      });
+      if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
+    }, 80);
+    return () => clearTimeout(id);
+    // `restActive` only matters when `panelFocus` (which carries the rest id) changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelFocus]);
+
   const renderedGroups = new Set<string>();
   const menuGroup = groupMenu ? groupInfo.get(groupMenu.groupId) : undefined;
   const groupMenuInfo = menuGroup
@@ -1202,6 +1241,13 @@ export function ActiveWorkout({
       </View>
       <ScrollView
         ref={scrollRef}
+        onLayout={(e) => {
+          scrollPos.current.height = e.nativeEvent.layout.height;
+        }}
+        onScroll={(e) => {
+          scrollPos.current.y = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={64}
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

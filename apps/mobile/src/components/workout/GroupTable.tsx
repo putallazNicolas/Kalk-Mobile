@@ -90,6 +90,8 @@ interface GroupTableProps {
   onCollapse: () => void;
   /** The ⋯ of the group: add, take out, rests, ungroup. */
   onOpenMenu: () => void;
+  /** Bottom of the load panel inside this card, to keep it above the rest bar. */
+  onPanelBottom?: (bottom: number) => void;
   onStartSet: (setId: string) => void;
   onFinishSet: (setId: string) => void;
   onCommitTime: (setId: string, seconds: number) => void;
@@ -120,6 +122,7 @@ export function GroupTable({
   shake,
   onCollapse,
   onOpenMenu,
+  onPanelBottom,
   onStartSet,
   onFinishSet,
   onCommitTime,
@@ -293,34 +296,39 @@ export function GroupTable({
       </View>
 
       {panelStep && panelSet && panelMember ? (
-        <LoadPanel
-          key={panelSet.id}
-          step={panelStep}
-          member={panelMember}
-          set={panelSet}
-          unit={unit}
-          input={inputs[panelSet.id] ?? { kg: '', reps: '' }}
-          running={running}
-          shake={shake}
-          correcting={editStep !== undefined}
-          onStartSet={onStartSet}
-          onFinishSet={onFinishSet}
-          onCommitTime={onCommitTime}
-          onChangeKg={onChangeKg}
-          onChangeReps={onChangeReps}
-          onBlurSet={onBlurSet}
-          registerRef={registerRef}
-          onCheck={() => {
-            if (editStep) {
-              // A correction is saved with the field's blur: the ✓ only closes it.
-              onBlurSet(editStep.setId);
-              setEditId(null);
-              return;
-            }
-            onToggleComplete(panelSet.id);
-          }}
-          onUndo={() => onToggleComplete(panelSet.id)}
-        />
+        <View
+          testID="group-panel"
+          onLayout={(e) => onPanelBottom?.(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+        >
+          <LoadPanel
+            key={panelSet.id}
+            step={panelStep}
+            member={panelMember}
+            set={panelSet}
+            unit={unit}
+            input={inputs[panelSet.id] ?? { kg: '', reps: '' }}
+            running={running}
+            shake={shake}
+            correcting={editStep !== undefined}
+            onStartSet={onStartSet}
+            onFinishSet={onFinishSet}
+            onCommitTime={onCommitTime}
+            onChangeKg={onChangeKg}
+            onChangeReps={onChangeReps}
+            onBlurSet={onBlurSet}
+            registerRef={registerRef}
+            onCheck={() => {
+              if (editStep) {
+                // A correction is saved with the field's blur: the ✓ only closes it.
+                onBlurSet(editStep.setId);
+                setEditId(null);
+                return;
+              }
+              onToggleComplete(panelSet.id);
+            }}
+            onUndo={() => onToggleComplete(panelSet.id)}
+          />
+        </View>
       ) : null}
     </View>
   );
