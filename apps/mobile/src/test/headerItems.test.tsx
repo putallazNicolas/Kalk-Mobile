@@ -20,6 +20,8 @@ const METRICS = {
   frame: { x: 0, y: 0, width: 393, height: 852 },
   insets: { top: 59, left: 0, right: 0, bottom: 34 },
 };
+/** Read through a function: TS would narrow `stackOptions.current` to undefined after resetting it. */
+const headerRight = () => stackOptions.current?.headerRight;
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
 async function renderScreen(repos: Repositories, ui: ReactElement) {
@@ -56,7 +58,7 @@ describe('stack headers: no empty headerRight', () => {
     stackOptions.current = undefined;
     await renderScreen(repos, <DayScreen />);
     await screen.findByText(first, { exact: false });
-    expect(stackOptions.current?.headerRight).toBeUndefined();
+    expect(headerRight()).toBeUndefined();
   });
 
   it('Armar día with two ungrouped exercises shows "Agrupar" there', async () => {
@@ -64,7 +66,7 @@ describe('stack headers: no empty headerRight', () => {
     routeParams.current = { dayId: day.id };
     await renderScreen(repos, <DayScreen />);
     await screen.findByText(first, { exact: false });
-    expect(stackOptions.current?.headerRight).toBeDefined();
+    expect(headerRight()).toBeDefined();
     expect(screen.getByLabelText('Agrupar')).toBeTruthy();
   });
 
@@ -74,6 +76,6 @@ describe('stack headers: no empty headerRight', () => {
     stackOptions.current = undefined;
     await renderScreen(repos, <RoutineScreen />);
     await screen.findByText('Día 1', { exact: false });
-    expect(stackOptions.current?.headerRight).toBeUndefined();
+    expect(headerRight()).toBeUndefined();
   });
 });
