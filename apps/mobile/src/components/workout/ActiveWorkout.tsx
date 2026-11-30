@@ -1263,7 +1263,10 @@ export function ActiveWorkout({
         }}
         scrollEventThrottle={64}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: rest ? REST_BAR_CLEARANCE : space.xxl },
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -1388,7 +1391,7 @@ export function ActiveWorkout({
 const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', gap: space.sm },
   strip: { gap: space.sm + 2, paddingBottom: space.md },
-  content: { gap: space.sm, paddingBottom: REST_BAR_CLEARANCE },
+  content: { gap: space.sm },
   groupStack: { gap: space.sm },
   allDone: {
     marginTop: space.sm,

@@ -71,7 +71,9 @@ function Stat({
 }) {
   return (
     <Animated.View entering={useEnter('stat', index)} style={styles.stat}>
-      <Text variant="label">{label}</Text>
+      <Text variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {label}
+      </Text>
       {children}
     </Animated.View>
   );
@@ -82,7 +84,7 @@ function DurationValue({ seconds }: { seconds: number }) {
   const text = formatClock(seconds);
   const cut = text.lastIndexOf(':');
   return (
-    <Text variant="numXL">
+    <Text variant="numXL" numberOfLines={1} adjustsFontSizeToFit>
       {text.slice(0, cut)}
       <Text variant="numXL" color="textTertiary">
         {text.slice(cut)}
@@ -144,7 +146,9 @@ function PrRowView({ row, index, unit }: { row: PrRow; index: number; unit: Weig
   return (
     <Animated.View entering={useEnter('rise', index)} style={styles.prRow}>
       <View style={styles.flex}>
-        <Text variant="bodyMSemi">{row.exerciseName}</Text>
+        <Text variant="bodyMSemi" numberOfLines={2}>
+          {row.exerciseName}
+        </Text>
         <View style={styles.inlineRow}>
           <Text variant="caption">{record.type === 'e1rm' ? 'e1RM' : 'Peso'}</Text>
           <Text variant="numS" color="textPrimary">
@@ -183,7 +187,9 @@ function TimeRecordRow({ row, index, unit }: { row: PrRow; index: number; unit: 
   return (
     <Animated.View entering={useEnter('rise', index)} style={styles.prRow}>
       <View style={styles.flex}>
-        <Text variant="bodyMSemi">{row.exerciseName}</Text>
+        <Text variant="bodyMSemi" numberOfLines={2}>
+          {row.exerciseName}
+        </Text>
         <View style={styles.inlineRow}>
           <Text variant="caption">Tiempo</Text>
           <Text variant="numS" color="textPrimary">
@@ -338,7 +344,7 @@ export default function SummaryScreen() {
             <DurationValue seconds={data.durationSeconds} />
           </Stat>
           <Stat label="Series" index={1}>
-            <Text variant="numXL">
+            <Text variant="numXL" numberOfLines={1} adjustsFontSizeToFit>
               {data.completedSets}
               <Text variant="numXL" color="textTertiary">
                 /{data.totalSets}
@@ -427,7 +433,7 @@ export default function SummaryScreen() {
                 <View key={e.workoutExerciseId}>
                   {first ? (
                     <View style={styles.groupHead}>
-                      <Text variant="label" color="accent">
+                      <Text variant="label" color="accent" numberOfLines={1}>
                         {`${group.kind === 'circuit' ? 'CIRCUITO' : 'SUPERSERIE'} ${group.letter} · ${group.roundsDone} ${group.roundsDone === 1 ? 'VUELTA' : 'VUELTAS'}`}
                       </Text>
                     </View>

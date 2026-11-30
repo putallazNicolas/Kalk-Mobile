@@ -13,6 +13,7 @@ import Animated, {
 
 import { deleteAccessibility } from '../lib/deleteAccessibility';
 import { haptics } from '../lib/haptics';
+import { useKeyboardBar } from '../lib/useKeyboardBar';
 import { colors, hit, inputType, motion, radii, space, stroke } from '../theme';
 
 import { AnimatedCheck } from './icons';
@@ -117,6 +118,9 @@ export function SetRow({
   onBlurReps,
 }: SetRowProps) {
   const reduced = useReducedMotion();
+  // The screen's keyboard bar: kg -> reps -> next set's kg (`onSubmit*`), last one just closes.
+  const kgBar = useKeyboardBar(onSubmitKg);
+  const repsBar = useKeyboardBar(onSubmitReps);
   const [kgFocus, setKgFocus] = useState(false);
   const [repsFocus, setRepsFocus] = useState(false);
   const isFocus = !completed && (focused || kgFocus || repsFocus);
@@ -248,9 +252,13 @@ export function SetRow({
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={onSubmitKg}
-          onFocus={() => setKgFocus(true)}
+          onFocus={() => {
+            setKgFocus(true);
+            kgBar.onFocus();
+          }}
           onBlur={() => {
             setKgFocus(false);
+            kgBar.onBlur();
             onBlurKg?.();
           }}
         />
@@ -274,9 +282,13 @@ export function SetRow({
           selectTextOnFocus
           accessibilityLabel={`Repeticiones, serie ${index}`}
           onSubmitEditing={onSubmitReps}
-          onFocus={() => setRepsFocus(true)}
+          onFocus={() => {
+            setRepsFocus(true);
+            repsBar.onFocus();
+          }}
           onBlur={() => {
             setRepsFocus(false);
+            repsBar.onBlur();
             onBlurReps?.();
           }}
         />

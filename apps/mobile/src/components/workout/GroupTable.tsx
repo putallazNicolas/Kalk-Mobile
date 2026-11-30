@@ -28,6 +28,7 @@ import Animated, {
 
 import { formatClock } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
+import { useKeyboardBar } from '../../lib/useKeyboardBar';
 import { bestText, doneCell, groupShortName, previousCell, rowName } from '../../lib/groupFlow';
 import { colors, hit, inputType, radii, space, stroke } from '../../theme';
 import { Icon } from '../icons';
@@ -237,7 +238,7 @@ export function GroupTable({
           onPress={onCollapse}
           style={styles.title}
         >
-          <Text variant="label" color="accent">
+          <Text variant="label" color="accent" numberOfLines={1}>
             {`${groupTitle(kind, letter)} · VUELTA ${currentRound} DE ${rounds}`}
           </Text>
           <Text variant="displayM" numberOfLines={1}>
@@ -408,6 +409,10 @@ function LoadPanel({
   }, [shakeN, reduced, shakeX]);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
 
+  // Keyboard bar: kg -> reps, reps closes the keyboard (the check completes the step).
+  const repsEl = useRef<TextInputInstance | null>(null);
+  const kgBar = useKeyboardBar(() => repsEl.current?.focus());
+  const repsBar = useKeyboardBar();
   const [kgFocus, setKgFocus] = useState(false);
   const [repsFocus, setRepsFocus] = useState(false);
   const head = `${correcting ? 'CORRIGIENDO' : 'AHORA'} · ${member.label} · ${member.name} · V${round}`;
@@ -421,7 +426,7 @@ function LoadPanel({
         <Text variant="label" color="accent" numberOfLines={1} style={styles.flex}>
           {head}
         </Text>
-        <Text variant="caption" color="textTertiary" numberOfLines={1}>
+        <Text variant="caption" color="textTertiary" numberOfLines={1} style={styles.panelPrev}>
           {previous ? `ant. ${previous}` : 'ant. —'}
         </Text>
       </View>
@@ -465,9 +470,13 @@ function LoadPanel({
                 selectionColor={colors.accent}
                 selectTextOnFocus
                 accessibilityLabel={`Kg, ${where}`}
-                onFocus={() => setKgFocus(true)}
+                onFocus={() => {
+                  setKgFocus(true);
+                  kgBar.onFocus();
+                }}
                 onBlur={() => {
                   setKgFocus(false);
+                  kgBar.onBlur();
                   onBlurSet(set.id);
                 }}
               />
@@ -479,7 +488,10 @@ function LoadPanel({
             </Text>
             <Animated.View style={shakeField === 'reps' ? shakeStyle : undefined}>
               <TextInput
-                ref={(el) => registerRef(`${set.id}:reps`, el)}
+                ref={(el) => {
+                  repsEl.current = el;
+                  registerRef(`${set.id}:reps`, el);
+                }}
                 style={[styles.input, repsFocus && styles.inputFocused]}
                 value={input.reps}
                 onChangeText={(t) => onChangeReps(set.id, t)}
@@ -491,9 +503,13 @@ function LoadPanel({
                 selectionColor={colors.accent}
                 selectTextOnFocus
                 accessibilityLabel={`Repeticiones, ${where}`}
-                onFocus={() => setRepsFocus(true)}
+                onFocus={() => {
+                  setRepsFocus(true);
+                  repsBar.onFocus();
+                }}
                 onBlur={() => {
                   setRepsFocus(false);
+                  repsBar.onBlur();
                   onBlurSet(set.id);
                 }}
               />
@@ -718,6 +734,7 @@ const styles = StyleSheet.create({
     borderWidth: stroke.hairline,
     borderColor: colors.border,
   },
+  panelPrev: { flexShrink: 1, maxWidth: '45%' },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   inputs: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   field: { flex: 1, gap: space.xs },
