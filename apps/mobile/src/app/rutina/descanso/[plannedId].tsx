@@ -1,7 +1,7 @@
 import { MAX_REST_SECONDS, REST_STEP_SECONDS, type PlannedExercise } from '@gym/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -76,83 +76,84 @@ function Picker({ data }: { data: Loaded }) {
   return (
     <>
       <SheetHeader eyebrow={`Descanso · ${name}`} subtitle="Arranca solo al tildar cada serie" />
-      <View style={styles.readoutRow}>
-        <HoldButton
-          accessibilityLabel="Restar 15 segundos"
-          disabled={rest <= 0}
-          step={() => step(-REST_STEP_SECONDS)}
-          style={[styles.stepBtn, styles.minus]}
-        >
-          <Text variant="stepLabel">−{REST_STEP_SECONDS} s</Text>
-        </HoldButton>
-        <View style={styles.readout} accessibilityLiveRegion="polite">
-          <Bump trigger={rest}>
-            {rest === 0 ? (
-              <Text variant="numLCaps" color="textBody" style={styles.none}>
-                Sin descanso
-              </Text>
-            ) : (
-              <Text variant="numHero" accessibilityLabel={restSpoken(rest)}>
-                {restLabel(rest)}
-              </Text>
-            )}
-          </Bump>
-          <Text variant="caption" color="textTertiary">
-            {rest === 0 ? 'No aparece el temporizador' : restSpoken(rest)}
-          </Text>
-        </View>
-        <HoldButton
-          accessibilityLabel="Sumar 15 segundos"
-          disabled={rest >= MAX_REST_SECONDS}
-          step={() => step(REST_STEP_SECONDS)}
-          style={[styles.stepBtn, styles.plus]}
-        >
-          <Text variant="stepLabel" color="accent">
-            +{REST_STEP_SECONDS} s
-          </Text>
-        </HoldButton>
-      </View>
-
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Descansos frecuentes"
-        style={styles.grid}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + space.lg }}
       >
-        {PRESET_ROWS.map((row, r) => (
-          <View key={r} style={styles.gridRow}>
-            {row.map((value) => {
-              const on = value === rest;
-              return (
-                <PressableScale
-                  key={value}
-                  accessibilityRole="radio"
-                  accessibilityLabel={restLabel(value)}
-                  accessibilityState={{ checked: on }}
-                  onPress={() => {
-                    if (value !== latest.current) setRest(value);
-                  }}
-                  style={[styles.preset, value === 0 && styles.presetWide, on && styles.presetOn]}
-                >
-                  <Text
-                    variant={value === 0 ? 'presetSmall' : 'unitPill'}
-                    color={on ? 'onAccent' : 'textBody'}
-                  >
-                    {restLabel(value)}
-                  </Text>
-                </PressableScale>
-              );
-            })}
+        <View style={styles.readoutRow}>
+          <HoldButton
+            accessibilityLabel="Restar 15 segundos"
+            disabled={rest <= 0}
+            step={() => step(-REST_STEP_SECONDS)}
+            style={[styles.stepBtn, styles.minus]}
+          >
+            <Text variant="stepLabel">−{REST_STEP_SECONDS} s</Text>
+          </HoldButton>
+          <View style={styles.readout} accessibilityLiveRegion="polite">
+            <Bump trigger={rest}>
+              {rest === 0 ? (
+                <Text variant="numLCaps" color="textBody" style={styles.none}>
+                  Sin descanso
+                </Text>
+              ) : (
+                <Text variant="numHero" accessibilityLabel={restSpoken(rest)}>
+                  {restLabel(rest)}
+                </Text>
+              )}
+            </Bump>
+            <Text variant="caption" color="textTertiary">
+              {rest === 0 ? 'No aparece el temporizador' : restSpoken(rest)}
+            </Text>
           </View>
-        ))}
-      </View>
-      <Text
-        variant="caption"
-        color="textTertiary"
-        style={[styles.foot, { marginBottom: insets.bottom }]}
-      >
-        Siempre en minutos y segundos. Pasos de 15 s, de 0:15 a 10:00. Mantené apretado ± para
-        avanzar rápido.
-      </Text>
+          <HoldButton
+            accessibilityLabel="Sumar 15 segundos"
+            disabled={rest >= MAX_REST_SECONDS}
+            step={() => step(REST_STEP_SECONDS)}
+            style={[styles.stepBtn, styles.plus]}
+          >
+            <Text variant="stepLabel" color="accent">
+              +{REST_STEP_SECONDS} s
+            </Text>
+          </HoldButton>
+        </View>
+
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Descansos frecuentes"
+          style={styles.grid}
+        >
+          {PRESET_ROWS.map((row, r) => (
+            <View key={r} style={styles.gridRow}>
+              {row.map((value) => {
+                const on = value === rest;
+                return (
+                  <PressableScale
+                    key={value}
+                    accessibilityRole="radio"
+                    accessibilityLabel={restLabel(value)}
+                    accessibilityState={{ checked: on }}
+                    onPress={() => {
+                      if (value !== latest.current) setRest(value);
+                    }}
+                    style={[styles.preset, value === 0 && styles.presetWide, on && styles.presetOn]}
+                  >
+                    <Text
+                      variant={value === 0 ? 'presetSmall' : 'unitPill'}
+                      color={on ? 'onAccent' : 'textBody'}
+                    >
+                      {restLabel(value)}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+        <Text variant="caption" color="textTertiary" style={styles.foot}>
+          Siempre en minutos y segundos. Pasos de 15 s, de 0:15 a 10:00. Mantené apretado ± para
+          avanzar rápido.
+        </Text>
+      </ScrollView>
     </>
   );
 }

@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, hit, motion, radii, space, stroke } from '../theme';
 
@@ -42,7 +42,19 @@ const HANDLE_HEIGHT = 5;
  * Bottom sheet of actions (design/S6 §2, F1 1A): a label on top and 52 pt rows with an icon.
  * The destructive action goes last, in danger, under a rule.
  */
-export function ActionSheet({ visible, label, items, note, onClose }: ActionSheetProps) {
+export function ActionSheet(props: ActionSheetProps) {
+  // A Modal is a new native window: it needs its own provider to measure the bottom inset.
+  return (
+    <Modal visible={props.visible} transparent animationType="none" onRequestClose={props.onClose}>
+      <SafeAreaProvider>
+        <SheetBody {...props} />
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+function SheetBody({ visible, label, items, note, onClose }: ActionSheetProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const progress = useSharedValue(0);
@@ -63,23 +75,26 @@ export function ActionSheet({ visible, label, items, note, onClose }: ActionShee
   }));
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityLabel="Cerrar"
-            onPress={onClose}
-          />
-        </Animated.View>
-        <Animated.View
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }, sheet]}
-          accessibilityViewIsModal
-        >
-          <View style={styles.handle} />
-          <Text variant="label" style={styles.label} numberOfLines={1}>
-            {label}
-          </Text>
+    <View style={styles.root}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={onClose} />
+      </Animated.View>
+      <Animated.View
+        style={[
+          styles.sheet,
+          {
+            paddingBottom: Math.max(insets.bottom, space.lg),
+            maxHeight: windowHeight - insets.top - space.lg,
+          },
+          sheet,
+        ]}
+        accessibilityViewIsModal
+      >
+        <View style={styles.handle} />
+        <Text variant="label" style={styles.label} numberOfLines={1}>
+          {label}
+        </Text>
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} style={styles.rows}>
           {items.map((item) => {
             const tint = item.destructive ? 'danger' : 'textPrimary';
             return (
@@ -98,7 +113,7 @@ export function ActionSheet({ visible, label, items, note, onClose }: ActionShee
                 }}
               >
                 <Icon name={item.icon} size={20} color={tint} strokeWidth={2.2} />
-                <Text variant="bodyStrong" color={tint} style={styles.rowLabel}>
+                <Text variant="bodyStrong" color={tint} numberOfLines={2} style={styles.rowLabel}>
                   {item.label}
                 </Text>
                 {item.detail ? (
@@ -114,9 +129,9 @@ export function ActionSheet({ visible, label, items, note, onClose }: ActionShee
               {note}
             </Text>
           ) : null}
-        </Animated.View>
-      </View>
-    </Modal>
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -147,6 +162,7 @@ const styles = StyleSheet.create({
     gap: space.md + 2,
     paddingHorizontal: space.lg,
   },
+  rows: { flexGrow: 0, flexShrink: 1 },
   rowDestructive: { borderTopWidth: stroke.hairline, borderTopColor: colors.border },
   rowPressed: { backgroundColor: colors.border },
   rowLabel: { flex: 1 },

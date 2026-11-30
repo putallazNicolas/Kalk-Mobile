@@ -1,12 +1,12 @@
-import { useEffect } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, elevation, hit, motion, radii, space, stroke, type ColorToken } from '../theme';
 
@@ -45,8 +45,37 @@ const MENU_WIDTH = 220;
 /** The menu opens below the top-right "more" button of the screen header. */
 const ANCHOR_OFFSET = hit.cta;
 
+const EDGE_GAP = space.sm;
+
+/**
+ * Top of the menu: where it hangs (`anchorTop`), pulled up so its bottom stays above the home
+ * indicator and never above the status bar. Without a measured height yet it stays where it is.
+ */
+export function clampMenuTop(
+  anchorTop: number,
+  menuHeight: number,
+  windowHeight: number,
+  insets: { top: number; bottom: number },
+): number {
+  const max = windowHeight - insets.bottom - EDGE_GAP - menuHeight;
+  return Math.max(insets.top + EDGE_GAP, Math.min(anchorTop, max));
+}
+
 /** Popover menu (e2) that grows from the top-right corner. */
-export function ActionMenu({ visible, title, items, onClose, anchor }: ActionMenuProps) {
+export function ActionMenu(props: ActionMenuProps) {
+  // A Modal is a new native window: it needs its own provider to measure the insets.
+  return (
+    <Modal visible={props.visible} transparent animationType="none" onRequestClose={props.onClose}>
+      <SafeAreaProvider>
+        <MenuBody {...props} />
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+function MenuBody({ visible, title, items, onClose, anchor }: ActionMenuProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const [menuHeight, setMenuHeight] = useState(0);
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const progress = useSharedValue(0);
@@ -78,61 +107,56 @@ export function ActionMenu({ visible, title, items, onClose, anchor }: ActionMen
     };
   });
 
+  const top = clampMenuTop(
+    anchor ? anchor.top : insets.top + ANCHOR_OFFSET,
+    menuHeight,
+    windowHeight,
+    insets,
+  );
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Cerrar menú">
-        <Animated.View
-          style={[
-            styles.menu,
-            anchor
-              ? { top: anchor.top, right: anchor.right }
-              : { top: insets.top + ANCHOR_OFFSET, right: space.lg },
-            animated,
-          ]}
-          accessibilityRole="menu"
-        >
-          {title ? (
-            <Text variant="label" style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-          ) : null}
-          {items.map((item) => {
-            const icon = item.icon ?? (item.destructive ? 'trash' : undefined);
-            const tint = item.disabled
-              ? 'textDisabled'
-              : item.destructive
-                ? 'danger'
-                : 'textPrimary';
-            return (
-              <View key={item.label}>
-                {item.separatorBefore ? <View style={styles.separator} /> : null}
-                <Pressable
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ disabled: item.disabled }}
-                  disabled={item.disabled}
-                  style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-                  onPress={() => {
-                    onClose();
-                    item.onPress();
-                  }}
-                >
-                  {icon ? (
-                    <Icon
-                      name={icon}
-                      size={20}
-                      color={item.disabled ? tint : (item.iconColor ?? tint)}
-                    />
-                  ) : null}
-                  <Text variant="bodyStrong" color={tint}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          })}
-        </Animated.View>
-      </Pressable>
-    </Modal>
+    <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Cerrar menú">
+      <Animated.View
+        onLayout={(e) => setMenuHeight(e.nativeEvent.layout.height)}
+        style={[styles.menu, { top, right: anchor ? anchor.right : space.lg }, animated]}
+        accessibilityRole="menu"
+      >
+        {title ? (
+          <Text variant="label" style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+        ) : null}
+        {items.map((item) => {
+          const icon = item.icon ?? (item.destructive ? 'trash' : undefined);
+          const tint = item.disabled ? 'textDisabled' : item.destructive ? 'danger' : 'textPrimary';
+          return (
+            <View key={item.label}>
+              {item.separatorBefore ? <View style={styles.separator} /> : null}
+              <Pressable
+                accessibilityRole="menuitem"
+                accessibilityState={{ disabled: item.disabled }}
+                disabled={item.disabled}
+                style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+                onPress={() => {
+                  onClose();
+                  item.onPress();
+                }}
+              >
+                {icon ? (
+                  <Icon
+                    name={icon}
+                    size={20}
+                    color={item.disabled ? tint : (item.iconColor ?? tint)}
+                  />
+                ) : null}
+                <Text variant="bodyStrong" color={tint} numberOfLines={1} style={styles.itemLabel}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -163,5 +187,6 @@ const styles = StyleSheet.create({
     marginHorizontal: space.sm,
     backgroundColor: colors.border,
   },
+  itemLabel: { flexShrink: 1 },
   itemPressed: { backgroundColor: colors.border },
 });

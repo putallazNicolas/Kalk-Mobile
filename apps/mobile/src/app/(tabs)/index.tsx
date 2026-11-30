@@ -243,11 +243,13 @@ export default function HoyScreen() {
     body = <ErrorState message="No pudimos cargar tu día." onRetry={reload} />;
   else if (data && isEmpty)
     body = (
-      <HomeEmpty
-        onCreateRoutine={createFirstRoutine}
-        onFreeWorkout={startFree}
-        onImport={() => router.push('/perfil')}
-      />
+      <ScrollView contentContainerStyle={styles.emptyContent} showsVerticalScrollIndicator={false}>
+        <HomeEmpty
+          onCreateRoutine={createFirstRoutine}
+          onFreeWorkout={startFree}
+          onImport={() => router.push('/perfil')}
+        />
+      </ScrollView>
     );
   else if (data) {
     const { inProgress, inProgressDetail, active, suggested, recent, lastSameDay } = data;
@@ -385,6 +387,7 @@ const styles = StyleSheet.create({
   recentNameText: { flexShrink: 1 },
   body: { flex: 1 },
   content: { gap: space.md, paddingBottom: space.xl },
+  emptyContent: { paddingBottom: space.xl },
   section: { marginTop: space.sm, gap: space.sm },
   sectionLabel: { paddingTop: space.xs },
   recentList: { gap: space.xs + 2 },
