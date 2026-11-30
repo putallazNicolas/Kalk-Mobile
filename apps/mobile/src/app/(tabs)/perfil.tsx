@@ -294,7 +294,7 @@ function StatCell({ label, value, divider }: { label: string; value: string; div
   return (
     <View style={[styles.statCell, divider && styles.statDivider]}>
       <Text variant="label">{label}</Text>
-      <Text variant="numL" numberOfLines={1}>
+      <Text variant="numL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {value}
       </Text>
     </View>

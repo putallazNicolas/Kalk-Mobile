@@ -463,7 +463,7 @@ function StatCell({
   return (
     <View style={[styles.statCell, divider && styles.statDivider]}>
       <Text variant="label">{label}</Text>
-      <Text variant="numL">
+      <Text variant="numL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {value}
         {unit ? <Text variant="numS" color="textTertiary">{` ${unit}`}</Text> : null}
       </Text>
@@ -584,6 +584,7 @@ function ExercisePicker({
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={onClose}
+      onDismiss={() => setQuery('')}
     >
       <SafeAreaProvider>
         <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.modal}>
@@ -607,6 +608,8 @@ function ExercisePicker({
             data={filtered}
             keyExtractor={(x) => x.e.id}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
             contentContainerStyle={styles.modalList}
             ListEmptyComponent={<Text variant="caption">Sin resultados.</Text>}
             renderItem={({ item }) => (

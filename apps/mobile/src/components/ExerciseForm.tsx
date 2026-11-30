@@ -28,6 +28,7 @@ import { useAsync } from '../data/useAsync';
 import { attempt } from '../lib/errors';
 import { haptics } from '../lib/haptics';
 import { colors, hit, inputHeight, inputType, motion, radii, space, stroke } from '../theme';
+import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 
 import { Button } from './Button';
 import { Chip } from './Chip';
@@ -141,6 +142,7 @@ function FormBody({
   const services = useServices();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const reduced = useReducedMotion();
   const editing = exercise !== undefined;
   /** Catalog exercises only change how they are logged (reps or time). */
@@ -466,7 +468,12 @@ function FormBody({
       </ScrollView>
 
       <View
-        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
+        style={[
+          styles.footer,
+          keyboard > 0
+            ? { bottom: keyboard, paddingBottom: space.sm }
+            : { paddingBottom: Math.max(insets.bottom, space.lg) },
+        ]}
         pointerEvents="box-none"
       >
         <LinearGradient

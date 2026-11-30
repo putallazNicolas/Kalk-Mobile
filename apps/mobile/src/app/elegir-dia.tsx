@@ -35,6 +35,8 @@ export default function PickDayScreen() {
         icon="routines"
         title="No hay días para elegir"
         message="Activá una rutina que tenga al menos un día."
+        actionLabel="Ir a Rutinas"
+        onAction={() => router.replace('/rutinas')}
       />
     );
   else

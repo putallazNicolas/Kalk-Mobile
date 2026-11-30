@@ -34,6 +34,7 @@ import { useAsync } from '../data/useAsync';
 import { attempt } from '../lib/errors';
 import { haptics } from '../lib/haptics';
 import { colors, hit, inputHeight, inputType, radii, space, stroke } from '../theme';
+import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 
 let toastCounter = 0;
 function nextToastId() {
@@ -65,6 +66,7 @@ export default function PickExerciseScreen() {
   const services = useServices();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const { width: windowWidth } = useWindowDimensions();
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState<MuscleGroup | undefined>(undefined);
@@ -257,6 +259,8 @@ export default function PickExerciseScreen() {
         extraData={{ selected, highlightId, inDay, menuId: menu?.exercise.id }}
         keyExtractor={(e) => e.id}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: hit.cta + insets.bottom + space.xxxl }}
         ListHeaderComponent={createRow}
@@ -351,7 +355,12 @@ export default function PickExerciseScreen() {
       <View style={styles.list}>{list}</View>
 
       <View
-        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
+        style={[
+          styles.footer,
+          keyboard > 0
+            ? { bottom: keyboard, paddingBottom: space.sm }
+            : { paddingBottom: Math.max(insets.bottom, space.lg) },
+        ]}
         pointerEvents="box-none"
       >
         <LinearGradient

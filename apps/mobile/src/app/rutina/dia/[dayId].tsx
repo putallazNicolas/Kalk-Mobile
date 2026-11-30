@@ -229,11 +229,16 @@ export default function DayScreen() {
               {day.exercises.length}
             </Text>
           </View>
-          <View style={styles.inlineRow}>
+          <View style={[styles.inlineRow, styles.sectionCaption]}>
             <Text variant="numS" color="textBody">
               {totalSets}
             </Text>
-            <Text variant="caption" color="textTertiary">
+            <Text
+              variant="caption"
+              color="textTertiary"
+              numberOfLines={1}
+              style={styles.sectionCaption}
+            >
               {`${totalSets === 1 ? 'serie' : 'series'} · tocá uno para editarlo`}
             </Text>
           </View>
@@ -323,8 +328,7 @@ export default function DayScreen() {
         )}
         {day.exercises.length > 0 && !selecting ? (
           <Text variant="caption" color="textTertiary" style={styles.footHint}>
-            Para quitar un ejercicio, abrilo y tocá «Quitar del día». Así el tacho no queda al lado
-            de las flechas.
+            Para quitar un ejercicio, abrilo y tocá «Quitar del día».
           </Text>
         ) : null}
       </ScrollView>
@@ -367,15 +371,19 @@ interface RowExtra {
   onMove: (delta: -1 | 1) => void;
 }
 
-/** Under the native stack header: no top safe area (the header already has it). */
+/**
+ * Under the native stack header: no top safe area (the header already has it), but the bottom one,
+ * so the last row and the Agrupar bar clear the home indicator.
+ */
 function Shell({ children }: { children: React.ReactNode }) {
-  return <ScreenContainer edges={['left', 'right']}>{children}</ScreenContainer>;
+  return <ScreenContainer edges={['left', 'right', 'bottom']}>{children}</ScreenContainer>;
 }
 
 const styles = StyleSheet.create({
   /** The title is the first thing, 8 pt below the bar (S5 box "22:30", navigation point 3). */
   content: { gap: space.lg + 2, paddingTop: space.sm, paddingBottom: space.xxxl },
-  inlineRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs + 1 },
+  inlineRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs + 1, minWidth: 0 },
+  sectionCaption: { flexShrink: 1 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'baseline',
