@@ -55,7 +55,7 @@ export default function QuickAddSheet() {
   const services = useServices();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const sheet = useSheetKeyboardPadding(insets.bottom);
+  const { attach: attachSheet, padding: sheetPadding } = useSheetKeyboardPadding(insets.bottom);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -243,7 +243,7 @@ export default function QuickAddSheet() {
   }
 
   return (
-    <View ref={sheet.attach} style={[styles.sheet, { paddingBottom: sheet.padding }]}>
+    <View ref={attachSheet} style={[styles.sheet, { paddingBottom: sheetPadding }]}>
       <SheetHeader eyebrow="En el entreno" title="Agregar ejercicio" />
       <View style={styles.searchRow}>
         <View style={styles.search}>
