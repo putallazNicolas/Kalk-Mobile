@@ -1,5 +1,35 @@
 # Progreso
 
+## Auditoría de UI: padding, safe areas y headers (2026-11-30)
+
+Detalle en `docs/AUDITORIA-UI.md` (4 altas, 13 medias, 18 bajas; las bajas dudosas quedan anotadas sin tocar). PRs
+#65 (los 4 problemas marcados en el iPhone), #66 (vuelve la barra del teclado del tiempo, que se había perdido en #60),
+#67 (rutinas, selectores y diálogos) y #68 (Entrenando, hojas y toast). El smoke web no ve notch, barra de estado ni
+hojas nativas: esto se revisa en el iPhone.
+
+**Para mirar en el iPhone:**
+
+1. **Armar día y Armar rutina:** arriba a la derecha no hay ningún botón vacío (solo "Agrupar" si hay 2 o más
+   ejercicios sueltos, y "✓ Guardado" después de un cambio).
+2. **Progreso → elegir ejercicio:** se abre como hoja; el título "ELEGÍ UN EJERCICIO" y la X quedan debajo de la hora
+   y la batería, no encima.
+3. **Hojas (Editar ejercicio, Agregar ejercicio, Descanso, Grupo, Agrupar con, Reordenar):** arriba se ve el grabber y
+   el título tiene aire, no pegado al borde.
+4. **Agregar ejercicio → escribí un nombre nuevo → "Crear «…»":** "Crear y agregar" queda arriba del teclado.
+5. **Entrenando → quitá una serie o agregá un ejercicio:** el toast "Deshacer" aparece debajo del header, sin tapar
+   "Finalizar" ni el ⋯.
+6. **Entrenando → tocá KG o REPS:** arriba del teclado aparece "Siguiente / Listo"; "Siguiente" pasa de kg a reps y a
+   la serie siguiente. Lo mismo en el TIEMPO de una plancha.
+7. **Armar día → "Agrupar":** la barra "Cancelar / Agrupar (n)" queda arriba de la rayita de abajo (home indicator).
+8. **Hoy vacío** (sin rutinas ni entrenos): se puede scrollear hasta el último botón.
+9. **Un ⋯ de una fila de abajo** (Rutinas, Elegir ejercicio): el menú se abre entero dentro de la pantalla.
+10. **Borrar un entreno con récord** (diálogo largo): los botones "Cancelar / Eliminar" siempre se ven.
+11. **Elegir ejercicio / Crear ejercicio con el teclado abierto:** "Agregar (n)" y "Guardar" suben arriba del teclado.
+
+Subagentes: 2 lanzados, los dos con `model: "sonnet"` (cada uno auditó su lote y después arregló sus filas, reusados
+con `SendMessage`; el tercer lote lo auditó el primero). Ninguno con Opus. Los 4 problemas del iPhone (#65) y la
+restauración (#66) los hizo el orquestador.
+
 ## Superseries y circuitos (2026-11-29)
 
 Aprobado "SS-1a · SS-2a · SS-3c · SS-4a · SS-5a", tope 6 por grupo (`design/S8`, `SS1`–`SS4`). PRs #61 (datos v5:
