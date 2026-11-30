@@ -1,6 +1,7 @@
 import type { WorkoutDetail } from '@gym/core';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import {
@@ -31,6 +32,7 @@ export default function ReorderSheet() {
   const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
   const repos = useRepositories();
   const reduced = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const { data, loading, error, reload } = useFocusAsync<Loaded | null>(async () => {
     const workout = await repos.workouts.getById(workoutId);
     if (!workout) return null;
@@ -64,7 +66,10 @@ export default function ReorderSheet() {
           title="Reordenar ejercicios"
           subtitle="Los que ya terminaste quedan arriba"
         />
-        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space.lg }]}
+          showsVerticalScrollIndicator={false}
+        >
           {finished.map((e) => (
             <View key={e.id} style={[styles.row, styles.rowLocked]}>
               <View style={styles.position}>
@@ -116,7 +121,7 @@ export default function ReorderSheet() {
 
 const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.surfaceRaised },
-  list: { gap: space.sm + 2, paddingHorizontal: space.lg, paddingBottom: space.xxxl },
+  list: { gap: space.sm + 2, paddingHorizontal: space.lg },
   row: {
     minHeight: 64,
     flexDirection: 'row',

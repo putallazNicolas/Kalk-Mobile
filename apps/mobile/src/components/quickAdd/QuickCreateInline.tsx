@@ -94,7 +94,7 @@ export function QuickCreateInline({ initialName, busy, onSubmit }: QuickCreateIn
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, gap: space.md },
+  root: { flex: 1, gap: space.md, paddingBottom: space.sm },
   fields: { gap: space.sm, paddingBottom: space.sm },
   input: {
     ...inputType.bodyInput,

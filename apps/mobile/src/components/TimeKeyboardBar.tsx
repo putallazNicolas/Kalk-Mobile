@@ -56,10 +56,7 @@ export function TimeKeyboardBar() {
     <>
       <View ref={anchorRef} collapsable={false} pointerEvents="none" style={styles.anchor} />
       {enabled && actions !== null && keyboard !== null && keyboard.height > 0 ? (
-        <View
-          style={[styles.bar, { bottom: lift }]}
-          accessibilityLabel="Atajos del teclado de tiempo"
-        >
+        <View style={[styles.bar, { bottom: lift }]} accessibilityLabel="Atajos del teclado">
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Listo"

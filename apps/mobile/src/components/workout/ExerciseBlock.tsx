@@ -188,10 +188,10 @@ export function ExerciseBlock({
           <View style={styles.doneDisc}>
             <Icon name="check" size={16} color="onAccent" strokeWidth={3.2} />
           </View>
-          <Text variant="displayS" color="success" numberOfLines={1} style={styles.flex}>
+          <Text variant="displayS" color="success" numberOfLines={1} style={styles.doneName}>
             {name}
           </Text>
-          <Text variant="caption" numberOfLines={1}>
+          <Text variant="caption" numberOfLines={1} style={styles.noShrink}>
             {done}/{sets.length}
             {(best && best.weightKg !== undefined) || bestTime ? ' · mejor ' : ''}
           </Text>
@@ -236,7 +236,9 @@ export function ExerciseBlock({
               </Text>
               {added ? <InfoTag label="Agregado" /> : null}
             </View>
-            <Text variant="displayM">{name}</Text>
+            <Text variant="displayM" numberOfLines={2}>
+              {name}
+            </Text>
           </Pressable>
           <View style={styles.pill}>
             <Text variant="displayS">{planned}</Text>
@@ -508,7 +510,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bestText: { marginLeft: -space.sm + 2 },
+  bestText: { marginLeft: -space.sm + 2, flexShrink: 0 },
+  doneName: { flex: 1, minWidth: 96 },
+  noShrink: { flexShrink: 0 },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',

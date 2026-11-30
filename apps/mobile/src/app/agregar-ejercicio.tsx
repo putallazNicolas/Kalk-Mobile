@@ -1,14 +1,7 @@
 import { normalizeText, type Exercise, type RecentExercise } from '@gym/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -32,6 +25,7 @@ import { useAsync } from '../data/useAsync';
 import { attempt } from '../lib/errors';
 import { haptics } from '../lib/haptics';
 import { bumpHistoryVersion } from '../lib/historyVersion';
+import { useSheetKeyboardPadding } from '../lib/sheetKeyboard';
 import { formatLastDate, seriesLabel } from '../lib/quickAdd';
 import { colors, hit, inputType, radii, space, stroke } from '../theme';
 
@@ -61,6 +55,7 @@ export default function QuickAddSheet() {
   const services = useServices();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const sheet = useSheetKeyboardPadding(insets.bottom);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -248,10 +243,7 @@ export default function QuickAddSheet() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.sheet, { paddingBottom: insets.bottom }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View ref={sheet.attach} style={[styles.sheet, { paddingBottom: sheet.padding }]}>
       <SheetHeader eyebrow="En el entreno" title="Agregar ejercicio" />
       <View style={styles.searchRow}>
         <View style={styles.search}>
@@ -282,7 +274,7 @@ export default function QuickAddSheet() {
         />
       </View>
       <View style={styles.body}>{body}</View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -7,7 +7,7 @@ import { Icon } from '../icons';
 import { Text } from '../Text';
 
 /** Rest bar height + its bottom margin + a gap: the card floats right above the timer. */
-const ABOVE_REST_BAR = 68 + space.lg + space.md;
+const ABOVE_REST_BAR = 72 + space.lg + space.md;
 
 interface RestNotificationPromptProps {
   onEnable: () => void;

@@ -218,7 +218,7 @@ function Editor({
               <Text variant="bodyM" numberOfLines={1} style={styles.flex}>
                 {nameOf(e)}
               </Text>
-              <Text variant="caption" color="textTertiary">
+              <Text variant="caption" color="textTertiary" numberOfLines={1} style={styles.caption}>
                 {mode === 'add' ? 'En el grupo' : 'Este ejercicio'}
               </Text>
             </View>
@@ -239,7 +239,12 @@ function Editor({
                 <Text variant="bodyM" numberOfLines={1} style={styles.flex}>
                   {nameOf(e)}
                 </Text>
-                <Text variant="caption" color="textTertiary">
+                <Text
+                  variant="caption"
+                  color="textTertiary"
+                  numberOfLines={1}
+                  style={styles.caption}
+                >
                   {done > 0 ? `${done}/${e.sets.length} hechas` : `${e.sets.length} series`}
                 </Text>
               </Pressable>
@@ -317,6 +322,7 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.surfaceRaised },
   content: { gap: space.xl, paddingHorizontal: space.lg, paddingTop: space.md },
   flex: { flex: 1 },
+  caption: { flexShrink: 1, maxWidth: '40%' },
   list: { gap: space.xs },
   row: {
     minHeight: hit.row,

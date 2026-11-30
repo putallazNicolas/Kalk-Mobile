@@ -38,6 +38,13 @@ interface ToastProps {
  * Top toast (design/P08c): success border, check, message and an accent action. Mount it while
  * visible (give it a `key` per message); it slides in, waits 3 s and calls `onDismiss` after fading.
  */
+/**
+ * Below the header area: the native nav bar (44) and Entrenando's own title/⋯/Finalizar row both
+ * end within 64 pt of the safe area, so the toast never covers a header button.
+ */
+export const TOAST_TOP_OFFSET = 64;
+export const toastTop = (insetTop: number) => insetTop + TOAST_TOP_OFFSET;
+
 export function Toast({
   message,
   tone = 'success',
@@ -72,7 +79,7 @@ export function Toast({
   }));
 
   return (
-    <View style={[styles.layer, { top: insets.top + space.sm }]} pointerEvents="box-none">
+    <View style={[styles.layer, { top: toastTop(insets.top) }]} pointerEvents="box-none">
       <Animated.View
         style={[styles.toast, tone === 'undo' && styles.toastUndo, animated]}
         accessibilityLiveRegion="polite"
@@ -84,7 +91,7 @@ export function Toast({
             <Icon name="check" size={14} color="onAccent" strokeWidth={3.4} />
           </View>
         )}
-        <Text variant="bodyMSemi" style={styles.message} numberOfLines={2}>
+        <Text variant="bodyMSemi" style={styles.message} numberOfLines={2} ellipsizeMode="tail">
           {message}
         </Text>
         {actionLabel ? (
