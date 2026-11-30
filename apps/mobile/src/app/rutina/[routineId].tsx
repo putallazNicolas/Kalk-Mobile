@@ -219,9 +219,9 @@ export default function RoutineScreen() {
   );
 }
 
-/** Under the native stack header: no top safe area (the header already has it). */
+/** Under the native stack header: no top safe area (the header already has it), but the bottom one. */
 function Shell({ children }: { children: React.ReactNode }) {
-  return <ScreenContainer edges={['left', 'right']}>{children}</ScreenContainer>;
+  return <ScreenContainer edges={['left', 'right', 'bottom']}>{children}</ScreenContainer>;
 }
 
 const styles = StyleSheet.create({

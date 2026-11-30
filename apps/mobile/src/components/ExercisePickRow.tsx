@@ -96,17 +96,19 @@ export function ExercisePickRow({
             </Text>
             {exercise.isCustom ? (
               <View style={styles.own}>
-                <Text variant="tagSmall" color="accent">
+                <Text variant="tagSmall" color="accent" numberOfLines={1}>
                   Propio
                 </Text>
               </View>
             ) : null}
           </View>
-          <Text variant="caption">{detail}</Text>
+          <Text variant="caption" numberOfLines={1}>
+            {detail}
+          </Text>
         </View>
         {inDay ? (
           <View style={styles.tag}>
-            <Text variant="caption" color="textSecondary">
+            <Text variant="caption" color="textSecondary" numberOfLines={1}>
               {inLabel}
             </Text>
           </View>
@@ -163,6 +165,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   name: { flexShrink: 1 },
   own: {
+    flexShrink: 0,
     paddingVertical: 1,
     paddingHorizontal: space.sm - 2,
     borderRadius: radii.sm - 3,
@@ -170,6 +173,7 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
   },
   tag: {
+    flexShrink: 0,
     paddingVertical: 2,
     paddingHorizontal: space.sm,
     borderRadius: radii.sm - 2,

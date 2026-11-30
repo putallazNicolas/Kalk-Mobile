@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   group: { gap: space.sm + 2 },
-  toggle: { width: 230 },
+  toggle: { flexShrink: 1, width: 230, maxWidth: '100%' },
   notice: {
     flexDirection: 'row',
     alignItems: 'flex-start',

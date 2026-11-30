@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
+  type AnimatedStyle,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, elevation, motion, radii, space, stroke } from '../theme';
 
@@ -109,25 +120,59 @@ export function ConfirmHost() {
   }));
 
   if (!pending) return null;
-  const destructive = pending.destructive ?? false;
   return (
     <Modal transparent animationType="none" visible onRequestClose={() => close(false)}>
-      <View style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityLabel="Cerrar"
-            onPress={() => close(false)}
+      {/* A Modal is a new native window: its own provider measures the insets. */}
+      <SafeAreaProvider>
+        <DialogBody pending={pending} close={close} scrim={scrim} card={card} />
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+function DialogBody({
+  pending,
+  close,
+  scrim,
+  card,
+}: {
+  pending: Pending;
+  close: (value: boolean) => void;
+  scrim: AnimatedStyle<StyleProp<ViewStyle>>;
+  card: AnimatedStyle<StyleProp<ViewStyle>>;
+}) {
+  const insets = useSafeAreaInsets();
+  const destructive = pending.destructive ?? false;
+  return (
+    <View
+      style={[
+        styles.root,
+        { paddingTop: space.xl + insets.top, paddingBottom: space.xl + insets.bottom },
+      ]}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityLabel="Cerrar"
+          onPress={() => close(false)}
+        />
+      </Animated.View>
+      <Animated.View style={[styles.card, card]} accessibilityViewIsModal>
+        <View style={[styles.iconTile, destructive ? styles.iconDanger : styles.iconAccent]}>
+          <Icon
+            name={destructive ? 'trash' : 'warning'}
+            size={22}
+            color={destructive ? 'danger' : 'accent'}
           />
-        </Animated.View>
-        <Animated.View style={[styles.card, card]} accessibilityViewIsModal>
-          <View style={[styles.iconTile, destructive ? styles.iconDanger : styles.iconAccent]}>
-            <Icon
-              name={destructive ? 'trash' : 'warning'}
-              size={22}
-              color={destructive ? 'danger' : 'accent'}
-            />
-          </View>
+        </View>
+        {/* Long names or the impact box scroll; the buttons below always stay in view. */}
+        <ScrollView
+          testID="confirm-scroll"
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
           <Text variant="displayM" accessibilityRole="header">
             {pending.title}
           </Text>
@@ -159,32 +204,36 @@ export function ConfirmHost() {
               </Text>
             </View>
           ) : null}
-          <View style={styles.actions}>
-            <View style={styles.action}>
-              <Button
-                title={pending.cancelLabel ?? 'Cancelar'}
-                variant="secondary"
-                onPress={() => close(false)}
-              />
-            </View>
-            <View style={styles.action}>
-              <Button
-                title={pending.confirmLabel ?? 'Confirmar'}
-                variant={destructive ? 'danger' : 'primary'}
-                onPress={() => close(true)}
-              />
-            </View>
+        </ScrollView>
+        <View style={styles.actions}>
+          <View style={styles.action}>
+            <Button
+              title={pending.cancelLabel ?? 'Cancelar'}
+              variant="secondary"
+              onPress={() => close(false)}
+            />
           </View>
-        </Animated.View>
-      </View>
-    </Modal>
+          <View style={styles.action}>
+            <Button
+              title={pending.confirmLabel ?? 'Confirmar'}
+              variant={destructive ? 'danger' : 'primary'}
+              onPress={() => close(true)}
+            />
+          </View>
+        </View>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'center', padding: space.xl },
+  root: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xl },
   scrim: { backgroundColor: colors.scrim },
   card: {
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    flexShrink: 1,
     gap: space.sm + 2,
     padding: space.xl,
     borderRadius: radii.xxl,
@@ -193,6 +242,8 @@ const styles = StyleSheet.create({
     borderColor: colors.borderRaised,
     ...elevation.floating,
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  scrollContent: { gap: space.sm + 2 },
   iconTile: {
     width: 44,
     height: 44,
