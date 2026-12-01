@@ -1,10 +1,43 @@
 # Progreso
 
-## GroupTable a todo el ancho (2026-12-01)
+## Verificación contra el diseño y GroupTable a todo el ancho (2026-12-01)
 
-`fix/grouptable-ancho`: la planilla usa todo el ancho de la card, scroll con 6+ vueltas, nombres a 2 líneas, `GroupDoneRow`
-como la artboard. Comparaciones en `docs/verificacion/grouptable-ancho/`. **Para mirar en el iPhone:** superserie de 3
-vueltas, y una de 6 (scroll con la vuelta en curso a la vista). Subagentes lanzados: 0 (hecho por el agente de front).
+Regla nueva en `CLAUDE.md` → "Verificación contra el diseño": toda pantalla cambiada se compara lado a lado con su
+artboard (`tools/design-compare/`) antes de mergear, y la vista web simula los insets de un iPhone (59 arriba, 34 abajo).
+Tres ramas, en este orden: `chore/regla-diseno` (regla, herramienta, insets) → `fix/verificacion-pantallas` →
+`fix/grouptable-ancho`.
+
+- **GroupTable:** la planilla usa todo el ancho de la card; columna de nombres fija de 96 pt con el nombre completo a 2
+  líneas; vueltas con `flex: 1` y mínimo de 52 pt; scroll horizontal con 6+ vueltas, con la vuelta en curso a la vista;
+  celdas por tiempo en "0:45"; "KG"/"REPS" dentro de cada caja del panel de carga.
+- **Pantallas tocadas hace poco:** Armar día con grupo, GroupSheet, GroupDoneRow, QuickAddSheet, TimeSetRow y Rutinas
+  (no más "Se borran sus 0 días").
+
+Comparaciones (imagen y lista de diferencias, error o justificada):
+
+- `docs/verificacion/regla-diseno/`: Hoy vacío contra P02.
+- `docs/verificacion/grouptable-ancho/`: superserie de 2, 3 y 6 vueltas, grupo de 6 ejercicios, nombre largo, palabra
+  larga, miembro por tiempo, grupo hecho.
+- `docs/verificacion/pantallas/`: superseries, En el gym y los cambios de la auditoría.
+
+**Para mirar en el iPhone** (no se ve en la vista web):
+
+1. **Hojas nativas** (GroupSheet, QuickAddSheet, Editar ejercicio): grabber, esquina de arriba, encabezado con aire;
+   "Varios" y "Listo" a la derecha.
+2. **QuickAddSheet con el teclado:** borde naranja al buscar, "Crear y agregar" arriba del teclado y la tarjeta
+   "NUEVO · …" con scroll.
+3. **Entrenando con el teclado:** barra "Siguiente / Listo"; el toast "Deshacer" no tapa "Finalizar" ni el ⋯.
+4. **Burbuja de vidrio de iOS 26** en "Agrupar" / "Guardado" de Armar día y en la flecha.
+5. **⋯ del grupo:** el menú se abre anclado bajo el botón (Agregar al grupo / Desagrupar).
+6. **Háptica** al tildar y al agregar un reciente; barra de progreso de la serie por tiempo.
+7. **Superserie de 3 vueltas** a todo el ancho y **una de 6**: scroll con la columna de nombres quieta y la vuelta en
+   curso a la vista; "DESCANSO · ENTRE VUELTAS" en un renglón.
+
+En la web las hojas se ven a pantalla completa: es normal, en el iPhone son hojas.
+
+Subagentes: 2 lanzados, los dos con `model: "sonnet"` (GroupTable, reusado una vez con `SendMessage` para la ronda de
+correcciones; pantallas, sin ronda). Ninguno con Opus. La regla, la herramienta, los insets y el arreglo de "0 días" los
+hizo el orquestador.
 
 ## Auditoría de UI: padding, safe areas y headers (2026-11-30)
 
