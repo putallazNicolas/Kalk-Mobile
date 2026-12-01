@@ -12,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmHost } from '../components/ConfirmDialog';
 import { ActiveWorkout } from '../components/workout/ActiveWorkout';
 import { DataProvider } from '../data/DataProvider';
-import { groupShortName, restLabel, restPlanAfter, rowName } from '../lib/groupFlow';
+import { groupShortName, restLabel, restPlanAfter } from '../lib/groupFlow';
 import { restNotificationText } from '../lib/restNotificationText';
 
 jest.mock(
@@ -115,7 +115,7 @@ describe('group in Entrenando', () => {
     ]);
     await open(ctx);
     expect(screen.getByText(/^SUPERSERIE A · VUELTA\s1\sDE\s3$/)).toBeTruthy();
-    expect(screen.getByText('Banca + búlgara')).toBeTruthy();
+    expect(screen.getByText('Press banca + Sentadilla búlgara')).toBeTruthy();
     expect(screen.getByText('1:00 · 3:00')).toBeTruthy();
     expect(screen.queryByTestId('rest')).toBeNull();
 
@@ -144,7 +144,7 @@ describe('group in Entrenando', () => {
     }
     await wait(450);
     expect(screen.getByText('SUPERSERIE A · 3 VUELTAS')).toBeTruthy();
-    expect(screen.getByText('Banca 80 × 8 · Búlgara 20 × 10')).toBeTruthy();
+    expect(screen.getByText('Press banca 80 × 8 · Sentadilla búlgara 20 × 10')).toBeTruthy();
 
     // Tapping the row reopens the table.
     await fireEvent.press(screen.getByLabelText(/^SUPERSERIE A · 3 VUELTAS/));
@@ -269,9 +269,10 @@ describe('helpers', () => {
     ).toBe('A la barra: serie 2 de 3 · Remo');
   });
 
-  it('builds the short names from the member names', () => {
-    expect(rowName('Press banca')).toBe('Banca');
-    expect(groupShortName(['Press banca', 'Sentadilla búlgara'])).toBe('Banca + búlgara');
-    expect(groupShortName(['A a', 'B b', 'C c', 'D d'])).toBe('A + b + c + 1');
+  it('builds the group title from the member names', () => {
+    expect(groupShortName(['Press banca', 'Sentadilla búlgara'])).toBe(
+      'Press banca + Sentadilla búlgara',
+    );
+    expect(groupShortName(['A', 'B', 'C', 'D'])).toBe('A + B + C + D');
   });
 });

@@ -38,7 +38,7 @@ import {
   roundsViewport,
   scrollOffsetForRound,
 } from '../../lib/groupGrid';
-import { bestText, doneCell, groupShortName, previousCell, rowName } from '../../lib/groupFlow';
+import { bestText, doneCell, groupShortName, previousCell } from '../../lib/groupFlow';
 import { colors, fonts, hit, inputType, radii, space, stroke } from '../../theme';
 import { Icon } from '../icons';
 import { PressableScale } from '../PressableScale';
@@ -283,7 +283,7 @@ export function GroupTable({
             <View key={m.exercise.id} style={styles.nameCell}>
               <GroupBadge label={m.label} active={m.exercise.id === panelStep?.workoutExerciseId} />
               <Text variant="caption" color="textBody" numberOfLines={2} style={styles.nameText}>
-                {rowName(m.name)}
+                {m.name}
               </Text>
             </View>
           ))}
@@ -469,13 +469,12 @@ function LoadPanel({
       ) : (
         <View style={styles.inputs}>
           <View style={styles.field}>
-            <Text variant="label" color="textTertiary">
-              {unit === 'kg' ? 'Kg' : 'Lb'}
-            </Text>
-            <Animated.View style={shakeField === 'kg' ? shakeStyle : undefined}>
+            <Animated.View
+              style={[styles.box, kgFocus && styles.boxFocused, shakeField === 'kg' && shakeStyle]}
+            >
               <TextInput
                 ref={(el) => registerRef(`${set.id}:kg`, el)}
-                style={[styles.input, kgFocus && styles.inputFocused]}
+                style={styles.input}
                 value={input.kg}
                 onChangeText={(t) => onChangeKg(set.id, t)}
                 keyboardType="decimal-pad"
@@ -494,19 +493,25 @@ function LoadPanel({
                   onBlurSet(set.id);
                 }}
               />
+              <Text variant="tagSmall" color="textTertiary" style={styles.unitLabel}>
+                {unit === 'kg' ? 'Kg' : 'Lb'}
+              </Text>
             </Animated.View>
           </View>
           <View style={styles.field}>
-            <Text variant="label" color="textTertiary">
-              Reps
-            </Text>
-            <Animated.View style={shakeField === 'reps' ? shakeStyle : undefined}>
+            <Animated.View
+              style={[
+                styles.box,
+                repsFocus && styles.boxFocused,
+                shakeField === 'reps' && shakeStyle,
+              ]}
+            >
               <TextInput
                 ref={(el) => {
                   repsEl.current = el;
                   registerRef(`${set.id}:reps`, el);
                 }}
-                style={[styles.input, repsFocus && styles.inputFocused]}
+                style={styles.input}
                 value={input.reps}
                 onChangeText={(t) => onChangeReps(set.id, t)}
                 keyboardType="number-pad"
@@ -527,6 +532,9 @@ function LoadPanel({
                   onBlurSet(set.id);
                 }}
               />
+              <Text variant="tagSmall" color="textTertiary" style={styles.unitLabel}>
+                Reps
+              </Text>
             </Animated.View>
           </View>
           <PressableScale
@@ -575,7 +583,7 @@ export function GroupDoneRow({
 }: GroupDoneRowProps) {
   const bestList = members.flatMap((m) => {
     const best = bestText(m.exercise, unit, m.timed !== undefined);
-    return best === undefined ? [] : [{ id: m.exercise.id, name: rowName(m.name), best }];
+    return best === undefined ? [] : [{ id: m.exercise.id, name: m.name, best }];
   });
   const bests = bestList.map((b) => `${b.name} ${b.best}`).join(' · ');
   const title = `${groupTitle(kind, letter)} · ${turns(rounds)}`;
@@ -761,19 +769,33 @@ const styles = StyleSheet.create({
   panelPrev: { flexShrink: 1, maxWidth: '45%' },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   inputs: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
-  field: { flex: 1, gap: space.xs },
-  input: {
-    ...inputType.numMInput,
+  field: { flex: 1 },
+  // The box holds the number and, under it, the unit (SS2 c): "77,5" over "KG".
+  box: {
     height: INPUT_H,
-    padding: 0,
-    textAlign: 'center',
-    color: colors.textPrimary,
     borderRadius: radii.md,
     backgroundColor: colors.background,
     borderWidth: stroke.hairline,
     borderColor: colors.border,
+    overflow: 'hidden',
   },
-  inputFocused: { borderWidth: stroke.thick, borderColor: colors.accent },
+  boxFocused: { borderWidth: stroke.thick, borderColor: colors.accent },
+  input: {
+    ...inputType.numMInput,
+    flex: 1,
+    padding: 0,
+    paddingBottom: 12,
+    textAlign: 'center',
+    color: colors.textPrimary,
+  },
+  unitLabel: {
+    pointerEvents: 'none',
+    position: 'absolute',
+    bottom: 4,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+  },
   check: {
     width: INPUT_H,
     height: INPUT_H,

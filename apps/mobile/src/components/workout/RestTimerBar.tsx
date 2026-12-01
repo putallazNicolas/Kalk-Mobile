@@ -167,7 +167,11 @@ export function RestTimerBar({
               />
             </Svg>
             <View style={styles.texts}>
-              <Text variant="label" color={done ? 'success' : 'textSecondary'}>
+              <Text
+                variant="restReason"
+                color={done ? 'success' : 'textSecondary'}
+                numberOfLines={1}
+              >
                 {done ? 'A la barra' : restLabel(reason)}
               </Text>
               <Animated.View style={[styles.timeWrap, bumpStyle]}>
@@ -191,6 +195,7 @@ export function RestTimerBar({
               accessibilityRole="button"
               accessibilityLabel="Descartar descanso"
               onPress={onDismiss}
+              hitSlop={4}
               style={styles.close}
             >
               <Icon name="close" size={20} color="textSecondary" strokeWidth={2.4} />
@@ -213,9 +218,9 @@ const styles = StyleSheet.create({
     minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: space.sm,
     paddingLeft: space.md,
-    paddingRight: space.sm,
+    paddingRight: space.xs,
     borderRadius: radii.xxl,
     backgroundColor: colors.surfaceRaised,
     borderWidth: stroke.hairline,
@@ -228,14 +233,14 @@ const styles = StyleSheet.create({
   timeWrap: { alignSelf: 'flex-start' },
   add: {
     height: hit.min,
-    paddingHorizontal: space.md + 2,
+    paddingHorizontal: space.sm + 2,
     borderRadius: radii.lg - 2,
     backgroundColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   close: {
-    width: hit.min,
+    width: 36,
     height: hit.min,
     alignItems: 'center',
     justifyContent: 'center',

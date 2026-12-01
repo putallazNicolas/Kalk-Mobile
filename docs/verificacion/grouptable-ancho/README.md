@@ -34,6 +34,13 @@ Errores (corregidos en este PR):
 6. `GroupDoneRow`: el título era una etiqueta chica y la artboard lo dibuja con la letra de título (la de la fila
    "SENTADILLA TRASE…"), y lo mejor de cada miembro va en negrita y blanco; corregido.
 
+7. Nombres: se quitó la regla de la "última palabra"; la columna muestra el nombre completo (2 líneas, "…") y el
+   encabezado junta los nombres completos ("Press banca + Sentadilla búlgara", 2 líneas, "…").
+8. Panel de carga: la unidad ("KG" / "REPS") va dentro de la caja de 56 pt, debajo del número, como SS2 (c); las
+   etiquetas de accesibilidad no cambian.
+9. Barra de descanso: "DESCANSO · ENTRE VUELTAS" partía en 2 renglones; ahora entra en uno (`numberOfLines={1}`,
+   menos espaciado de letras, ⋯ y +15 s más angostos).
+
 Diferencias justificadas (anotadas en `docs/DECISIONS.md`):
 
 - Las celdas dicen "80×8" y no "80 × 8": con 5 vueltas a 44 pt no entra con espacios (formato fijo en `doneCell`).
@@ -42,9 +49,4 @@ Diferencias justificadas (anotadas en `docs/DECISIONS.md`):
   el reloj es una diferencia previa a este arreglo.
 - Con 6 vueltas el scroll queda al final y asoma unos puntos de la columna anterior pegada a los nombres (es el límite
   del scroll, no un recorte del layout).
-- El nombre de cada fila es la última palabra del ejercicio (`rowName`, regla vigente del "nombre corto"): "Press
-  inclinado con mancuernas en banco 30°" se ve "30°". Cambiar esa regla es otra tarea.
-- Fuera de este arreglo: la barra de descanso parte "DESCANSO · ENTRE VUELTAS" en dos renglones con el contenido de
-  la imagen 07 (`RestTimerBar`).
-
-`GroupRow` (grupo sin empezar, fila compacta) no tiene artboard en SS2 y no cambió.
+  `GroupRow` (grupo sin empezar, fila compacta) no tiene artboard en SS2 y no cambió.
