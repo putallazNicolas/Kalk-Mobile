@@ -15,10 +15,22 @@ interface RestPickerProps {
   /** Preset seconds, one chip each. */
   presets: readonly number[];
   onChange: (seconds: number) => void;
+  /** How 0 reads (default "Sin descanso"); the group sheet uses "0:00". */
+  zeroLabel?: string;
+  /** On a `surface` card: the chips go darker so they still read as buttons. */
+  onCard?: boolean;
 }
 
 /** Rest picker (design/P07d) with its own presets: m:ss readout, -15 s / +15 s and preset chips. */
-export function RestPicker({ label, value, presets, onChange }: RestPickerProps) {
+export function RestPicker({
+  label,
+  value,
+  presets,
+  onChange,
+  zeroLabel,
+  onCard = false,
+}: RestPickerProps) {
+  const show = (seconds: number) => (seconds === 0 && zeroLabel ? zeroLabel : restLabel(seconds));
   function step(delta: number) {
     const next = Math.min(MAX_REST_SECONDS, Math.max(0, value + delta));
     if (next === value) return false;
@@ -39,7 +51,7 @@ export function RestPicker({ label, value, presets, onChange }: RestPickerProps)
         </HoldButton>
         <View style={styles.readout} accessibilityLiveRegion="polite">
           <Text variant="numXL" accessibilityLabel={`${label}: ${restSpoken(value)}`}>
-            {restLabel(value)}
+            {show(value)}
           </Text>
         </View>
         <HoldButton
@@ -60,15 +72,15 @@ export function RestPicker({ label, value, presets, onChange }: RestPickerProps)
             <PressableScale
               key={seconds}
               accessibilityRole="radio"
-              accessibilityLabel={`${label} ${restLabel(seconds)}`}
+              accessibilityLabel={`${label} ${show(seconds)}`}
               accessibilityState={{ checked: on }}
               onPress={() => {
                 if (seconds !== value) onChange(seconds);
               }}
-              style={[styles.preset, on && styles.presetOn]}
+              style={[styles.preset, onCard && styles.presetOnCard, on && styles.presetOn]}
             >
               <Text variant="unitPill" color={on ? 'onAccent' : 'textBody'}>
-                {restLabel(seconds)}
+                {show(seconds)}
               </Text>
             </PressableScale>
           );
@@ -102,5 +114,6 @@ const styles = StyleSheet.create({
     borderWidth: stroke.hairline,
     borderColor: colors.border,
   },
+  presetOnCard: { backgroundColor: colors.background },
   presetOn: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
 });

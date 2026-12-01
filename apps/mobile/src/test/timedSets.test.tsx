@@ -148,7 +148,7 @@ describe('set stopwatch', () => {
     await fireEvent.press(screen.getByLabelText('Empezar serie 1'));
     await wait(300);
     expect(screen.getByLabelText('Cronómetro, 0:00')).toBeTruthy();
-    expect(screen.getByText('Objetivo 0:30')).toBeTruthy();
+    expect(screen.getByText('En serie · objetivo 0:30')).toBeTruthy();
     // 45 s pass (the app could have been in the background): the next read shows them.
     clock += 45_000;
     await wait(300);

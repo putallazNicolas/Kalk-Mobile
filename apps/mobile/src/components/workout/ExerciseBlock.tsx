@@ -283,7 +283,7 @@ export function ExerciseBlock({
             color="textTertiary"
             style={timed ? styles.colPlay : styles.colCheck}
           >
-            {timed ? '' : 'OK'}
+            OK
           </Text>
         </View>
         <View style={styles.sets}>
@@ -550,7 +550,7 @@ const styles = StyleSheet.create({
   colKg: { width: 72, textAlign: 'center' },
   colReps: { width: 60, textAlign: 'center' },
   colCheck: { width: hit.min, textAlign: 'center' },
-  colPlay: { width: 56 },
+  colPlay: { width: 56, textAlign: 'center' },
   locked: { opacity: LOCKED_OPACITY },
   sets: { gap: space.xs },
   nextRow: {

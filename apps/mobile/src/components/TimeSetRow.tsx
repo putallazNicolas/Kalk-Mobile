@@ -104,7 +104,11 @@ function RunningBody({
           </Text>
         </View>
         <Text variant="label" color={reached ? 'success' : 'textSecondary'} style={styles.flex}>
-          {reached ? 'Objetivo cumplido' : target ? `Objetivo ${formatDurationLabel(target)}` : ' '}
+          {reached
+            ? 'Objetivo cumplido'
+            : target
+              ? `En serie · objetivo ${formatDurationLabel(target)}`
+              : ' '}
         </Text>
         {usesLoad ? (
           <Animated.View style={shake}>
@@ -139,6 +143,7 @@ function RunningBody({
           onPress={onFinish}
           style={styles.done}
         >
+          <Icon name="stop" size={12} color="onAccent" />
           <Text variant="buttonS" color="onAccent">
             Listo
           </Text>
@@ -402,6 +407,8 @@ const styles = StyleSheet.create({
   playFocus: { borderColor: colors.accent, backgroundColor: colors.accentFaint },
   playDone: { backgroundColor: colors.success, borderColor: colors.success },
   done: {
+    flexDirection: 'row',
+    gap: space.sm,
     minWidth: 104,
     height: hit.min,
     paddingHorizontal: space.lg,

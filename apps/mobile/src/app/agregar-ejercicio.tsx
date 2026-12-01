@@ -5,7 +5,6 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  Button,
   ErrorState,
   Icon,
   LoadingState,
@@ -59,6 +58,7 @@ export default function QuickAddSheet() {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
   const busyRef = useRef(false);
 
   const text = query.trim();
@@ -117,6 +117,7 @@ export default function QuickAddSheet() {
     router.back();
     showUndoToast({
       message,
+      tone: 'success',
       durationMs: ADDED_TOAST_MS,
       onUndo: () => {
         if (!added) return;
@@ -180,7 +181,7 @@ export default function QuickAddSheet() {
     body = (
       <QuickCreateInline
         key="create"
-        initialName={text}
+        name={text}
         busy={busy}
         onSubmit={(v) => void createAndAdd(v)}
       />
@@ -244,9 +245,16 @@ export default function QuickAddSheet() {
 
   return (
     <View ref={attachSheet} style={[styles.sheet, { paddingBottom: sheetPadding }]}>
-      <SheetHeader eyebrow="En el entreno" title="Agregar ejercicio" />
+      <SheetHeader
+        title="Agregar ejercicio"
+        action={{
+          label: 'Varios',
+          accessibilityLabel: 'Elegir varios ejercicios',
+          onPress: openPicker,
+        }}
+      />
       <View style={styles.searchRow}>
-        <View style={styles.search}>
+        <View style={[styles.search, focused && styles.searchFocused]}>
           <Icon name="search" size={18} color="textSecondary" />
           <TextInput
             autoFocus
@@ -256,7 +264,9 @@ export default function QuickAddSheet() {
               setQuery(t);
               setCreating(false);
             }}
-            placeholder="Buscar o crear un ejercicio"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder="Buscar o crear"
             placeholderTextColor={colors.textDisabled}
             selectionColor={colors.accent}
             returnKeyType="search"
@@ -264,14 +274,6 @@ export default function QuickAddSheet() {
             style={styles.searchInput}
           />
         </View>
-        <Button
-          title="Varios"
-          variant="outline"
-          size="sm"
-          fullWidth={false}
-          onPress={openPicker}
-          accessibilityLabel="Elegir varios ejercicios"
-        />
       </View>
       <View style={styles.body}>{body}</View>
     </View>
@@ -297,8 +299,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     borderWidth: stroke.regular,
     borderColor: colors.border,
-    borderRadius: radii.sm,
+    borderRadius: radii.lg,
   },
+  searchFocused: { borderColor: colors.accent },
   searchInput: { ...inputType.bodyInput, flex: 1, color: colors.textPrimary },
   body: { flex: 1, paddingHorizontal: space.lg },
   list: { paddingBottom: space.lg },

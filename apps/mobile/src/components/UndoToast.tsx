@@ -7,6 +7,8 @@ interface UndoRequest {
   onUndo: () => void;
   /** How long it stays; 5 s by default. */
   durationMs?: number;
+  /** `success` (green border and check, design/G1, SS1) for something just done; `undo` for removals. */
+  tone?: 'success' | 'undo';
 }
 
 interface Shown extends UndoRequest {
@@ -55,7 +57,7 @@ export function UndoToastHost() {
   return (
     <Toast
       key={shown.key}
-      tone="undo"
+      tone={shown.tone ?? 'undo'}
       durationMs={shown.durationMs ?? UNDO_TOAST_MS}
       message={shown.message}
       actionLabel="Deshacer"

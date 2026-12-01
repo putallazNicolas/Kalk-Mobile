@@ -1,8 +1,8 @@
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup, type TrackingType } from '@gym/core';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { colors, hit, inputType, radii, space, stroke } from '../../theme';
+import { colors, radii, space, stroke } from '../../theme';
 import { Button } from '../Button';
 import { Chip } from '../Chip';
 import { Text } from '../Text';
@@ -16,22 +16,21 @@ export interface QuickCreateValues {
 }
 
 interface QuickCreateInlineProps {
-  initialName: string;
+  /** What was typed in the search: it is the name (the search stays editable above). */
+  name: string;
   busy: boolean;
   onSubmit: (values: QuickCreateValues) => void;
 }
 
 /**
- * "Crear sin salir" (design/S7 §2): name already typed, optional muscle group chips, reps/time
- * control and "Crear y agregar". The fields scroll; the button stays pinned under them, so it
- * is never under the keyboard.
+ * "Crear sin salir" (design/G1 "Crear sin salir"): a card "NUEVO · NAME" with optional muscle
+ * group chips and the reps/time control. The card scrolls; "Crear y agregar" stays pinned under
+ * it, so it is never under the keyboard (the design draws it inside the card).
  */
-export function QuickCreateInline({ initialName, busy, onSubmit }: QuickCreateInlineProps) {
-  const [name, setName] = useState(initialName);
+export function QuickCreateInline({ name, busy, onSubmit }: QuickCreateInlineProps) {
   const [group, setGroup] = useState<MuscleGroup | undefined>(undefined);
   const [trackingType, setTrackingType] = useState<TrackingType>('reps');
   const [usesLoad, setUsesLoad] = useState(false);
-  const valid = name.trim().length > 0;
 
   return (
     <View style={styles.root}>
@@ -40,46 +39,38 @@ export function QuickCreateInline({ initialName, busy, onSubmit }: QuickCreateIn
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text variant="label">Nombre</Text>
-        <TextInput
-          accessibilityLabel="Nombre del ejercicio"
-          value={name}
-          onChangeText={setName}
-          placeholder="Nombre del ejercicio"
-          placeholderTextColor={colors.textDisabled}
-          selectionColor={colors.accent}
-          style={styles.input}
-        />
-        <Text variant="label">Grupo muscular (opcional)</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          {MUSCLE_GROUPS.map((g) => (
-            <Chip
-              key={g}
-              label={MUSCLE_GROUP_LABELS[g]}
-              selected={group === g}
-              onPress={() => setGroup(group === g ? undefined : g)}
-            />
-          ))}
-        </ScrollView>
-        <TrackingTypeControl
-          trackingType={trackingType}
-          usesLoad={usesLoad}
-          onChange={(next) => {
-            setTrackingType(next.trackingType);
-            setUsesLoad(next.usesLoad);
-          }}
-        />
+        <View style={styles.card}>
+          <Text variant="label" color="accent" numberOfLines={1}>
+            {`Nuevo · ${name.trim()}`}
+          </Text>
+          <View style={styles.chips}>
+            {MUSCLE_GROUPS.map((g) => (
+              <Chip
+                key={g}
+                label={MUSCLE_GROUP_LABELS[g]}
+                selected={group === g}
+                onPress={() => setGroup(group === g ? undefined : g)}
+              />
+            ))}
+          </View>
+          <TrackingTypeControl
+            trackingType={trackingType}
+            usesLoad={usesLoad}
+            onChange={(next) => {
+              setTrackingType(next.trackingType);
+              setUsesLoad(next.usesLoad);
+            }}
+          />
+          <Text variant="caption" color="textTertiary">
+            El grupo es opcional. Queda como propio y lo completás después.
+          </Text>
+        </View>
       </ScrollView>
       <Button
         title="Crear y agregar"
         size="lg"
-        icon="add"
         loading={busy}
-        disabled={!valid}
+        disabled={name.trim().length === 0}
         onPress={() =>
           onSubmit({
             name: name.trim(),
@@ -96,15 +87,12 @@ export function QuickCreateInline({ initialName, busy, onSubmit }: QuickCreateIn
 const styles = StyleSheet.create({
   root: { flex: 1, gap: space.md, paddingBottom: space.sm },
   fields: { gap: space.sm, paddingBottom: space.sm },
-  input: {
-    ...inputType.bodyInput,
-    minHeight: hit.min + space.xs,
-    backgroundColor: colors.background,
-    color: colors.textPrimary,
-    borderWidth: stroke.regular,
-    borderColor: colors.border,
-    borderRadius: radii.sm,
-    paddingHorizontal: space.lg,
+  card: {
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radii.xl,
+    borderWidth: stroke.hairline,
+    borderColor: colors.accentBorder,
   },
-  chips: { gap: space.sm, paddingVertical: space.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

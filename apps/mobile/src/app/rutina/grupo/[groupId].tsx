@@ -11,12 +11,13 @@ import {
   LoadingState,
   RestPicker,
   SheetHeader,
+  Text,
 } from '../../../components';
 import { useRepositories } from '../../../data/DataProvider';
 import { useFocusAsync } from '../../../data/useFocusAsync';
 import { attempt } from '../../../lib/errors';
 import { ungroupWithUndo } from '../../../lib/ungroup';
-import { colors, space } from '../../../theme';
+import { colors, radii, space, stroke } from '../../../theme';
 
 const BETWEEN_EXERCISES_PRESETS = [0, 30, 60, 90] as const;
 const BETWEEN_ROUNDS_PRESETS = [90, 120, 180, 240] as const;
@@ -24,6 +25,8 @@ const BETWEEN_ROUNDS_PRESETS = [90, 120, 180, 240] as const;
 interface Loaded {
   group: PlannedGroup;
   info: GroupLabelInfo;
+  /** Member names in group order (A1, A2…). */
+  names: string[];
 }
 
 /** Group sheet (design/S8 GroupSheet): the two rests of a group and "Desagrupar". Saves on every change. */
@@ -35,7 +38,14 @@ export default function GroupSheet() {
     const group = day?.groups.find((g) => g.id === groupId);
     if (!day || !group) return null;
     const info = groupLabels(day.exercises, day.groups).find((g) => g.groupId === groupId);
-    return info ? { group, info } : null;
+    if (!info) return null;
+    const exercises = await repos.exercises.getByIds(day.exercises.map((e) => e.exerciseId));
+    const byId = new Map(exercises.map((e) => [e.id, e.name]));
+    const names = info.memberIds.map((id) => {
+      const planned = day.exercises.find((e) => e.id === id);
+      return (planned && byId.get(planned.exerciseId)) ?? 'Ejercicio';
+    });
+    return { group, info, names };
   }, [dayId, groupId]);
 
   let body: React.ReactNode;
@@ -48,7 +58,7 @@ export default function GroupSheet() {
 }
 
 function Editor({ data }: { data: Loaded }) {
-  const { group, info } = data;
+  const { group, info, names } = data;
   const repos = useRepositories();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -72,33 +82,49 @@ function Editor({ data }: { data: Loaded }) {
     if (done) router.back();
   }
 
-  const title = `${info.kind === 'circuit' ? 'Circuito' : 'Superserie'} ${info.letter}`;
+  const kind = `${info.kind === 'circuit' ? 'Circuito' : 'Superserie'} ${info.letter}`;
+  const count = info.memberIds.length;
+  const first = info.memberLabels[info.memberIds[0] ?? ''] ?? `${info.letter}1`;
+  const last = info.memberLabels[info.memberIds[count - 1] ?? ''] ?? `${info.letter}${count}`;
   return (
     <>
-      <SheetHeader eyebrow="Descansos del grupo" title={title} />
+      <SheetHeader eyebrow={`${kind} · ${count} ejercicios`} title={names.join(' + ')} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.lg }]}
         showsVerticalScrollIndicator={false}
       >
-        <RestPicker
-          label="Entre ejercicios"
-          value={between}
-          presets={BETWEEN_EXERCISES_PRESETS}
-          onChange={(seconds) => {
-            setBetween(seconds);
-            save({ restBetweenExercisesSeconds: seconds });
-          }}
-        />
-        <RestPicker
-          label="Entre vueltas"
-          value={rounds}
-          presets={BETWEEN_ROUNDS_PRESETS}
-          onChange={(seconds) => {
-            setRounds(seconds);
-            save({ restBetweenRoundsSeconds: seconds });
-          }}
-        />
-        <Button title="Desagrupar" variant="danger" onPress={ungroup} fullWidth />
+        <View style={styles.card}>
+          <RestPicker
+            label={`Entre ejercicios · de ${first} a ${last}`}
+            value={between}
+            presets={BETWEEN_EXERCISES_PRESETS}
+            zeroLabel="0:00"
+            onCard
+            onChange={(seconds) => {
+              setBetween(seconds);
+              save({ restBetweenExercisesSeconds: seconds });
+            }}
+          />
+        </View>
+        <View style={styles.card}>
+          <RestPicker
+            label={`Entre vueltas · después de ${last}`}
+            value={rounds}
+            presets={BETWEEN_ROUNDS_PRESETS}
+            zeroLabel="0:00"
+            onCard
+            onChange={(seconds) => {
+              setRounds(seconds);
+              save({ restBetweenRoundsSeconds: seconds });
+            }}
+          />
+        </View>
+        <Text variant="caption" color="textTertiary">
+          Mientras están agrupados, el descanso de cada ejercicio no se usa (se guarda y vuelve si
+          desagrupás). «0:00» = pasás directo al siguiente.
+        </Text>
+        <View style={styles.spacer} />
+        <Button title="Desagrupar" variant="dangerGhost" icon="trash" onPress={ungroup} />
       </ScrollView>
     </>
   );
@@ -106,5 +132,13 @@ function Editor({ data }: { data: Loaded }) {
 
 const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.surfaceRaised },
-  content: { gap: space.xl, paddingHorizontal: space.lg, paddingTop: space.md },
+  content: { flexGrow: 1, gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md },
+  card: {
+    padding: space.md,
+    borderRadius: radii.xl,
+    backgroundColor: colors.surface,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+  },
+  spacer: { flex: 1, minHeight: space.lg },
 });

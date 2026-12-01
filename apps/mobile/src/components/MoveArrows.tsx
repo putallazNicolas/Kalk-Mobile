@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors, hit, stroke } from '../theme';
+import { colors, hit, radii, stroke } from '../theme';
 
 import { Icon } from './icons';
 import { PressableScale } from './PressableScale';
@@ -11,14 +11,22 @@ interface MoveArrowsProps {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onMove: (delta: -1 | 1) => void;
+  /** Stands alone as its own bordered chip (the block arrows of a group) instead of closing a row. */
+  framed?: boolean;
 }
 
 const ARROWS_WIDTH = 48;
 
 /** Stacked up/down buttons on the right edge of a reorderable row (Armar día, Reordenar). */
-export function MoveArrows({ name, canMoveUp, canMoveDown, onMove }: MoveArrowsProps) {
+export function MoveArrows({
+  name,
+  canMoveUp,
+  canMoveDown,
+  onMove,
+  framed = false,
+}: MoveArrowsProps) {
   return (
-    <View style={styles.arrows}>
+    <View style={framed ? styles.framed : styles.arrows}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`Subir ${name}`}
@@ -49,6 +57,14 @@ const styles = StyleSheet.create({
     width: ARROWS_WIDTH,
     borderLeftWidth: stroke.hairline,
     borderLeftColor: colors.border,
+  },
+  framed: {
+    width: ARROWS_WIDTH,
+    borderRadius: radii.xl,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
   },
   arrow: { flex: 1, minHeight: hit.min, alignItems: 'center', justifyContent: 'center' },
   arrowOff: { opacity: 0.3 },
