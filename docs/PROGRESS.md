@@ -1,5 +1,11 @@
 # Progreso
 
+## GroupTable a todo el ancho (2026-12-01)
+
+`fix/grouptable-ancho`: la planilla usa todo el ancho de la card, scroll con 6+ vueltas, nombres a 2 líneas, `GroupDoneRow`
+como la artboard. Comparaciones en `docs/verificacion/grouptable-ancho/`. **Para mirar en el iPhone:** superserie de 3
+vueltas, y una de 6 (scroll con la vuelta en curso a la vista). Subagentes lanzados: 0 (hecho por el agente de front).
+
 ## Auditoría de UI: padding, safe areas y headers (2026-11-30)
 
 Detalle en `docs/AUDITORIA-UI.md` (4 altas, 13 medias, 18 bajas; las bajas dudosas quedan anotadas sin tocar). PRs

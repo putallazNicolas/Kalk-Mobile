@@ -29,19 +29,25 @@ import Animated, {
 import { formatClock } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
 import { useKeyboardBar } from '../../lib/useKeyboardBar';
+import {
+  GRID_GAP,
+  MIN_COL,
+  NAME_COL,
+  GRID_PAD,
+  groupGridLayout,
+  roundsViewport,
+  scrollOffsetForRound,
+} from '../../lib/groupGrid';
 import { bestText, doneCell, groupShortName, previousCell, rowName } from '../../lib/groupFlow';
-import { colors, hit, inputType, radii, space, stroke } from '../../theme';
+import { colors, fonts, hit, inputType, radii, space, stroke } from '../../theme';
 import { Icon } from '../icons';
 import { PressableScale } from '../PressableScale';
 import { Text } from '../Text';
 import { TimeSetRow } from '../TimeSetRow';
 import type { SetInput } from './ExerciseBlock';
 
-const NAME_COL = 92;
 const CELL = 44;
-const GAP = space.xs;
-/** Up to this many rounds fit on the screen; more scroll sideways. */
-const MAX_FIT = 5;
+const GAP = GRID_GAP;
 const INPUT_H = 56;
 const SHAKE_DX = 6;
 const SHAKE_MS = 240;
@@ -144,16 +150,19 @@ export function GroupTable({
   const panelStep = editStep ?? focusStep ?? steps[steps.length - 1];
   const rounds = steps[0]?.rounds ?? 0;
   const currentRound = panelStep?.round ?? rounds;
-  const scrolls = rounds > MAX_FIT;
+  const [gridWidth, setGridWidth] = useState(0);
+  const { scrolls, colWidth } = groupGridLayout(gridWidth, rounds);
+  const colStyle = scrolls ? { width: colWidth } : styles.colFlex;
+  const viewportWidth = roundsViewport(gridWidth);
 
-  // More than five rounds: keep the current one in view.
+  // More rounds than fit: keep the current one in view.
   useEffect(() => {
     if (!scrolls) return;
     scrollRef.current?.scrollTo({
-      x: Math.max(0, (currentRound - 2) * (CELL + GAP)),
+      x: scrollOffsetForRound(currentRound, rounds, colWidth, viewportWidth),
       animated: true,
     });
-  }, [scrolls, currentRound]);
+  }, [scrolls, currentRound, rounds, colWidth, viewportWidth]);
 
   const memberOf = (id: string) => members.find((m) => m.exercise.id === id);
   const panelMember = panelStep ? memberOf(panelStep.workoutExerciseId) : undefined;
@@ -173,46 +182,48 @@ export function GroupTable({
 
   function renderCell(m: GroupMember, round: number) {
     const set = [...m.exercise.sets].sort((a, b) => a.setIndex - b.setIndex)[round - 1];
-    if (!set) return <View key={round} style={styles.cellEmpty} />;
+    if (!set) return <View key={round} style={[styles.cellSlot, colStyle]} />;
     const state = stateOf(set);
     const timed = m.timed !== undefined;
     const value = set.completed
       ? doneCell(set, inputs[set.id], unit, timed)
       : (previousCell(m.previous, set.setIndex, unit, timed) ?? '');
+    // The slot has no border, so every column gets the same share whatever its cell's border.
     return (
-      <Pressable
-        key={set.id}
-        accessibilityRole="button"
-        accessibilityLabel={`${m.label}, vuelta ${round}, ${
-          set.completed ? `hecha, ${value}` : state === 'current' ? 'te toca' : 'pendiente'
-        }`}
-        onPress={() => press(set)}
-        style={[
-          styles.cell,
-          set.completed && styles.cellDone,
-          state === 'current' ? styles.cellCurrent : !set.completed && styles.cellPending,
-        ]}
-      >
-        <Text
-          variant="numS"
-          color={set.completed ? 'textPrimary' : 'textDisabled'}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-          style={styles.cellText}
+      <View key={set.id} style={[styles.cellSlot, colStyle]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${m.label}, vuelta ${round}, ${
+            set.completed ? `hecha, ${value}` : state === 'current' ? 'te toca' : 'pendiente'
+          }`}
+          onPress={() => press(set)}
+          style={[
+            styles.cell,
+            set.completed && styles.cellDone,
+            state === 'current' ? styles.cellCurrent : !set.completed && styles.cellPending,
+          ]}
         >
-          {value}
-        </Text>
-      </Pressable>
+          <Text
+            variant="numS"
+            color={set.completed ? 'textPrimary' : 'textDisabled'}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={styles.cellText}
+          >
+            {value}
+          </Text>
+        </Pressable>
+      </View>
     );
   }
 
   const roundList = Array.from({ length: rounds }, (_, i) => i + 1);
   const columns = (
-    <View>
+    <View style={scrolls ? undefined : styles.flex}>
       <View style={styles.gridRow}>
         {roundList.map((r) => (
-          <View key={r} style={styles.colHead}>
+          <View key={r} style={[styles.colHead, colStyle]}>
             <Text variant="label" color={r === currentRound ? 'accent' : 'textTertiary'}>
               {`V${r}`}
             </Text>
@@ -238,10 +249,11 @@ export function GroupTable({
           onPress={onCollapse}
           style={styles.title}
         >
-          <Text variant="label" color="accent" numberOfLines={1}>
-            {`${groupTitle(kind, letter)} · VUELTA ${currentRound} DE ${rounds}`}
+          <Text variant="label" color="accent" numberOfLines={2}>
+            {/* Non-breaking spaces: if it wraps, "VUELTA 2 DE 3" goes down whole. */}
+            {`${groupTitle(kind, letter)} · VUELTA\u00A0${currentRound}\u00A0DE\u00A0${rounds}`}
           </Text>
-          <Text variant="displayM" numberOfLines={1}>
+          <Text variant="displayM" numberOfLines={2}>
             {groupShortName(members.map((m) => m.name))}
           </Text>
         </Pressable>
@@ -264,13 +276,13 @@ export function GroupTable({
         </Pressable>
       </View>
 
-      <View style={styles.grid}>
+      <View style={styles.grid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
         <View style={styles.nameCol}>
-          <View style={styles.colHead} />
+          <View style={styles.nameHead} />
           {members.map((m) => (
             <View key={m.exercise.id} style={styles.nameCell}>
               <GroupBadge label={m.label} active={m.exercise.id === panelStep?.workoutExerciseId} />
-              <Text variant="caption" color="textBody" numberOfLines={1} style={styles.flex}>
+              <Text variant="caption" color="textBody" numberOfLines={2} style={styles.nameText}>
                 {rowName(m.name)}
               </Text>
             </View>
@@ -281,6 +293,8 @@ export function GroupTable({
             ref={scrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
+            snapToInterval={colWidth + GAP}
+            decelerationRate="fast"
             style={styles.flex}
           >
             {columns}
@@ -559,13 +573,11 @@ export function GroupDoneRow({
   onOpen,
   onBlockLayout,
 }: GroupDoneRowProps) {
-  const bests = members
-    .map((m) => {
-      const best = bestText(m.exercise, unit, m.timed !== undefined);
-      return best === undefined ? undefined : `${rowName(m.name)} ${best}`;
-    })
-    .filter((b): b is string => b !== undefined)
-    .join(' · ');
+  const bestList = members.flatMap((m) => {
+    const best = bestText(m.exercise, unit, m.timed !== undefined);
+    return best === undefined ? [] : [{ id: m.exercise.id, name: rowName(m.name), best }];
+  });
+  const bests = bestList.map((b) => `${b.name} ${b.best}`).join(' · ');
   const title = `${groupTitle(kind, letter)} · ${turns(rounds)}`;
   return (
     <View onLayout={(e) => onBlockLayout(e.nativeEvent.layout.y)} style={styles.doneCard}>
@@ -580,12 +592,20 @@ export function GroupDoneRow({
           <Icon name="check" size={16} color="onAccent" strokeWidth={3.2} />
         </View>
         <View style={styles.flex}>
-          <Text variant="label" color="success" numberOfLines={1}>
+          <Text variant="displayS" color="success" numberOfLines={1}>
             {title}
           </Text>
           {bests ? (
-            <Text variant="caption" color="textBody" numberOfLines={1}>
-              {bests}
+            <Text variant="caption" color="textTertiary" numberOfLines={1}>
+              {bestList.map((b, i) => (
+                <Text key={b.id} variant="caption" color="textTertiary">
+                  {i > 0 ? ' · ' : ''}
+                  {`${b.name} `}
+                  <Text variant="caption" color="textPrimary" style={styles.doneBest}>
+                    {b.best}
+                  </Text>
+                </Text>
+              ))}
             </Text>
           ) : null}
         </View>
@@ -677,18 +697,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  grid: { flexDirection: 'row', gap: GAP },
+  grid: { flexDirection: 'row', gap: GAP, paddingHorizontal: GRID_PAD },
   nameCol: { width: NAME_COL, gap: GAP },
   nameCell: {
     height: CELL,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs + 2,
+    gap: space.xs,
+    overflow: 'hidden',
   },
-  colHead: { height: 16, width: CELL, alignItems: 'center', justifyContent: 'center' },
+  // minWidth 0: a very long word is cut inside the column instead of running under the cells.
+  nameText: { flex: 1, minWidth: 0 },
+  nameHead: { height: 16 },
+  colHead: { height: 16, minWidth: MIN_COL, alignItems: 'center', justifyContent: 'center' },
+  colFlex: { flex: 1 },
   gridRow: { flexDirection: 'row', gap: GAP, marginBottom: GAP },
   cell: {
-    width: CELL,
     height: CELL,
     borderRadius: radii.sm,
     alignItems: 'center',
@@ -697,7 +721,7 @@ const styles = StyleSheet.create({
     borderWidth: stroke.hairline,
     borderColor: colors.transparent,
   },
-  cellEmpty: { width: CELL, height: CELL },
+  cellSlot: { minWidth: MIN_COL, height: CELL },
   cellText: { textAlign: 'center' },
   cellDone: { backgroundColor: colors.successMuted },
   cellCurrent: { borderWidth: stroke.thick, borderColor: colors.accent },
@@ -706,7 +730,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space.md,
-    paddingHorizontal: space.sm - 2,
+    paddingHorizontal: GRID_PAD,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   legendDot: {
@@ -717,7 +741,7 @@ const styles = StyleSheet.create({
     borderColor: colors.transparent,
   },
   badge: {
-    minWidth: 30,
+    minWidth: 28,
     height: 24,
     paddingHorizontal: space.xs + 2,
     borderRadius: radii.sm - 2,
@@ -775,6 +799,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.md + 2,
   },
+  doneBest: { fontFamily: fonts.bodyBold },
   doneDisc: {
     width: 28,
     height: 28,
