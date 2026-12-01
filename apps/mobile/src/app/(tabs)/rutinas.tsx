@@ -86,9 +86,13 @@ export default function RutinasScreen() {
   async function remove(r: RoutineListItem) {
     const ok = await confirm({
       title: `¿Eliminar ${r.name}?`,
-      message: `${
-        r.dayCount === 1 ? 'Se borra su día' : `Se borran sus ${r.dayCount} días`
-      } y lo planificado. Los entrenamientos que ya registraste se conservan.`,
+      // An empty routine has nothing planned to lose: never "Se borran sus 0 días".
+      message:
+        r.dayCount === 0
+          ? 'Todavía no tiene días. Los entrenamientos que ya registraste se conservan.'
+          : `${
+              r.dayCount === 1 ? 'Se borra su día' : `Se borran sus ${r.dayCount} días`
+            } y lo planificado. Los entrenamientos que ya registraste se conservan.`,
       confirmLabel: 'Eliminar',
       destructive: true,
     });
