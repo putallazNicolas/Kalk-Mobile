@@ -124,6 +124,13 @@ const ICONS = {
     </>
   ),
   replace: <Path d="M4 8h14l-3-3M20 16H6l3 3" />,
+  swipeLeft: (
+    <>
+      <Rect x="9" y="6" width="12.5" height="12" rx="2.5" />
+      <Path d="M2 12h9" />
+      <Path d="M5.5 8.5L2 12l3.5 3.5" />
+    </>
+  ),
   empty: (
     <>
       <Path d="M3 13l2.5-7.5h13L21 13" />

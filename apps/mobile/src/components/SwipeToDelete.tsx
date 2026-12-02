@@ -1,7 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { deleteAccessibility } from '../lib/deleteAccessibility';
@@ -19,6 +25,9 @@ const FULL_SWIPE_SHARE = 0.5;
 export const SWIPE_ACTIVATE_X = 20;
 /** Vertical travel that cancels the swipe before it starts: scrolling the list never swipes a row. */
 export const SWIPE_FAIL_Y = 12;
+/** The one-time tease (design/S9 SwipeTease): the row slides this far left and comes back. */
+export const TEASE_OFFSET = -36;
+export const TEASE_MS = 300;
 
 interface SwipeToDeleteProps {
   children: ReactNode;
@@ -28,6 +37,10 @@ interface SwipeToDeleteProps {
   actionLabel?: string;
   /** Corner radius of the row, so the red action matches it. */
   radius?: number;
+  /** Runs on the first real swipe (a full swipe or revealing the action): the hint goes away. */
+  onSwipe?: () => void;
+  /** Turns true once to play the tease: the row peeks at the action and comes back. */
+  tease?: boolean;
   /** Lets tests drive the pan with react-native-gesture-handler's jest utils. */
   testID?: string;
 }
@@ -48,6 +61,8 @@ export function SwipeToDelete({
   onDelete,
   actionLabel = 'Eliminar',
   radius = radii.lg - 2,
+  onSwipe,
+  tease = false,
   testID,
 }: SwipeToDeleteProps) {
   const { width } = useWindowDimensions();
@@ -57,6 +72,16 @@ export function SwipeToDelete({
   /** The action is revealed and tappable (React state: it drives pointer events and the overlay). */
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!tease) return;
+    offset.set(
+      withSequence(
+        withTiming(TEASE_OFFSET, { duration: TEASE_MS, easing: motion.easeOut }),
+        withSpring(0, motion.springSoft),
+      ),
+    );
+  }, [tease, offset]);
+
   function close() {
     offset.set(withSpring(0, motion.springSoft));
     setOpen(false);
@@ -64,7 +89,13 @@ export function SwipeToDelete({
 
   function run() {
     close();
+    onSwipe?.();
     onDelete();
+  }
+
+  function reveal() {
+    setOpen(true);
+    onSwipe?.();
   }
 
   const pan = usePanGesture({
@@ -87,7 +118,7 @@ export function SwipeToDelete({
         scheduleOnRN(run);
       } else if (!e.canceled && x < -ACTION_WIDTH / 2) {
         offset.set(withSpring(-ACTION_WIDTH, motion.springSoft));
-        scheduleOnRN(setOpen, true);
+        scheduleOnRN(reveal);
       } else {
         scheduleOnRN(close);
       }

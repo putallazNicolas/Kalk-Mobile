@@ -19,6 +19,7 @@ import {
   Text,
 } from '../../components';
 // Not in the barrel: it pulls in gesture-handler, which the screens that do not swipe never load.
+import { SwipeHint } from '../../components/SwipeHint';
 import { SwipeToDelete, deleteAccessibility } from '../../components/SwipeToDelete';
 import { FreeWorkoutRow } from '../../components/home/FreeWorkoutRow';
 import { HomeEmpty } from '../../components/home/HomeEmpty';
@@ -31,6 +32,7 @@ import {
 } from '../../components/home/HoyHeader';
 import { TodayCard } from '../../components/home/TodayCard';
 import { useRepositories, useServices } from '../../data/DataProvider';
+import { useHint } from '../../data/useHint';
 import { useFocusAsync } from '../../data/useFocusAsync';
 import { useSettings } from '../../data/useSettings';
 import { attempt } from '../../lib/errors';
@@ -82,16 +84,22 @@ function RecentRow({
   unit,
   onPress,
   onDelete,
+  onSwipe,
 }: {
   item: WorkoutListItem;
   unit: WeightUnit;
   onPress: () => void;
   onDelete: () => void;
+  onSwipe: () => void;
 }) {
   const started = new Date(item.workout.startedAt);
   const weekday = formatWeekdayShort(started);
   return (
-    <SwipeToDelete onDelete={onDelete}>
+    <SwipeToDelete
+      onDelete={onDelete}
+      onSwipe={onSwipe}
+      testID={`swipe-workout-${item.workout.id}`}
+    >
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${item.workout.name}, ${formatDate(started)}, ${formatDurationHuman(item.durationSeconds)}`}
@@ -126,6 +134,7 @@ export default function HoyScreen() {
   const services = useServices();
   const router = useRouter();
   const settings = useSettings();
+  const swipeHint = useHint('swipeWorkout');
   // A delete or an undo (also from the Resumen) changes the history under this screen.
   const historyVersion = useHistoryVersion();
   const { data, loading, error, reload } = useFocusAsync(async () => {
@@ -339,9 +348,14 @@ export default function HoyScreen() {
         {inProgress ? null : <FreeWorkoutRow onPress={startFree} />}
 
         <View style={styles.section}>
-          <Text variant="label" style={styles.sectionLabel}>
-            Últimos entrenamientos
-          </Text>
+          <View style={styles.sectionHead}>
+            <Text variant="label" style={styles.sectionLabel}>
+              Últimos entrenamientos
+            </Text>
+            {recent.length > 0 && swipeHint.visible ? (
+              <SwipeHint compact text="Deslizá para eliminar" onDismiss={swipeHint.dismiss} />
+            ) : null}
+          </View>
           {recent.length === 0 ? (
             <Text variant="caption">
               Cuando termines tu primer entrenamiento va a aparecer acá.
@@ -359,6 +373,7 @@ export default function HoyScreen() {
                       params: { workoutId: r.workout.id },
                     })
                   }
+                  onSwipe={swipeHint.dismiss}
                   onDelete={() =>
                     void deleteFinishedWorkout(
                       { repos, services, unit: settings.unit },
@@ -389,6 +404,7 @@ const styles = StyleSheet.create({
   content: { gap: space.md, paddingBottom: space.xl },
   emptyContent: { paddingBottom: space.xl },
   section: { marginTop: space.sm, gap: space.sm },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionLabel: { paddingTop: space.xs },
   recentList: { gap: space.xs + 2 },
   recent: {

@@ -7,6 +7,7 @@ import {
   type WeightUnit,
   type WorkoutExerciseDetail,
 } from '@gym/core';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, {
   FadeIn,
@@ -19,9 +20,11 @@ import Animated, {
 import { formatClock, formatNumber, kgToUnit } from '../../lib/format';
 import { bestCompletedSet, bestCompletedTimeSet } from '../../lib/workoutStats';
 import { colors, hit, motion, radii, space, stroke } from '../../theme';
+import { useHint } from '../../data/useHint';
 import { Icon } from '../icons';
 import { InfoTag } from '../InfoTag';
 import { SetRow } from '../SetRow';
+import { SwipeHint } from '../SwipeHint';
 import { SwipeToDelete } from '../SwipeToDelete';
 import { TimeSetRow } from '../TimeSetRow';
 import { Text } from '../Text';
@@ -29,6 +32,8 @@ import { AddSetButton } from './AddSetButton';
 
 const LONG_PRESS_MS = 400;
 const LOCKED_OPACITY = 0.6;
+/** Wait before the one-time swipe tease (design/S9 SwipeTease). */
+const TEASE_DELAY_MS = 1200;
 
 export interface SetInput {
   kg: string;
@@ -141,6 +146,9 @@ export function ExerciseBlock({
   onBlockLayout,
 }: ExerciseBlockProps) {
   const reduced = useReducedMotion();
+  const setHint = useHint('swipeSet');
+  const teaseHint = useHint('swipeTease');
+  const [teaseSetId, setTeaseSetId] = useState<string | null>(null);
   const sets = exercise.sets;
   const done = sets.filter((s) => s.completed).length;
   const setReps = exercise.plannedSetReps;
@@ -170,6 +178,19 @@ export function ExerciseBlock({
   const exit = FadeOut.duration(reduced ? motion.reduced : motion.fast);
   /** Long press on a collapsed row opens the exercise menu (design/S6 ExerciseMenu). */
   const longPress = { onLongPress: onOpenMenu, delayLongPress: LONG_PRESS_MS };
+
+  // Once, 1.2 s after the first entry: the first pending set peeks at "Quitar". With Reduce Motion
+  // nothing moves, and the tease still counts as seen (only the hint text stays).
+  const teaseReady = mode === 'expanded' && focusSetId !== null && teaseHint.visible;
+  const dismissTease = teaseHint.dismiss;
+  useEffect(() => {
+    if (!teaseReady) return;
+    const timer = setTimeout(() => {
+      dismissTease();
+      if (!reduced) setTeaseSetId(focusSetId);
+    }, TEASE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [teaseReady, dismissTease, reduced, focusSetId]);
 
   let content;
   if (mode === 'done') {
@@ -311,6 +332,8 @@ export function ExerciseBlock({
                     testID={`swipe-set-${s.id}`}
                     actionLabel="Quitar"
                     radius={radii.md}
+                    onSwipe={setHint.dismiss}
+                    tease={teaseSetId === s.id}
                     onDelete={() => onRemoveSet(s.id)}
                   >
                     {timed ? (
@@ -373,6 +396,12 @@ export function ExerciseBlock({
             );
           })}
         </View>
+        {setHint.visible ? (
+          <SwipeHint
+            text="Deslizá una serie a la izquierda para quitarla"
+            onDismiss={setHint.dismiss}
+          />
+        ) : null}
         <AddSetButton onPress={onAddSet} />
       </Animated.View>
     );
