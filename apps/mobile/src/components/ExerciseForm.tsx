@@ -3,9 +3,11 @@ import {
   EQUIPMENT_LABELS,
   EXERCISE_NAME_MAX_LENGTH,
   MUSCLE_GROUPS,
+  MOVEMENT_PATTERNS,
   MUSCLE_GROUP_LABELS,
   type Equipment,
   type Exercise,
+  type MovementPattern,
   type MuscleGroup,
   type TrackingType,
 } from '@gym/core';
@@ -27,6 +29,7 @@ import { useRepositories, useServices } from '../data/DataProvider';
 import { useAsync } from '../data/useAsync';
 import { attempt } from '../lib/errors';
 import { haptics } from '../lib/haptics';
+import { MOVEMENT_LABELS } from '../lib/movement';
 import { colors, hit, inputHeight, inputType, motion, radii, space, stroke } from '../theme';
 import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 
@@ -155,6 +158,9 @@ function FormBody({
   const [notes, setNotes] = useState(exercise?.notes ?? '');
   const [trackingType, setTrackingType] = useState<TrackingType>(exercise?.trackingType ?? 'reps');
   const [usesLoad, setUsesLoad] = useState(exercise?.usesLoad ?? false);
+  const [movement, setMovement] = useState<MovementPattern>(
+    exercise?.movementPattern ?? 'isolation',
+  );
   const [open, setOpen] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [notesFocused, setNotesFocused] = useState(false);
@@ -191,7 +197,12 @@ function FormBody({
   async function save() {
     if (!ready || primary === undefined || saving) return;
     setSaving(true);
-    const common = { name: trimmed, muscleGroup: primary, secondaryMuscleGroups: secondaryShown };
+    const common = {
+      name: trimmed,
+      muscleGroup: primary,
+      secondaryMuscleGroups: secondaryShown,
+      movementPattern: movement,
+    };
     const load = trackingType === 'time' && usesLoad;
     const typeChanged = exercise !== undefined && exercise.trackingType !== trackingType;
     const loadChanged =
@@ -264,6 +275,7 @@ function FormBody({
 
   const summary = [
     equipment ? EQUIPMENT_LABELS[equipment] : null,
+    movement !== 'isolation' ? MOVEMENT_LABELS[movement] : null,
     secondaryShown.length > 0 ? `+${secondaryShown.length} grupos` : null,
   ]
     .filter(Boolean)
@@ -434,6 +446,26 @@ function FormBody({
                         );
                       })}
                     </View>
+                  </View>
+
+                  <View style={styles.field}>
+                    <Text variant="label">Tipo de movimiento</Text>
+                    <View style={styles.chips} accessibilityRole="radiogroup">
+                      {MOVEMENT_PATTERNS.map((p) => (
+                        <Chip
+                          key={p}
+                          label={MOVEMENT_LABELS[p]}
+                          selected={movement === p}
+                          onPress={() => {
+                            haptics.selection();
+                            setMovement(p);
+                          }}
+                        />
+                      ))}
+                    </View>
+                    <Text variant="caption" color="textTertiary">
+                      Decide qué accesorios aparecen de entrada en este ejercicio.
+                    </Text>
                   </View>
 
                   <View style={styles.field}>

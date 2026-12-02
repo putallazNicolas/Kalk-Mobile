@@ -12,6 +12,7 @@ import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   AboutKalk,
+  AccessoriesSetting,
   RestNotificationDiagnostics,
   RestNotificationSetting,
   Button,
@@ -108,6 +109,7 @@ export default function PerfilScreen() {
     unit?: WeightUnit;
     restTimerEnabled?: boolean;
     restNotifications?: RestNotificationState;
+    accessoriesEnabled?: boolean;
   }) {
     await attempt(() => repos.settings.update(patch));
     reload();
@@ -239,6 +241,14 @@ export default function PerfilScreen() {
             />
           </View>
         ) : null}
+
+        <Text variant="label" style={styles.section}>
+          ACCESORIOS
+        </Text>
+        <AccessoriesSetting
+          enabled={settings.accessoriesEnabled}
+          onEnabledChange={(v) => void update({ accessoriesEnabled: v })}
+        />
 
         <Text variant="label" style={styles.section}>
           TUS DATOS
