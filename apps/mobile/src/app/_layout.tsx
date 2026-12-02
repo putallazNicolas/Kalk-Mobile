@@ -27,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { BrandSplash, ConfirmHost, ErrorState, UndoToastHost } from '../components';
+import { PreviewInsets } from '../components/PreviewInsets';
 
 import { DataProvider } from '../data/DataProvider';
 import { createRepositories } from '../data/createRepositories';
@@ -109,19 +110,22 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="light" />
-      {repositories && fontsReady ? (
-        <AppEnter>
-          <App repositories={repositories} />
-        </AppEnter>
-      ) : null}
-      {splashGone ? null : (
-        <BrandSplash leaving={ready} onGone={onSplashGone} canShowText={fontsReady}>
-          {failed && fontsReady ? (
-            <ErrorState message="No pudimos abrir tus datos." onRetry={retry} />
-          ) : undefined}
-        </BrandSplash>
-      )}
+      {/* Web preview only: an iPhone's safe-area insets, so safe-area bugs show up there too. */}
+      <PreviewInsets>
+        <StatusBar style="light" />
+        {repositories && fontsReady ? (
+          <AppEnter>
+            <App repositories={repositories} />
+          </AppEnter>
+        ) : null}
+        {splashGone ? null : (
+          <BrandSplash leaving={ready} onGone={onSplashGone} canShowText={fontsReady}>
+            {failed && fontsReady ? (
+              <ErrorState message="No pudimos abrir tus datos." onRetry={retry} />
+            ) : undefined}
+          </BrandSplash>
+        )}
+      </PreviewInsets>
     </GestureHandlerRootView>
   );
 }

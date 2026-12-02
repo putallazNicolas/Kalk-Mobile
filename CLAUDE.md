@@ -48,6 +48,23 @@ Valen para todas las tareas, incluidos los prompts que se les pasan a los subage
   se puede eliminar y qué haría falta para sacarlo.
 - **Nunca bajar de versión** para esquivar un problema sin anotarlo en `docs/DECISIONS.md`.
 
+### Verificación contra el diseño
+
+Vale para toda tarea que cree o cambie UI.
+
+1. **Toda pantalla o componente creado o cambiado se compara contra su artboard** (`design/`, o el canvas si no
+   está copiada) **antes de mergear.** Un PR de UI sin esa comparación no se mergea.
+2. **Comparación visual lado a lado**, no solo leer código, con `tools/design-compare/` (ver su README):
+   la artboard renderizada a 393 × 852 y la misma pantalla de la app en la vista web, al mismo tamaño y con datos
+   parecidos. La imagen va a `docs/verificacion/<pr>/` y se linkea en el PR, con la lista de diferencias (ancho,
+   padding, letra, colores, alineación, textos cortados): cada una es un **error** (se arregla) o una **diferencia
+   justificada** (se anota en `docs/DECISIONS.md`).
+3. **La vista web simula el iPhone:** insets de un iPhone actual (arriba 59, abajo 34) en
+   `components/PreviewInsets.web.tsx`. Lo que no se puede simular (hojas nativas, vidrio de iOS 26) va a la lista de
+   "mirar en el iPhone" de `docs/PROGRESS.md`.
+4. **Contenido real y extremo:** nombres largos, 1 y 6 elementos, 1 y 6 vueltas, el máximo de series, estado vacío.
+5. **El revisor pide los cambios antes de mergear** cuando detecta una diferencia: nada queda "para después".
+
 ### Consumo
 
 El dueño tiene el plan Pro: el costo es un requisito más, como los tests o los warnings.
