@@ -827,6 +827,8 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
     async importAllData(payload) {
       const { snapshot, skipped } = parseImportPayload(payload, { seedCreatedAt: nowIso() });
+      // The swipe hints are per-device UI state: an import never shows them again.
+      snapshot.settings.hintsSeen = (await repos.settings.get()).hintsSeen;
       await repos.backup.restore(snapshot);
       return importResultOf(snapshot, skipped);
     },

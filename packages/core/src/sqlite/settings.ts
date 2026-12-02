@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, type Settings, type SettingsRepo } from '../contracts';
-import { assertSettingsPatch, compact } from '../rules';
+import type { Settings, SettingsRepo } from '../contracts';
+import { applySettingsPatch, assertSettingsPatch, compact, settingsWithDefaults } from '../rules';
 import { inTransaction, type SqlDriver } from './driver';
 import type { SqliteContext } from './context';
 
@@ -13,7 +13,7 @@ export async function readSettings(db: SqlDriver): Promise<Settings> {
       // Ignore unreadable values: the default applies.
     }
   }
-  return { ...DEFAULT_SETTINGS, ...stored };
+  return settingsWithDefaults(stored);
 }
 
 export async function writeSettings(db: SqlDriver, settings: Partial<Settings>): Promise<void> {
@@ -32,7 +32,9 @@ export function createSettingsRepo({ db }: SqliteContext): SettingsRepo {
     async update(patch) {
       assertSettingsPatch(patch);
       return inTransaction(db, async () => {
-        await writeSettings(db, patch);
+        // hintsSeen is merged key by key, so the whole merged object is written.
+        const next = applySettingsPatch(await readSettings(db), patch);
+        await writeSettings(db, { ...compact(patch), hintsSeen: next.hintsSeen });
         return readSettings(db);
       });
     },

@@ -1,5 +1,4 @@
 import {
-  DEFAULT_SETTINGS,
   type Exercise,
   type ID,
   type PlannedExercise,
@@ -12,6 +11,7 @@ import {
   type WorkoutGroup,
   type WorkoutSet,
 } from '../contracts';
+import { settingsWithDefaults } from '../rules';
 
 /** Plain in-memory tables, shared by all in-memory repositories of one instance. */
 export interface MemoryState {
@@ -49,5 +49,5 @@ export function createEmptyState(): MemoryState {
 }
 
 export function fullSettings(stored: Partial<Settings>): Settings {
-  return { ...DEFAULT_SETTINGS, ...stored };
+  return settingsWithDefaults(stored);
 }

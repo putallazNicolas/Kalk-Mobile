@@ -25,6 +25,7 @@ import type {
   Routine,
   RoutineDay,
   Settings,
+  SettingsPatch,
   TrackingType,
   Workout,
   WorkoutExercise,
@@ -358,7 +359,7 @@ export interface WorkoutRepo {
 export interface SettingsRepo {
   /** Returns DEFAULT_SETTINGS merged with whatever is stored. */
   get(): Promise<Settings>;
-  update(patch: Partial<Settings>): Promise<Settings>;
+  update(patch: SettingsPatch): Promise<Settings>;
 }
 
 // ---------------------------------------------------------------------------

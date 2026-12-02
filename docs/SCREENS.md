@@ -154,6 +154,38 @@ Las hojas de edición no llevan este header.
   grupo" y "Sacar del grupo". También en el entreno libre. Un ejercicio con series hechas que se agrupa: esas series
   cuentan como sus primeras vueltas.
 
+### Accesorios por serie y pista de deslizar (`design/S9`, `AC1`–`AC5`; se suma a lo de arriba, que no cambia)
+
+Aprobado el 2 dic: **AC-1a · AC-2a · AC-3c · AC-4b · AC-5a**. S9 manda; de AC5 vale solo la variante (a) "Borde naranja".
+
+- **Activación** (`AC1`): switch "Accesorios por serie" en Perfil, **apagado por defecto**. Apagado, los accesorios no se
+  ven en ningún lado (ni en el historial) ni se registran en entrenos nuevos; los datos no se borran. Prendido, debajo:
+  la lista con casilleros (`AccessoryPicker`, sin tope, contador "4 elegidos", a la derecha el tipo de ejercicio donde
+  aparece de entrada) y "Crear accesorio" (`CreateAccessorySheet`: nombre de hasta 14 letras, sin repetidos).
+  Catálogo: Straps, Cinturón, Muñequeras, Rodilleras, Coderas, Magnesio.
+- **Qué muestra cada ejercicio** (AC-3c): hasta 3, por su `movementPattern`: straps y magnesio en tracciones;
+  muñequeras y coderas en empujes de torso; rodilleras en empujes de pierna; cinturón en sentadilla y bisagra. Se
+  cambian en "Accesorios" del ⋯ del ejercicio (`ExerciseAccessorySheet`, en Entrenando y Armar día, "2 de 3").
+- **En la serie** (`AC2`): `AccessoryStrip` solo en la serie en foco, debajo de los números, con 40 pt a la izquierda
+  (alineada con ANTERIOR); la fila pasa de 56 a ~98 pt. `AccessoryChip` de 34 pt, radio 17, Barlow 700 13,5 pt,
+  `hitSlop` a 44: apagado borde 1,5 `borderStrong` y texto `textSecondary`; **prendido borde y texto naranja con "✓ "**
+  (AC-2a). Toque: escala 0,9 → 1,06 → 1 en 200 ms y `selectionAsync`. Series hechas y pendientes: `AccessoryMark`
+  ("STRAPS · CINTURÓN", 9,5 pt mayúsculas, contorno 1 px `textDisabled`) debajo de ANTERIOR. También en el panel de
+  carga de `GroupTable` y debajo de la `TimeSetRow`.
+- **Arrastre** (AC-1a, S9 §2): tocar un chip cambia esa serie y las **pendientes** que siguen del mismo ejercicio; las
+  hechas no. Al arrancar, cada serie toma lo de la misma serie de la última vez (las de más repiten la última); si
+  nunca lo hiciste, arrancan prendidos. "+ Serie" copia los de la anterior. En un grupo, cada miembro arrastra lo suyo.
+- **Resultados** (`AC3`): en el Resumen, la mejor serie lleva la marca ("STRAPS") si usó alguno; en el detalle del
+  entreno, cada serie muestra los suyos. **Récords por combinación** (AC-4b): PR si supera la mejor serie hecha con los
+  mismos accesorios; el récord absoluto no cambia. En Progreso, un segmentado "Todas · Con X · Sin X" por accesorio,
+  solo si el ejercicio tiene series con y sin.
+- **Pista de deslizar** (`AC4`, AC-5a, no depende del switch): `SwipeHint` (ícono de 20 pt, texto 12,5 pt
+  `textSecondary`, ✕ de 14 pt) debajo de las series del ejercicio en curso ("Deslizá una serie a la izquierda para
+  quitarla") y al lado de "Últimos entrenamientos" en Hoy ("Deslizá para eliminar"). `SwipeTease`: una sola vez,
+  1,2 s después de la primera entrada a Entrenando, la primera serie pendiente se corre −36 pt (300 ms, easeOut) y
+  vuelve con `springSoft`, mostrando el rojo. Cada pista se va para siempre con el primer deslizamiento real o la ✕
+  (`Settings.hintsSeen`). Con Reduce Motion: solo el texto.
+
 ## 4.3 Resumen post-entreno
 
 - Duración, series completadas, volumen total y cantidad de ejercicios.

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas de accesorios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+pre,code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+code{color:#F4F4F2;font-size:12.5px}
+</style>
+</helmet>
+<div style="width:1100px;height:4300px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S9 · ACCESORIOS POR SERIE Y PISTA DE DESLIZAR · PARA EL DESARROLLADOR · APROBADO 2 DIC</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas de accesorios</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en AC1 a AC4, prototipo en AC5. Se apoya en S1 a S8.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 2 DIC 2026</span><b style="color:#F4F4F2">AC-1a · AC-2a · AC-3 por ejercicio · AC-4b · AC-5a.</b> Es lo que se implementa. En AC2, los paneles (b) y (c) del cuadro de tratamientos quedan descartados.</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">1 · DECISIONES (ELEGIDAS EL 2 DIC)</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">AC-1</b><b>No tocar en cada serie</b><span style="color:#C9C9CC">(a) se arrastra a las series pendientes y cada ejercicio arranca como la última vez · (b) un botón por ejercicio · (c) serie por serie, sin arrastre</span><span><b style="color:#FF5B1F">(a)</b> 0 toques si repetís, 1 si cambiás.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">AC-2</b><b>Cómo se ve «prendido»</b><span style="color:#C9C9CC">(a) borde naranja · (b) relleno hueso, como los chips de filtro · (c) texto naranja sin caja</span><span><b style="color:#FF5B1F">(a)</b> Borde y texto naranja con ✓.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">AC-3</b><b>¿En qué ejercicios aparece?</b><span style="color:#C9C9CC">(a) los elegidos en Perfil, en todos · (b) elegir por ejercicio · <b style="color:#F4F4F2">(c) idea de Nicolás:</b> todos en Perfil; cada ejercicio muestra hasta 3 según su movimiento, editables desde su ⋯</span><span><b style="color:#FF5B1F">(c)</b> La primera vez, prendidos; después, como la última vez.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">AC-4</b><b>Récords con y sin</b><span style="color:#C9C9CC">(a) solo se muestra «con straps», con un récord único · (b) filtro en Progreso y récords separados</span><span><b style="color:#FF5B1F">(b)</b> Filtro por accesorio y PR por combinación.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">AC-5</b><b>Enseñar a deslizar</b><span style="color:#C9C9CC">(a) texto chico + la fila que asoma una vez · (b) solo el texto · (c) una tarjeta al entrar por primera vez</span><span><b style="color:#FF5B1F">(a)</b> Se va solo al usarlo.</span></div>
+    </div>
+    <span style="font-size:13px;color:#9A9A9F">Además: arranca apagado, sin límite en Perfil y hasta 3 por ejercicio, nombres de hasta 14 letras. Apagado en Perfil, no se ve en ningún lado (tampoco en el historial), pero los datos no se borran.</span>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">2 · REGLAS DEL ARRASTRE (AC-1a)</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Al arrancar un ejercicio:</b> cada serie toma los accesorios de la misma serie de la última vez que hiciste ese ejercicio (la 1 de la 1, la 2 de la 2…). Si hoy hay más series, las de más repiten la última. Si nunca lo hiciste, los accesorios que le tocan arrancan <b style="color:#F4F4F2">prendidos</b>.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Al tocar un botón en la serie en foco:</b> cambia esa serie y todas las <b style="color:#F4F4F2">pendientes</b> que siguen del mismo ejercicio. Las hechas no se tocan.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Serie hecha:</b> se ve con una marca chica («STRAPS»). Para cambiarla, se deshace con ✓ (S3): vuelve a estar en foco con sus botones.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">«+ Serie» (S6):</b> la serie nueva copia los accesorios de la anterior. En las superseries (S8), cada miembro arrastra lo suyo: las muñequeras del banco no pasan a las búlgaras.</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">3 · COMPONENTES NUEVOS O QUE CAMBIAN</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>COMPONENTE</span><span>ESTADO</span><span>QUÉ HACE</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>ExerciseAccessorySheet</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">«Accesorios» en el ⋯ del ejercicio (en Entrenando y en Armar día). Lista con casilleros de los accesorios elegidos en Perfil, contador «2 de 3» y la nota de cuáles salen de entrada por el movimiento. El cambio se guarda en <code>ExerciseAccessory</code> y vale para las próximas veces.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>AccessoryChip</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Botón de 34 pt de alto con radio 17, Barlow 700 de 13,5 pt y <code>hitSlop</code> hasta 44 pt. Apagado: borde 1,5 en <code>borderStrong</code>, texto <code>textSecondary</code>. Prendido: según AC-2; con (b), relleno <code>textPrimary</code>, texto <code>onAccent</code> y ✓ de 13 pt. <code>accessibilityRole="switch"</code> con su estado. Al tocar: escala 0,9 → 1,06 → 1 (200 ms) y <code>selectionAsync</code>.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>AccessoryStrip</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Tira de chips <b style="color:#F4F4F2">solo en la serie en foco</b>, debajo de los números, con margen izquierdo de 40 pt para alinearse con ANTERIOR. La fila en foco pasa de 56 a unos 98 pt. Las demás filas no cambian de alto. También va en el panel de carga de <code>GroupTable</code> (S8) y debajo de la <code>TimeSetRow</code> (S7).</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>AccessoryMark</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Texto de 9,5 pt en mayúsculas con contorno de 1 px en <code>textDisabled</code>, debajo de ANTERIOR en las series hechas y pendientes («STRAPS · CINTURÓN»). Ajusta al ancho de la palabra (<code>alignSelf: 'flex-start'</code>). En el Resumen, el mismo marco con el nombre solo («STRAPS»). </span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>AccessoryPicker (Perfil)</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Debajo del switch «Accesorios por serie»: una lista con casilleros (hueso si están tildados) y un contador («4 elegidos»). Sin tope: se pueden tildar todos. A la derecha de cada nombre, el tipo de ejercicio donde aparece de entrada. Al final, «Crear accesorio».</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>CreateAccessorySheet</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Hoja con un campo de nombre (hasta 14 letras) y «Crear». No acepta repetidos, sin distinguir mayúsculas.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>SwipeHint</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Ícono de 20 pt (una fila con una flecha que sale hacia la izquierda, trazo de 2) más texto de 12,5 pt en <code>textSecondary</code> y una ✕ de 14 pt. Dos lugares: debajo de las series del ejercicio en curso («Deslizá una serie a la izquierda para quitarla») y al lado de «Últimos entrenamientos» en Hoy («Deslizá para eliminar»). Cada uno se va para siempre al primer deslizamiento real o con la ✕.</span></div>
+      <div style="display:grid;grid-template-columns:210px 90px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>SwipeTease</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Una sola vez, 1,2 s después de la primera entrada a Entrenando: la primera serie pendiente hace <code>translateX</code> 0 → −36 (300 ms, easeOut) y vuelve con <code>springSoft</code>, mostrando el rojo de «Quitar». Con <code>useReducedMotion()</code> no se anima.</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">4 · DATOS NUEVOS</span>
+      <span style="font-size:13px;color:#9A9A9F">Referencia: <code>packages/core/src/contracts/entities.ts</code>. Los cambia el orquestador.</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Por usuario</b><br>• <code>Settings.accessoriesEnabled: boolean</code>, <code>false</code> por defecto.<br>• Entidad nueva <code>Accessory</code>: <code>id</code>, <code>name</code>, <code>seedKey?</code> (<code>'straps'</code>, <code>'belt'</code>…, para los del catálogo), <code>isCustom</code>, <code>isVisible</code> (los tildados en Perfil, sin tope), <code>order</code>, <code>updatedAt</code>, <code>deletedAt?</code>.<br>• <code>Exercise.movementPattern</code>: <code>'push_upper' | 'pull' | 'push_lower' | 'hinge' | 'squat' | 'isolation'</code>. Se carga en el catálogo; en los propios se elige al crearlos (P08b).<br>• <code>Accessory.defaultPatterns: MovementPattern[]</code> (straps y magnesio → pull; muñequeras y coderas → push_upper; rodilleras → push_lower; cinturón → squat y hinge).<br>• Tabla <code>ExerciseAccessory</code> (<code>exerciseId</code>, <code>accessoryId</code>, <code>order</code>): solo si el usuario cambió los del ejercicio desde el ⋯; si no hay filas, salen de <code>defaultPatterns</code> (máximo 3).<br>• <code>Settings.hintsSeen: { swipeSet: boolean, swipeWorkout: boolean, swipeTease: boolean }</code>.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Por serie</b><br>• Tabla nueva <code>WorkoutSetAccessory</code>: <code>workoutSetId</code> + <code>accessoryId</code> (clave compuesta). Una fila por accesorio usado. Mejor que un array en la serie, porque permite el filtro de Progreso con una consulta.<br>• Lo planificado (rutina) <b style="color:#F4F4F2">no</b> guarda accesorios. «Como la última vez» se calcula desde las series del último entreno con ese ejercicio.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">PRs (AC-4b)</b><br>El récord absoluto del ejercicio sigue igual. Además, cada serie compite con las hechas <b style="color:#F4F4F2">con la misma combinación de accesorios</b> (clave = ids ordenados; sin accesorios = su propio grupo): si la supera, lleva PR. En Progreso, un segmentado «Todas · Con X · Sin X» por cada accesorio usado en ese ejercicio; solo aparece si hay series con y sin. El volumen no cambia.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Borrar un accesorio propio</b><br>Borrado suave (<code>deletedAt</code>): desaparece de Perfil y de los botones, pero las series viejas siguen mostrando su nombre en el detalle del entreno.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">5 · MIGRACIÓN, EXPORT/IMPORT Y SINCRONIZACIÓN V2</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Migración</b><br>Tres tablas nuevas (<code>Accessory</code>, <code>WorkoutSetAccessory</code>, <code>ExerciseAccessory</code>) y la columna <code>movementPattern</code>, completada para el catálogo; los ejercicios propios existentes quedan en <code>isolation</code> hasta que el usuario lo cambie. Se cargan los 6 del catálogo (straps, cinturón, muñequeras, rodilleras, coderas, magnesio) con <code>seedKey</code>, y <code>defaultPatterns</code>; ninguno queda <code>isVisible</code> hasta que el usuario lo elija. <code>accessoriesEnabled = false</code>. Las series existentes no cambian.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Export / import</b><br>• Se sube la versión del formato (la siguiente a la de S8).<br>• Se suman <code>accessories</code>, <code>workoutSetAccessories</code>, <code>exerciseAccessories</code> y <code>movementPattern</code>.<br>• Al importar, cada accesorio se busca por <code>seedKey</code> y, si no tiene, por nombre sin distinguir mayúsculas: así no se duplican.<br>• Un vínculo a una serie o un accesorio que no existe se descarta y se informa.<br>• Un archivo viejo se importa sin accesorios.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Pensado para la V2</b><br>• Ids generados en el teléfono (UUID). Los del catálogo se reconocen por <code>seedKey</code> entre dispositivos.<br>• <code>WorkoutSetAccessory</code> se sincroniza como un conjunto: agregar o quitar es una fila con su marca de tiempo, y el último cambio gana.<br>• <code>isVisible</code> y <code>accessoriesEnabled</code> son preferencias del usuario y viajan con el resto de <code>Settings</code>.</div>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F;margin-top:8px">6 · QUÉ SE VALIDA EN EXPO GO</span>
+      <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;background:#141416"><span>Chips, arrastre y «como la última vez»</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Animación de la fila que asoma (Reanimated <code>withSequence</code>)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Que la pista se vaya después del primer deslizamiento (bandera en <code>Settings</code>)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Export/import de ida y vuelta con accesorios</span><b style="color:#3DDC84">Sí</b></div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":4300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

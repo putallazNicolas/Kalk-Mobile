@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from '../contracts';
 import { createDomainServices } from '../services';
 import { createSqlJsDriver } from '../testing/sqlJsDriver';
 import { epley } from '../utils';
@@ -327,6 +328,7 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
 
     // settings: what was stored stays, the new one has its default
     expect(await repos.settings.get()).toEqual({
+      ...DEFAULT_SETTINGS,
       unit: 'lb',
       restTimerEnabled: false,
       restNotifications: 'unasked',

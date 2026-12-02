@@ -374,6 +374,12 @@ function readSettings(raw: unknown): Settings {
     restNotifications:
       r.optOneOf('restNotifications', REST_NOTIFICATION_STATES) ??
       DEFAULT_SETTINGS.restNotifications,
+    accessoriesEnabled:
+      (raw as Row).accessoriesEnabled === undefined
+        ? DEFAULT_SETTINGS.accessoriesEnabled
+        : r.bool('accessoriesEnabled'),
+    // Per-device: importAllData puts back the device's own value.
+    hintsSeen: { ...DEFAULT_SETTINGS.hintsSeen },
   };
 }
 

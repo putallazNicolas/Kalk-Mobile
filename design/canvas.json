@@ -429,6 +429,56 @@
       "w": 1100,
       "x": 2380,
       "y": 972
+    },
+    "AC1-Perfil.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2300,
+      "h": 1250,
+      "title": "AC1 · Accesorios en Perfil · aprobado 2 dic",
+      "page": "accesorios"
+    },
+    "AC2-En-la-serie.dc.html": {
+      "x": 0,
+      "y": 1370,
+      "w": 2400,
+      "h": 2450,
+      "title": "AC2 · Accesorios en la serie · aprobado 2 dic (borde naranja)",
+      "page": "accesorios"
+    },
+    "AC3-Resumen-e-historial.dc.html": {
+      "x": 0,
+      "y": 3940,
+      "w": 2300,
+      "h": 1400,
+      "title": "AC3 · Resumen, historial y Progreso · aprobado 2 dic (récords separados)",
+      "page": "accesorios"
+    },
+    "AC4-Pista-deslizar.dc.html": {
+      "x": 0,
+      "y": 5460,
+      "w": 2300,
+      "h": 1400,
+      "title": "AC4 · Pista de «deslizá para eliminar» · aprobado 2 dic",
+      "page": "accesorios"
+    },
+    "AC5-Prototipo-Accesorios.dc.html": {
+      "x": 2480,
+      "y": 0,
+      "w": 393,
+      "h": 852,
+      "is_interactive": true,
+      "radius": 44,
+      "title": "AC5 · Prototipo: tocar accesorios y arrastre",
+      "page": "accesorios"
+    },
+    "S9-Notas-Accesorios.dc.html": {
+      "x": 2480,
+      "y": 972,
+      "w": 1100,
+      "h": 4300,
+      "title": "S9 · Notas de accesorios (aprobado 2 dic)",
+      "page": "accesorios"
     }
   },
   "createdOnFiles": {
@@ -580,7 +630,13 @@
     "SS2-Entrenando.dc.html",
     "SS3-Sobre-la-marcha.dc.html",
     "SS4-Prototipo-Superserie.dc.html",
-    "S8-Notas-Superseries.dc.html"
+    "S8-Notas-Superseries.dc.html",
+    "AC1-Perfil.dc.html",
+    "AC2-En-la-serie.dc.html",
+    "AC3-Resumen-e-historial.dc.html",
+    "AC4-Pista-deslizar.dc.html",
+    "AC5-Prototipo-Accesorios.dc.html",
+    "S9-Notas-Accesorios.dc.html"
   ],
   "pages": [
     {
@@ -614,6 +670,10 @@
     {
       "id": "superseries",
       "name": "Superseries"
+    },
+    {
+      "id": "accesorios",
+      "name": "Accesorios"
     }
   ],
   "title": "Gym App Rediseño"

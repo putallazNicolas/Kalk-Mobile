@@ -1632,6 +1632,32 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         expect((await r.settings.get()).unit).toBe('lb');
       });
 
+      it('hintsSeen merges key by key and accessoriesEnabled persists (v6)', async () => {
+        const r = await make();
+        expect((await r.settings.get()).hintsSeen).toEqual({
+          swipeSet: false,
+          swipeWorkout: false,
+          swipeTease: false,
+        });
+        expect((await r.settings.get()).accessoriesEnabled).toBe(false);
+        await r.settings.update({ hintsSeen: { swipeSet: true } });
+        await r.settings.update({ hintsSeen: { swipeTease: true }, accessoriesEnabled: true });
+        expect(await r.settings.get()).toMatchObject({
+          accessoriesEnabled: true,
+          hintsSeen: { swipeSet: true, swipeWorkout: false, swipeTease: true },
+        });
+        await expect(
+          r.settings.update({ hintsSeen: { swipeSet: 'yes' as unknown as boolean } }),
+        ).rejects.toBeInstanceOf(ValidationError);
+        await expect(
+          r.settings.update({ hintsSeen: { other: true } as unknown as { swipeSet: boolean } }),
+        ).rejects.toBeInstanceOf(ValidationError);
+        await expect(
+          r.settings.update({ accessoriesEnabled: 1 as unknown as boolean }),
+        ).rejects.toBeInstanceOf(ValidationError);
+        expect((await r.settings.get()).hintsSeen.swipeSet).toBe(true);
+      });
+
       it('returned settings are copies', async () => {
         const r = await make();
         const s = await r.settings.get();
