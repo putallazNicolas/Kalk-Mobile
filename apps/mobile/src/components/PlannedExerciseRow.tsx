@@ -80,7 +80,7 @@ export function PlannedExerciseRow({
           </Text>
         )}
         <View style={styles.body}>
-          <Text variant="rowName" numberOfLines={1}>
+          <Text variant="rowName" numberOfLines={groupLabel ? 2 : 1}>
             {name}
           </Text>
           <View style={styles.summaryRow}>

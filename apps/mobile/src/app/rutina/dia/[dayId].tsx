@@ -16,6 +16,7 @@ import {
   SavedIndicator,
   ScreenContainer,
   Text,
+  showUndoToast,
 } from '../../../components';
 import { useRepositories } from '../../../data/DataProvider';
 import { useFocusAsync } from '../../../data/useFocusAsync';
@@ -131,12 +132,35 @@ export default function DayScreen() {
 
   async function confirmSelection() {
     const addTo = selecting?.addTo;
-    const ok = await persist(() =>
-      addTo
-        ? repos.routines.addToPlannedGroup(addTo, picked)
-        : repos.routines.createPlannedGroup(day.id, picked),
-    );
+    const made: { id?: string } = {};
+    const ok = await persist(async () => {
+      if (addTo) return repos.routines.addToPlannedGroup(addTo, picked);
+      const group = await repos.routines.createPlannedGroup(day.id, picked);
+      made.id = group.id;
+      return group;
+    });
     if (ok) stopSelecting();
+    if (ok && made.id) await announceGroup(made.id);
+  }
+
+  /** "Superserie A armada · Deshacer" (design/SS1 board 3). */
+  async function announceGroup(groupId: string) {
+    const fresh = await attempt(() => repos.routines.getDay(day.id));
+    const info = fresh
+      ? groupLabels(fresh.exercises, fresh.groups).find((l) => l.groupId === groupId)
+      : undefined;
+    if (!info) return;
+    const circuit = info.kind === 'circuit';
+    showUndoToast({
+      message: `${circuit ? 'Circuito' : 'Superserie'} ${info.letter} ${circuit ? 'armado' : 'armada'}`,
+      tone: 'success',
+      onUndo: () => {
+        void attempt(() => repos.routines.deletePlannedGroup(groupId)).then(() => {
+          setSaved((n) => n + 1);
+          reload();
+        });
+      },
+    });
   }
 
   function toggle(id: string) {

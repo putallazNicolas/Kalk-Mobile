@@ -32,6 +32,7 @@ const ICONS = {
     </>
   ),
   play: <Path d="M7 4.5v15l13-7.5z" />,
+  stop: <Path d="M7 7h10v10H7z" />,
   check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
   add: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
@@ -152,7 +153,7 @@ export function Icon({ name, size = 24, color = 'textPrimary', strokeWidth }: Ic
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={name === 'play' ? tint : 'none'}
+      fill={name === 'play' || name === 'stop' ? tint : 'none'}
       stroke={tint}
       strokeWidth={sw}
       strokeLinecap="round"
