@@ -12,9 +12,12 @@
  * - Lists are returned in their natural order (`order` / `setIndex` ascending) unless noted.
  */
 import type {
+  Accessory,
   Equipment,
   Exercise,
+  ExerciseAccessory,
   ID,
+  MovementPattern,
   MuscleGroup,
   PlannedExercise,
   PlannedGroup,
@@ -33,6 +36,7 @@ import type {
   WorkoutItemOrigin,
   WorkoutKind,
   WorkoutSet,
+  WorkoutSetAccessory,
 } from './entities';
 
 /** A patch where optional fields can be cleared with `null`. */
@@ -78,6 +82,8 @@ export interface NewExerciseInput {
   trackingType?: TrackingType;
   /** Only stored for "time" (false/undefined otherwise). */
   usesLoad?: boolean;
+  /** v6. Defaults to "isolation". */
+  movementPattern?: MovementPattern;
 }
 
 export interface ExerciseRepo {
@@ -243,8 +249,12 @@ export interface NewWorkoutExerciseInput {
   notes?: string;
   /** v5: index into NewWorkoutInput.groups (members must be contiguous). */
   groupIndex?: number;
-  /** One entry per set; length is usually plannedSets. Sets are created with source "planned". */
-  sets: { weightKg?: number; reps?: number; durationSeconds?: number }[];
+  /**
+   * One entry per set; length is usually plannedSets. Sets are created with source "planned".
+   * v6: `accessoryIds` creates the set's WorkoutSetAccessory rows (unknown or deleted ids are
+   * dropped).
+   */
+  sets: { weightKg?: number; reps?: number; durationSeconds?: number; accessoryIds?: ID[] }[];
 }
 
 export interface NewWorkoutInput {
@@ -260,6 +270,8 @@ export interface NewWorkoutInput {
   groups?: NewWorkoutGroupInput[];
   /** Defaults to now. */
   startedAt?: string;
+  /** v6: Workout.accessoriesTracked. */
+  accessoriesTracked?: boolean;
   /** Empty for a free workout. */
   exercises: NewWorkoutExerciseInput[];
 }
@@ -335,12 +347,19 @@ export interface WorkoutRepo {
   /** `orderedIds` must contain exactly the workout's exercise ids. */
   reorderWorkoutExercises(workoutId: ID, orderedIds: ID[]): Promise<void>;
   /**
-   * Appends a set (setIndex = current count, source "added"). Copies weightKg from the last set.
+   * Appends a set (setIndex = current count, source "added"). Copies weightKg from the last set,
+   * and (v6) its accessories (S9 §2 "+ Serie").
    */
   addSet(workoutExerciseId: ID): Promise<WorkoutSet>;
-  /** Removes a set and re-indexes the remaining ones. */
+  /** Removes a set (with its WorkoutSetAccessory rows) and re-indexes the remaining ones. */
   removeSet(setId: ID): Promise<void>;
   updateSet(setId: ID, patch: WorkoutSetPatch): Promise<WorkoutSet>;
+  /**
+   * v6: replaces the accessories of one set (any state). Ids are de-duplicated; unknown ids reject
+   * with NotFoundError. Returns the set with its `accessoryIds`. The AC-1a carry-over to the
+   * following pending sets is DomainServices.setSetAccessory.
+   */
+  setSetAccessories(setId: ID, accessoryIds: ID[]): Promise<WorkoutSet>;
 
   /**
    * Sessions that include `exerciseId`, most recent first. Only finished workouts unless
@@ -350,6 +369,38 @@ export interface WorkoutRepo {
     exerciseId: ID,
     options?: { limit?: number; excludeWorkoutId?: ID; includeInProgress?: boolean },
   ): Promise<ExerciseHistoryEntry[]>;
+}
+
+// ---------------------------------------------------------------------------
+// Accessories (v6, design/S9)
+// ---------------------------------------------------------------------------
+
+export interface AccessoryRepo {
+  /**
+   * By `order`. Soft-deleted ones only with `includeDeleted` (the workout detail needs their names).
+   * The 6 catalog accessories always exist (seeded by the migration and by createInMemoryRepositories).
+   */
+  list(options?: { includeDeleted?: boolean }): Promise<Accessory[]>;
+  /**
+   * CreateAccessorySheet: a custom accessory, isVisible true, defaultPatterns [], last `order`.
+   * Name trimmed, 1..ACCESSORY_NAME_MAX_LENGTH; ValidationError if another non-deleted accessory
+   * has the same name without case.
+   */
+  create(input: { name: string }): Promise<Accessory>;
+  /** Tick/untick in Perfil, or rename a custom one (same name rules as create). */
+  update(id: ID, patch: { isVisible?: boolean; name?: string }): Promise<Accessory>;
+  /** Custom only (ValidationError for the catalog): soft delete; its sets keep the rows. */
+  delete(id: ID): Promise<void>;
+  /** The exercise's ExerciseAccessory rows, by `order` (meaningful only when accessoriesChosen). */
+  getExerciseAccessories(exerciseId: ID): Promise<ExerciseAccessory[]>;
+  /**
+   * Replaces the exercise's rows with `accessoryIds` in that order and sets
+   * `Exercise.accessoriesChosen` (0..MAX_ACCESSORIES_PER_EXERCISE ids, ValidationError beyond;
+   * [] = "ninguno"). Applies to the next workouts and to the pending sets' chips.
+   */
+  setExerciseAccessories(exerciseId: ID, accessoryIds: ID[]): Promise<ExerciseAccessory[]>;
+  /** Deletes the rows and clears accessoriesChosen: the defaults by movementPattern apply again. */
+  resetExerciseAccessories(exerciseId: ID): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -378,6 +429,10 @@ export interface DataSnapshot {
   /** v5 (tombstoned groups included, so V2 sync never resurrects them). */
   plannedGroups: PlannedGroup[];
   workoutGroups: WorkoutGroup[];
+  /** v6 (soft-deleted ones included, like groups). */
+  accessories: Accessory[];
+  workoutSetAccessories: WorkoutSetAccessory[];
+  exerciseAccessories: ExerciseAccessory[];
   settings: Settings;
 }
 
@@ -394,5 +449,7 @@ export interface Repositories {
   routines: RoutineRepo;
   workouts: WorkoutRepo;
   settings: SettingsRepo;
+  /** v6 */
+  accessories: AccessoryRepo;
   backup: BackupRepo;
 }

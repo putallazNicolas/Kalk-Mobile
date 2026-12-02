@@ -72,6 +72,21 @@ export const DURATION_STEP_SECONDS = 5;
 /** Target of a timed set that has no plan and no history yet (a new exercise added in the gym). */
 export const DEFAULT_SET_DURATION_SECONDS = 30;
 
+export const MOVEMENT_PATTERNS = [
+  'push_upper',
+  'pull',
+  'push_lower',
+  'hinge',
+  'squat',
+  'isolation',
+] as const;
+/**
+ * Movement of an exercise (v6, design/S9 §4). Decides which accessories it shows by default
+ * (AC-3c): straps on pulls, wrist wraps on upper-body pushes, knee sleeves on leg pushes, the belt
+ * on squats and hinges. Custom exercises created before v6 are "isolation".
+ */
+export type MovementPattern = (typeof MOVEMENT_PATTERNS)[number];
+
 export interface Exercise extends Owned {
   id: ID;
   /** Display name, in Spanish for the seeded catalog (e.g. "Sentadilla"). */
@@ -96,6 +111,14 @@ export interface Exercise extends Owned {
    * walk). Undefined/false = no KG column. With "reps" the KG column is always there.
    */
   usesLoad?: boolean;
+  /** v6: set for the whole seeded catalog; "isolation" for custom exercises until changed. */
+  movementPattern: MovementPattern;
+  /**
+   * v6: true once the user chose the exercise's accessories from its ⋯ (ExerciseAccessorySheet).
+   * Then its ExerciseAccessory rows are the list, even when there are none ("ninguno"); otherwise
+   * the defaults by movementPattern apply. Undefined = false.
+   */
+  accessoriesChosen?: boolean;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   // (propuesta, NOT in V1 until the owner approves) unilateral?: boolean;
@@ -266,6 +289,12 @@ export interface Workout extends Owned {
    */
   planGroupsSnapshot?: PlanGroupSnapshotItem[];
   /**
+   * v6: accessories were on (Settings.accessoriesEnabled) when it started, so its sets carry them.
+   * "Como la última vez" (AC-1a) reads the last finished workout with this flag: an older one
+   * without it says nothing about accessories. Undefined = false.
+   */
+  accessoriesTracked?: boolean;
+  /**
    * Soft delete (design/S6 "Deshacer"). Deleted workouts are kept as tombstones (V2 sync) and
    * every read filters them out: they never count for history, records or stats.
    */
@@ -342,6 +371,73 @@ export interface WorkoutSet {
   durationSeconds?: number;
   completed: boolean;
   completedAt?: ISODateString;
+  /**
+   * v6, read-only: the accessories used in this set (its WorkoutSetAccessory rows), in accessory
+   * `order`. Filled by every read that returns sets (getById, history, progress); never stored on
+   * the set row and ignored by updateSet. Undefined or [] = none.
+   */
+  accessoryIds?: ID[];
+}
+
+// ---------------------------------------------------------------------------
+// Accessories (v6, design/S9)
+// ---------------------------------------------------------------------------
+
+/** Names of accessories: trimmed, 1..14 characters, unique without case (S9 §1). */
+export const ACCESSORY_NAME_MAX_LENGTH = 14;
+/** An exercise shows at most this many accessories (AC-3c); Perfil has no limit. */
+export const MAX_ACCESSORIES_PER_EXERCISE = 3;
+
+export const ACCESSORY_SEED_KEYS = [
+  'straps',
+  'belt',
+  'wrist_wraps',
+  'knee_sleeves',
+  'elbow_sleeves',
+  'chalk',
+] as const;
+/** Stable key of a catalog accessory, the same on every device (V2 sync, import dedupe). */
+export type AccessorySeedKey = (typeof ACCESSORY_SEED_KEYS)[number];
+
+export interface Accessory extends Owned {
+  id: ID;
+  /** "Straps", "Cinturón", "Muñequeras", "Rodilleras", "Coderas", "Magnesio", or the user's. */
+  name: string;
+  /** Catalog accessories only. */
+  seedKey?: AccessorySeedKey;
+  isCustom: boolean;
+  /** Ticked in Perfil ("los que usás"). Catalog ones start false. No limit. */
+  isVisible: boolean;
+  /** 0-based position in Perfil and in every list of chips. */
+  order: number;
+  /**
+   * Exercises with one of these patterns show it by default (when the exercise has no
+   * ExerciseAccessory rows). Custom accessories: [] (only shown where the user adds them).
+   */
+  defaultPatterns: MovementPattern[];
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+  /** Soft delete (custom only): gone from Perfil and the chips; old sets keep showing the name. */
+  deletedAt?: ISODateString;
+}
+
+/** One accessory used in one workout set (composite key workoutSetId + accessoryId). */
+export interface WorkoutSetAccessory {
+  workoutSetId: ID;
+  accessoryId: ID;
+  createdAt: ISODateString;
+}
+
+/**
+ * The accessories an exercise shows, chosen from its ⋯ (ExerciseAccessorySheet). Only read when
+ * `Exercise.accessoriesChosen`: otherwise the exercise uses `defaultPatterns` (at most 3).
+ */
+export interface ExerciseAccessory {
+  exerciseId: ID;
+  accessoryId: ID;
+  /** 0-based position among the exercise's accessories. */
+  order: number;
+  updatedAt: ISODateString;
 }
 
 export type WeightUnit = 'kg' | 'lb';
