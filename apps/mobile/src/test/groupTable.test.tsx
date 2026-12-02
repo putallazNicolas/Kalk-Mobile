@@ -15,6 +15,8 @@ import { DataProvider } from '../data/DataProvider';
 import { groupShortName, restLabel, restPlanAfter, rowName } from '../lib/groupFlow';
 import { restNotificationText } from '../lib/restNotificationText';
 
+import { numericFieldsWithReturnKey } from './keyboardCheck';
+
 jest.mock(
   'expo-router',
   () => (jest.requireActual('./routerMock') as typeof import('./routerMock')).expoRouterMock,
@@ -118,6 +120,8 @@ describe('group in Entrenando', () => {
     expect(screen.getByText('Banca + búlgara')).toBeTruthy();
     expect(screen.getByText('1:00 · 3:00')).toBeTruthy();
     expect(screen.queryByTestId('rest')).toBeNull();
+    // The load panel's kg and reps: no iOS "Next" over our bar.
+    expect(numericFieldsWithReturnKey()).toEqual([]);
 
     const expected: [string, number, string][] = [
       ['A1', 1, 'exercise|60|A2 · Sentadilla búlgara'],

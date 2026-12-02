@@ -15,6 +15,7 @@ import { targetNotificationText } from '../lib/restNotificationText';
 import { analyzeTimeSessions } from '../lib/progress';
 import { secondsFromDigits, timeDigits } from '../lib/timeFormat';
 
+import { numericFieldsWithReturnKey } from './keyboardCheck';
 import { routeParams } from './routerMock';
 
 jest.mock(
@@ -110,6 +111,8 @@ describe('TimeInput shaping', () => {
     const { stored } = await openPlank();
     await fireEvent.press(screen.getByLabelText(/^Tiempo, serie 1/));
     const input = () => screen.getByLabelText('Tiempo, serie 1');
+    // No iOS "Next" over our bar on the time keyboard either.
+    expect(numericFieldsWithReturnKey()).toEqual([]);
     await fireEvent.changeText(input(), '5');
     expect(input().props.value).toBe('0:05');
     await fireEvent.changeText(input(), '0:052');
