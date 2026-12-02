@@ -1,4 +1,5 @@
 export { AccessoriesSetting } from './AccessoriesSetting';
+export { AccessoryMark } from './AccessoryMark';
 export { ActionSheet, type ActionSheetItem } from './ActionSheet';
 export { ActionMenu, type ActionMenuItem, type MenuAnchor } from './ActionMenu';
 export { SavedIndicator } from './SavedIndicator';

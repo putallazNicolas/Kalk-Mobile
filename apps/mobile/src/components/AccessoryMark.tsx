@@ -12,7 +12,7 @@ export function AccessoryMark({ names }: { names: string[] }) {
   if (names.length === 0) return null;
   const label = names.join(' · ');
   return (
-    <View style={styles.mark} accessibilityLabel={`Con ${label}`}>
+    <View style={styles.mark} accessibilityLabel={`Con ${names.join(' y ')}`}>
       <Text variant="accessoryMark" color="textBody" numberOfLines={1}>
         {label}
       </Text>
