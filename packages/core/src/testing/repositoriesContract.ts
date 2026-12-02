@@ -2329,9 +2329,359 @@ export function describeRepositoriesContract(name: string, factory: Repositories
     });
 
     // -----------------------------------------------------------------------
+    describe('accessories (v6)', () => {
+      const STRAPS = 'seed-accessory-straps';
+      const BELT = 'seed-accessory-belt';
+      const WRAPS = 'seed-accessory-wrist_wraps';
+      const CHALK = 'seed-accessory-chalk';
+
+      /** One exercise, a workout with 3 sets of it; `sets` carry the given accessories. */
+      async function trained(
+        r: Repositories,
+        accessoryIds: (string[] | undefined)[] = [],
+        extra: Partial<NewWorkoutInput> = {},
+      ) {
+        const e = await r.exercises.create({ name: 'Remo', muscleGroup: 'back' });
+        const w = await r.workouts.create({
+          kind: 'free',
+          name: 'Libre',
+          ...extra,
+          exercises: [
+            {
+              exerciseId: e.id,
+              plannedSets: 3,
+              plannedReps: '3 × 10',
+              plannedSetReps: ['10', '10', '10'],
+              sets: [0, 1, 2].map((i) => ({
+                weightKg: 50,
+                ...(accessoryIds[i] ? { accessoryIds: accessoryIds[i] } : {}),
+              })),
+            },
+          ],
+        });
+        return { e, w, sets: w.exercises[0]!.sets };
+      }
+
+      it('always has the 6 catalog accessories, hidden, in order', async () => {
+        const r = await make();
+        const list = await r.accessories.list();
+        expect(list.map((a) => [a.id, a.seedKey, a.isCustom, a.isVisible, a.order])).toEqual([
+          ['seed-accessory-straps', 'straps', false, false, 0],
+          ['seed-accessory-belt', 'belt', false, false, 1],
+          ['seed-accessory-wrist_wraps', 'wrist_wraps', false, false, 2],
+          ['seed-accessory-knee_sleeves', 'knee_sleeves', false, false, 3],
+          ['seed-accessory-elbow_sleeves', 'elbow_sleeves', false, false, 4],
+          ['seed-accessory-chalk', 'chalk', false, false, 5],
+        ]);
+        expect(list[1]).toMatchObject({
+          name: 'Cinturón',
+          defaultPatterns: ['squat', 'hinge'],
+          ownerId: LOCAL_USER_ID,
+          createdBy: LOCAL_USER_ID,
+        });
+      });
+
+      it('create makes a visible custom accessory at the end', async () => {
+        const r = await make();
+        const a = await r.accessories.create({ name: '  Tobilleras ' });
+        expect(a).toMatchObject({
+          name: 'Tobilleras',
+          isCustom: true,
+          isVisible: true,
+          order: 6,
+          defaultPatterns: [],
+          ownerId: LOCAL_USER_ID,
+        });
+        expect('seedKey' in a).toBe(false);
+        expect((await r.accessories.list()).map((x) => x.id)).toContain(a.id);
+        const b = await r.accessories.create({ name: 'Tiras' });
+        expect(b.order).toBe(7);
+      });
+
+      it('names are 1..14 characters and unique without case among live accessories', async () => {
+        const r = await make();
+        await expect(r.accessories.create({ name: '   ' })).rejects.toBeInstanceOf(ValidationError);
+        await expect(r.accessories.create({ name: 'x'.repeat(15) })).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+        expect((await r.accessories.create({ name: 'x'.repeat(14) })).name).toHaveLength(14);
+        await expect(r.accessories.create({ name: 'STRAPS' })).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+        const mine = await r.accessories.create({ name: 'Mi cosa' });
+        await expect(r.accessories.create({ name: 'mi COSA' })).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+        // Renaming to its own name (other case) is fine, to another's is not.
+        expect((await r.accessories.update(mine.id, { name: 'MI COSA' })).name).toBe('MI COSA');
+        await expect(r.accessories.update(mine.id, { name: 'cinturón' })).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+        // A deleted name is free again.
+        await r.accessories.delete(mine.id);
+        expect((await r.accessories.create({ name: 'mi cosa' })).name).toBe('mi cosa');
+      });
+
+      it('update ticks and unticks (catalog included) but only renames custom ones', async () => {
+        const r = await make();
+        const ticked = await r.accessories.update(STRAPS, { isVisible: true });
+        expect(ticked.isVisible).toBe(true);
+        expect((await r.accessories.list())[0]?.isVisible).toBe(true);
+        expect((await r.accessories.update(STRAPS, { isVisible: false })).isVisible).toBe(false);
+        await expect(r.accessories.update(STRAPS, { name: 'Otro' })).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+        await expect(r.accessories.update('nope', { isVisible: true })).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+      });
+
+      it('delete is soft, custom only, and keeps the rows of old sets', async () => {
+        const r = await make();
+        await expect(r.accessories.delete(STRAPS)).rejects.toBeInstanceOf(ValidationError);
+        const mine = await r.accessories.create({ name: 'Mi cosa' });
+        const { w } = await trained(r, [[mine.id]]);
+        await r.accessories.delete(mine.id);
+        expect((await r.accessories.list()).map((a) => a.id)).not.toContain(mine.id);
+        const all = await r.accessories.list({ includeDeleted: true });
+        expect(all.find((a) => a.id === mine.id)?.deletedAt).toBeDefined();
+        expect((await r.workouts.getById(w.id))!.exercises[0]!.sets[0]!.accessoryIds).toEqual([
+          mine.id,
+        ]);
+        await expect(r.accessories.delete(mine.id)).rejects.toBeInstanceOf(NotFoundError);
+        await expect(r.accessories.update(mine.id, { isVisible: false })).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+      });
+
+      it('exercises have a movementPattern: "isolation" by default, settable and editable', async () => {
+        const r = await make();
+        const plain = await r.exercises.create({ name: 'A', muscleGroup: 'core' });
+        expect(plain.movementPattern).toBe('isolation');
+        const pull = await r.exercises.create({
+          name: 'B',
+          muscleGroup: 'back',
+          movementPattern: 'pull',
+        });
+        expect(pull.movementPattern).toBe('pull');
+        expect((await r.exercises.getById(pull.id))?.movementPattern).toBe('pull');
+        expect(
+          (await r.exercises.update(pull.id, { movementPattern: 'hinge' })).movementPattern,
+        ).toBe('hinge');
+        expect((await r.exercises.update(pull.id, { name: 'C' })).movementPattern).toBe('hinge');
+        await expect(
+          r.exercises.create({ name: 'D', muscleGroup: 'core', movementPattern: 'x' as never }),
+        ).rejects.toBeInstanceOf(ValidationError);
+      });
+
+      it('the seeded catalog has a movementPattern', async () => {
+        const r = await make(true);
+        expect((await r.exercises.getById('seed-squat'))?.movementPattern).toBe('squat');
+        expect((await r.exercises.getById('seed-pull-up'))?.movementPattern).toBe('pull');
+        expect((await r.exercises.getById('seed-leg-press'))?.movementPattern).toBe('push_lower');
+        expect((await r.exercises.getById('seed-hip-thrust'))?.movementPattern).toBe('hinge');
+        expect((await r.exercises.getById('seed-barbell-curl'))?.movementPattern).toBe('isolation');
+      });
+
+      it('exercise accessories: set (in order), replace, reset, limit 3', async () => {
+        const r = await make();
+        const e = await r.exercises.create({ name: 'Remo', muscleGroup: 'back' });
+        expect(await r.accessories.getExerciseAccessories(e.id)).toEqual([]);
+        const rows = await r.accessories.setExerciseAccessories(e.id, [CHALK, STRAPS, STRAPS]);
+        expect(rows.map((x) => [x.exerciseId, x.accessoryId, x.order])).toEqual([
+          [e.id, CHALK, 0],
+          [e.id, STRAPS, 1],
+        ]);
+        expect((await r.exercises.getById(e.id))?.accessoriesChosen).toBe(true);
+        expect(
+          (await r.accessories.getExerciseAccessories(e.id)).map((x) => x.accessoryId),
+        ).toEqual([CHALK, STRAPS]);
+        // "ninguno" is a choice too.
+        expect(await r.accessories.setExerciseAccessories(e.id, [])).toEqual([]);
+        expect((await r.exercises.getById(e.id))?.accessoriesChosen).toBe(true);
+        await expect(
+          r.accessories.setExerciseAccessories(e.id, [STRAPS, BELT, WRAPS, CHALK]),
+        ).rejects.toBeInstanceOf(ValidationError);
+        await expect(r.accessories.setExerciseAccessories(e.id, ['nope'])).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+        await expect(r.accessories.setExerciseAccessories('nope', [])).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+        await r.accessories.setExerciseAccessories(e.id, [BELT]);
+        await r.accessories.resetExerciseAccessories(e.id);
+        expect(await r.accessories.getExerciseAccessories(e.id)).toEqual([]);
+        expect('accessoriesChosen' in (await r.exercises.getById(e.id))!).toBe(false);
+      });
+
+      it('deleting a custom exercise removes its accessory rows', async () => {
+        const r = await make();
+        const e = await r.exercises.create({ name: 'Remo', muscleGroup: 'back' });
+        await r.accessories.setExerciseAccessories(e.id, [STRAPS]);
+        expect(await r.exercises.delete(e.id)).toBe('deleted');
+        expect((await r.backup.snapshot()).exerciseAccessories).toEqual([]);
+      });
+
+      it('sets are created with accessories, read in accessory order; unknown ones are dropped', async () => {
+        const r = await make();
+        const mine = await r.accessories.create({ name: 'Mi cosa' });
+        const gone = await r.accessories.create({ name: 'Borrada' });
+        await r.accessories.delete(gone.id);
+        const { w, sets } = await trained(r, [
+          [mine.id, CHALK, STRAPS, STRAPS],
+          ['nope', gone.id],
+          undefined,
+        ]);
+        expect(sets[0]?.accessoryIds).toEqual([STRAPS, CHALK, mine.id]);
+        expect('accessoryIds' in sets[1]!).toBe(false);
+        expect('accessoryIds' in sets[2]!).toBe(false);
+        const read = (await r.workouts.getById(w.id))!.exercises[0]!.sets;
+        expect(read.map((s) => s.accessoryIds)).toEqual([
+          [STRAPS, CHALK, mine.id],
+          undefined,
+          undefined,
+        ]);
+        const link = (await r.backup.snapshot()).workoutSetAccessories;
+        expect(link.map((x) => x.accessoryId).sort()).toEqual([CHALK, STRAPS, mine.id].sort());
+        expect(link.every((x) => x.workoutSetId === sets[0]!.id && x.createdAt)).toBe(true);
+      });
+
+      it('accessoriesTracked is stored on create and absent otherwise', async () => {
+        const r = await make();
+        const { w } = await trained(r, [], { accessoriesTracked: true });
+        expect((await r.workouts.getById(w.id))?.accessoriesTracked).toBe(true);
+        expect((await r.workouts.getInProgress())?.accessoriesTracked).toBe(true);
+        const { w: other } = await trained(r);
+        expect('accessoriesTracked' in (await r.workouts.getById(other.id))!).toBe(false);
+      });
+
+      it('setSetAccessories replaces, de-duplicates and rejects unknown ids', async () => {
+        const r = await make();
+        const { sets } = await trained(r, [[STRAPS]]);
+        const set = sets[0]!;
+        const next = await r.workouts.setSetAccessories(set.id, [CHALK, BELT, CHALK]);
+        expect(next).toMatchObject({ id: set.id, accessoryIds: [BELT, CHALK] });
+        await expect(r.workouts.setSetAccessories(set.id, [STRAPS, 'nope'])).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+        // Nothing changed by the failed call, and updateSet keeps them.
+        expect((await r.workouts.updateSet(set.id, { weightKg: 55 })).accessoryIds).toEqual([
+          BELT,
+          CHALK,
+        ]);
+        const cleared = await r.workouts.setSetAccessories(set.id, []);
+        expect('accessoryIds' in cleared).toBe(false);
+        await expect(r.workouts.setSetAccessories('nope', [])).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+      });
+
+      it('setSetAccessories works on completed sets and shows up in history', async () => {
+        const r = await make();
+        const { e, w, sets } = await trained(r);
+        await r.workouts.updateSet(sets[0]!.id, {
+          completed: true,
+          completedAt: '2026-01-01T10:00:00.000Z',
+        });
+        await r.workouts.setSetAccessories(sets[0]!.id, [STRAPS]);
+        await r.workouts.update(w.id, { finishedAt: '2026-01-01T11:00:00.000Z' });
+        const [entry] = await r.workouts.getExerciseHistory(e.id);
+        expect(entry?.sets.map((s) => s.accessoryIds)).toEqual([[STRAPS], undefined, undefined]);
+      });
+
+      it('addSet copies the accessories of the previous set; removeSet drops its rows', async () => {
+        const r = await make();
+        const gone = await r.accessories.create({ name: 'Borrada' });
+        const { w, sets } = await trained(r, [undefined, undefined, [STRAPS, gone.id]]);
+        const we = w.exercises[0]!;
+        await r.accessories.delete(gone.id);
+        const added = await r.workouts.addSet(we.id);
+        expect(added).toMatchObject({ setIndex: 3, source: 'added', accessoryIds: [STRAPS] });
+        const plain = await trained(r);
+        const noAcc = await r.workouts.addSet(plain.w.exercises[0]!.id);
+        expect('accessoryIds' in noAcc).toBe(false);
+        await r.workouts.removeSet(added.id);
+        await r.workouts.removeSet(sets[2]!.id);
+        expect((await r.backup.snapshot()).workoutSetAccessories).toEqual([]);
+      });
+
+      it('discard and removeWorkoutExercise keep the links consistent', async () => {
+        const r = await make();
+        const { w } = await trained(r, [[STRAPS], [BELT]]);
+        const kept = await trained(r, [[CHALK]]);
+        expect((await r.backup.snapshot()).workoutSetAccessories).toHaveLength(3);
+        await r.workouts.removeWorkoutExercise(w.exercises[0]!.id);
+        expect((await r.backup.snapshot()).workoutSetAccessories).toHaveLength(1);
+        await r.workouts.discard(kept.w.id);
+        expect((await r.backup.snapshot()).workoutSetAccessories).toEqual([]);
+      });
+
+      it('addWorkoutExercises takes the accessories of its sets', async () => {
+        const r = await make();
+        const { w } = await trained(r);
+        const e2 = await r.exercises.create({ name: 'Otro', muscleGroup: 'back' });
+        const [added] = await r.workouts.addWorkoutExercises(w.id, [
+          {
+            exerciseId: e2.id,
+            plannedSets: 2,
+            plannedReps: '2 × 10',
+            plannedSetReps: ['10', '10'],
+            sets: [{ accessoryIds: [CHALK] }, {}],
+          },
+        ]);
+        expect(added?.sets.map((s) => s.accessoryIds)).toEqual([[CHALK], undefined]);
+      });
+
+      it('snapshot and restore carry accessories, set links and exercise links', async () => {
+        const a = await make();
+        const mine = await a.accessories.create({ name: 'Mi cosa' });
+        await a.accessories.update(STRAPS, { isVisible: true });
+        const { e, w } = await trained(a, [[mine.id, STRAPS]], { accessoriesTracked: true });
+        await a.accessories.setExerciseAccessories(e.id, [mine.id]);
+        const snap = await a.backup.snapshot();
+        expect(snap.accessories).toHaveLength(7);
+        expect(snap.workoutSetAccessories).toHaveLength(2);
+        expect(snap.exerciseAccessories).toHaveLength(1);
+        const b = await make();
+        await b.backup.restore(snap);
+        expect(await b.backup.snapshot()).toEqual(snap);
+        expect((await b.workouts.getById(w.id))!.exercises[0]!.sets[0]!.accessoryIds).toEqual([
+          STRAPS,
+          mine.id,
+        ]);
+        expect((await b.accessories.list())[0]?.isVisible).toBe(true);
+        expect((await b.exercises.getById(e.id))?.accessoriesChosen).toBe(true);
+        // Restoring over existing data replaces the links too.
+        await b.backup.restore(await (await make()).backup.snapshot());
+        expect((await b.backup.snapshot()).workoutSetAccessories).toEqual([]);
+        expect(await b.accessories.list()).toHaveLength(6);
+      });
+
+      it('snapshot and restore do not alias accessories', async () => {
+        const r = await make();
+        const snap = await r.backup.snapshot();
+        snap.accessories[0]!.defaultPatterns.push('hinge');
+        snap.accessories[0]!.name = 'mutated';
+        expect((await r.accessories.list())[0]).toMatchObject({
+          name: 'Straps',
+          defaultPatterns: ['pull'],
+        });
+      });
+    });
+
+    // -----------------------------------------------------------------------
     describe('backup', () => {
       it('snapshot of a fresh repo has defaults and the seed (when seeded)', async () => {
-        const empty = await (await make()).backup.snapshot();
+        const { accessories, ...empty } = await (await make()).backup.snapshot();
+        // The 6 catalog accessories always exist, hidden until ticked (S9 §5).
+        expect(accessories.map((a) => [a.seedKey, a.name, a.isVisible, a.order])).toEqual([
+          ['straps', 'Straps', false, 0],
+          ['belt', 'Cinturón', false, 1],
+          ['wrist_wraps', 'Muñequeras', false, 2],
+          ['knee_sleeves', 'Rodilleras', false, 3],
+          ['elbow_sleeves', 'Coderas', false, 4],
+          ['chalk', 'Magnesio', false, 5],
+        ]);
         expect(empty).toEqual({
           exercises: [],
           routines: [],
@@ -2342,6 +2692,8 @@ export function describeRepositoriesContract(name: string, factory: Repositories
           workoutExercises: [],
           workoutGroups: [],
           workoutSets: [],
+          workoutSetAccessories: [],
+          exerciseAccessories: [],
           settings: DEFAULT_SETTINGS,
         });
         const seeded = await (await make(true)).backup.snapshot();

@@ -89,6 +89,9 @@ export function createExerciseRepo({ state, now }: MemoryContext): ExerciseRepo 
         return 'archived';
       }
       state.exercises.delete(id);
+      for (const [key, row] of state.exerciseAccessories) {
+        if (row.exerciseId === id) state.exerciseAccessories.delete(key);
+      }
       return 'deleted';
     },
   };

@@ -1,6 +1,7 @@
 import type { Repositories } from '../contracts';
 import { buildSeedExercises } from '../memory';
 import type { SqliteContext } from './context';
+import { createAccessoryRepo } from './accessories';
 import { createBackupRepo } from './backup';
 import type { SqlDriver } from './driver';
 import { inTransaction } from './driver';
@@ -40,6 +41,7 @@ export async function createSqliteRepositories(
     routines: createRoutineRepo(ctx),
     workouts: createWorkoutRepo(ctx),
     settings: createSettingsRepo(ctx),
+    accessories: createAccessoryRepo(ctx),
     backup: createBackupRepo(ctx),
   };
 }

@@ -1,7 +1,41 @@
 import { LOCAL_USER_ID, type PlannedSet } from '../contracts';
 import { legacyPlan, legacyRestSeconds, legacySetReps } from '../legacy';
+import { ACCESSORY_SEED, EXERCISE_SEED, seedAccessoryId, seedExerciseId } from '../seed';
 import { convertPlannedSets } from '../trackingConversion';
 import type { SqlDriver } from './driver';
+
+/**
+ * v6 (S9 §5): the 6 catalog accessories (hidden until the user ticks them) and the movement of
+ * every catalog exercise already stored. Custom exercises keep the column default ("isolation").
+ * Nothing else is touched: workouts, sets, records and settings stay exactly as they were.
+ */
+async function applySeedV6(db: SqlDriver): Promise<void> {
+  const at = new Date().toISOString();
+  for (const [order, item] of ACCESSORY_SEED.entries()) {
+    await db.run(
+      `INSERT OR IGNORE INTO accessory
+         ("id","name","seedKey","isCustom","isVisible","order","defaultPatterns","createdAt","updatedAt","ownerId","createdBy")
+       VALUES (?,?,?,0,0,?,?,?,?,?,?)`,
+      [
+        seedAccessoryId(item.key),
+        item.name,
+        item.key,
+        order,
+        JSON.stringify(item.defaultPatterns),
+        at,
+        at,
+        LOCAL_USER_ID,
+        LOCAL_USER_ID,
+      ],
+    );
+  }
+  for (const item of EXERCISE_SEED) {
+    await db.run(`UPDATE exercises SET "movementPattern" = ? WHERE "id" = ? AND "isCustom" = 0`, [
+      item.movementPattern,
+      seedExerciseId(item.key),
+    ]);
+  }
+}
 
 /** A SQL statement, or a function for data conversions that are easier in code than in SQL. */
 export type MigrationStep = string | ((db: SqlDriver) => Promise<void>);
@@ -333,6 +367,43 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE planned_exercises ADD COLUMN "groupId" TEXT`,
       `ALTER TABLE workout_exercises ADD COLUMN "groupId" TEXT`,
       `ALTER TABLE workouts ADD COLUMN "planGroupsSnapshot" TEXT`,
+    ],
+  },
+  {
+    version: 6,
+    up: [
+      `ALTER TABLE exercises ADD COLUMN "movementPattern" TEXT NOT NULL DEFAULT 'isolation'`,
+      `ALTER TABLE exercises ADD COLUMN "accessoriesChosen" INTEGER`,
+      `ALTER TABLE workouts ADD COLUMN "accessoriesTracked" INTEGER`,
+      `CREATE TABLE accessory (
+        "id" TEXT PRIMARY KEY NOT NULL,
+        "name" TEXT NOT NULL,
+        "seedKey" TEXT,
+        "isCustom" INTEGER NOT NULL,
+        "isVisible" INTEGER NOT NULL,
+        "order" INTEGER NOT NULL,
+        "defaultPatterns" TEXT NOT NULL,
+        "createdAt" TEXT NOT NULL,
+        "updatedAt" TEXT NOT NULL,
+        "deletedAt" TEXT,
+        "ownerId" TEXT NOT NULL,
+        "createdBy" TEXT NOT NULL
+      )`,
+      `CREATE TABLE workout_set_accessory (
+        "workoutSetId" TEXT NOT NULL REFERENCES workout_sets("id") ON DELETE CASCADE,
+        "accessoryId" TEXT NOT NULL REFERENCES accessory("id") ON DELETE CASCADE,
+        "createdAt" TEXT NOT NULL,
+        PRIMARY KEY ("workoutSetId", "accessoryId")
+      )`,
+      `CREATE TABLE exercise_accessory (
+        "exerciseId" TEXT NOT NULL REFERENCES exercises("id") ON DELETE CASCADE,
+        "accessoryId" TEXT NOT NULL REFERENCES accessory("id") ON DELETE CASCADE,
+        "order" INTEGER NOT NULL,
+        "updatedAt" TEXT NOT NULL,
+        PRIMARY KEY ("exerciseId", "accessoryId")
+      )`,
+      `CREATE INDEX idx_workout_set_accessory_accessory ON workout_set_accessory("accessoryId")`,
+      applySeedV6,
     ],
   },
 ];

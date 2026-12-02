@@ -1,5 +1,6 @@
 import { EXPORT_FORMAT, EXPORT_VERSION, ValidationError } from '../contracts';
 import { legacyPlan, legacyRestSeconds, legacySetReps } from '../legacy';
+import { seedMovementPattern } from '../seed';
 
 type Row = Record<string, unknown>;
 
@@ -98,6 +99,26 @@ export function migrateExportV4ToV5(payload: Row): Row {
   return { ...payload, data: { plannedGroups: [], workoutGroups: [], ...data } };
 }
 
+/**
+ * v5 -> v6: no accessories (what the files were before), `movementPattern` of the catalog exercises
+ * from the seed and "isolation" for custom ones, Settings.accessoriesEnabled false.
+ */
+export function migrateExportV5ToV6(payload: Row): Row {
+  let data = isRow(payload.data) ? payload.data : {};
+  data = mapRows(data, 'exercises', (row) => ({
+    movementPattern:
+      row.isCustom === false && typeof row.id === 'string' && row.id.startsWith('seed-')
+        ? seedMovementPattern(row.id.slice('seed-'.length))
+        : 'isolation',
+    ...row,
+  }));
+  data = { accessories: [], workoutSetAccessories: [], exerciseAccessories: [], ...data };
+  if (isRow(data.settings)) {
+    data = { ...data, settings: { accessoriesEnabled: false, ...data.settings } };
+  }
+  return { ...payload, data };
+}
+
 /** A step upgrading a payload from version N to N + 1. Receives and returns the whole envelope. */
 export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<string, unknown>;
 
@@ -111,6 +132,7 @@ export const EXPORT_MIGRATIONS: Record<number, ExportMigrationStep> = {
   2: migrateExportV2ToV3,
   3: migrateExportV3ToV4,
   4: migrateExportV4ToV5,
+  5: migrateExportV5ToV6,
 };
 
 /**

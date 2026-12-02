@@ -1,4 +1,4 @@
-import type { Equipment, MuscleGroup, TrackingType } from '../contracts';
+import type { Equipment, MovementPattern, MuscleGroup, TrackingType } from '../contracts';
 
 export interface ExerciseSeedItem {
   /** Stable slug. The stored id is `seed-<key>`. */
@@ -11,6 +11,8 @@ export interface ExerciseSeedItem {
   /** "time" exercises that also record a weight (Seed v4: the farmer's walk). */
   usesLoad?: boolean;
   secondaryMuscleGroups?: MuscleGroup[];
+  /** v6 (design/S9 §4): decides the accessories it shows by default. */
+  movementPattern: MovementPattern;
 }
 
 type Row = [key: string, name: string, muscleGroup: MuscleGroup, equipment: Equipment];
@@ -25,6 +27,54 @@ const TIMED: Record<string, { usesLoad?: boolean; secondaryMuscleGroups?: Muscle
   'dead-hang': { secondaryMuscleGroups: ['forearms'] },
   'l-sit': {},
 };
+
+/**
+ * Movement of every catalog exercise (v6). Keys not listed here are "isolation" (curls,
+ * extensions, raises, flyes, calves, core, cardio, carries and full-body work).
+ */
+const PATTERNS: Record<string, MovementPattern> = {
+  // push_upper
+  'bench-press': 'push_upper',
+  'incline-bench-press': 'push_upper',
+  'dumbbell-bench-press': 'push_upper',
+  'incline-dumbbell-press': 'push_upper',
+  'push-up': 'push_upper',
+  'overhead-press': 'push_upper',
+  'dumbbell-shoulder-press': 'push_upper',
+  dips: 'push_upper',
+  'close-grip-bench-press': 'push_upper',
+  // pull
+  'pull-up': 'pull',
+  'lat-pulldown': 'pull',
+  'barbell-row': 'pull',
+  'dumbbell-row': 'pull',
+  'seated-cable-row': 'pull',
+  't-bar-row': 'pull',
+  'dead-hang': 'pull',
+  'face-pull': 'pull',
+  'upright-row': 'pull',
+  // push_lower
+  'leg-press': 'push_lower',
+  'bulgarian-split-squat': 'push_lower',
+  lunge: 'push_lower',
+  // squat
+  squat: 'squat',
+  'front-squat': 'squat',
+  'goblet-squat': 'squat',
+  'hack-squat': 'squat',
+  // hinge
+  deadlift: 'hinge',
+  'romanian-deadlift': 'hinge',
+  'hip-thrust': 'hinge',
+  'glute-bridge': 'hinge',
+  'good-morning': 'hinge',
+  'kettlebell-swing': 'hinge',
+};
+
+/** Movement pattern of a catalog exercise by key (the part after `seed-`). */
+export function seedMovementPattern(key: string): MovementPattern {
+  return PATTERNS[key] ?? 'isolation';
+}
 
 const ROWS: Row[] = [
   // chest
@@ -127,6 +177,7 @@ export const EXERCISE_SEED: readonly ExerciseSeedItem[] = ROWS.map(
       name,
       muscleGroup,
       equipment,
+      movementPattern: seedMovementPattern(key),
       ...(timed
         ? {
             trackingType: 'time' as const,

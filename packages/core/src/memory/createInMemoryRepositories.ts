@@ -1,5 +1,6 @@
 import { LOCAL_USER_ID, type Exercise, type Repositories } from '../contracts';
-import { EXERCISE_SEED, seedExerciseId } from '../seed';
+import { EXERCISE_SEED, buildSeedAccessories, seedExerciseId } from '../seed';
+import { createAccessoryRepo } from './accessories';
 import { createBackupRepo } from './backup';
 import { createExerciseRepo } from './exercises';
 import { createRoutineRepo } from './routines';
@@ -24,6 +25,7 @@ export function buildSeedExercises(createdAt: string): Exercise[] {
     ...(item.secondaryMuscleGroups
       ? { secondaryMuscleGroups: [...item.secondaryMuscleGroups] }
       : {}),
+    movementPattern: item.movementPattern,
     trackingType: item.trackingType ?? 'reps',
     ...(item.usesLoad ? { usesLoad: true } : {}),
     isCustom: false,
@@ -42,6 +44,10 @@ export function createInMemoryRepositories(
     state: createEmptyState(),
     now: () => clock().toISOString(),
   };
+  // The catalog accessories always exist (S9 §5), like after the SQLite migration.
+  for (const accessory of buildSeedAccessories(ctx.now())) {
+    ctx.state.accessories.set(accessory.id, accessory);
+  }
   if (options.seed ?? true) {
     for (const exercise of buildSeedExercises(ctx.now())) {
       ctx.state.exercises.set(exercise.id, exercise);
@@ -52,6 +58,7 @@ export function createInMemoryRepositories(
     routines: createRoutineRepo(ctx),
     workouts: createWorkoutRepo(ctx),
     settings: createSettingsRepo(ctx),
+    accessories: createAccessoryRepo(ctx),
     backup: createBackupRepo(ctx),
   };
 }

@@ -138,6 +138,7 @@ function validPayload(): ExportPayload {
         equipment: 'cable',
         notes: 'cue',
         trackingType: 'reps',
+        movementPattern: 'isolation',
         isCustom: true,
         archived: true,
         createdAt: ts,
@@ -208,6 +209,9 @@ function validPayload(): ExportPayload {
     ],
     plannedGroups: [],
     workoutGroups: [],
+    accessories: [],
+    workoutSetAccessories: [],
+    exerciseAccessories: [],
     settings: { ...DEFAULT_SETTINGS },
   };
   return { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: ts, data };

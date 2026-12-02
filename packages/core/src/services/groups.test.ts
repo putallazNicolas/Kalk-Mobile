@@ -487,11 +487,11 @@ describe.each(BACKENDS)('supersets and circuits on %s', (_name, build) => {
       return { fx, w, w2, gone };
     }
 
-    it('exports v5 with groups, tombstones, groupId and planGroupsSnapshot', async () => {
+    it('exports v6 with groups, tombstones, groupId and planGroupsSnapshot', async () => {
       const ctx = await setup();
       const { fx, w, w2, gone } = await fullFixture(ctx);
       const payload = await ctx.services.exportAllData();
-      expect(payload.version).toBe(5);
+      expect(payload.version).toBe(6);
       expect(payload.data.plannedGroups.map((g) => g.id).sort()).toEqual(
         [fx.group!.id, gone.id].sort(),
       );

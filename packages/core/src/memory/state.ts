@@ -1,5 +1,7 @@
 import {
+  type Accessory,
   type Exercise,
+  type ExerciseAccessory,
   type ID,
   type PlannedExercise,
   type PlannedGroup,
@@ -10,6 +12,7 @@ import {
   type WorkoutExercise,
   type WorkoutGroup,
   type WorkoutSet,
+  type WorkoutSetAccessory,
 } from '../contracts';
 import { settingsWithDefaults } from '../rules';
 
@@ -24,6 +27,11 @@ export interface MemoryState {
   workoutExercises: Map<ID, WorkoutExercise>;
   workoutGroups: Map<ID, WorkoutGroup>;
   workoutSets: Map<ID, WorkoutSet>;
+  accessories: Map<ID, Accessory>;
+  /** Keyed by `accessoryLinkKey(workoutSetId, accessoryId)`. */
+  workoutSetAccessories: Map<string, WorkoutSetAccessory>;
+  /** Keyed by `accessoryLinkKey(exerciseId, accessoryId)`. */
+  exerciseAccessories: Map<string, ExerciseAccessory>;
   settings: Partial<Settings>;
 }
 
@@ -32,6 +40,10 @@ export interface MemoryContext {
   /** Current time as ISO string. */
   now: () => string;
 }
+
+/** Key of a composite-key link row (parent id + accessory id). */
+export const accessoryLinkKey = (parentId: ID, accessoryId: ID): string =>
+  `${parentId}|${accessoryId}`;
 
 export function createEmptyState(): MemoryState {
   return {
@@ -44,6 +56,9 @@ export function createEmptyState(): MemoryState {
     workoutExercises: new Map(),
     workoutGroups: new Map(),
     workoutSets: new Map(),
+    accessories: new Map(),
+    workoutSetAccessories: new Map(),
+    exerciseAccessories: new Map(),
     settings: {},
   };
 }
