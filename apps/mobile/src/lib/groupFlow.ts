@@ -110,20 +110,9 @@ export function panelScrollTarget(o: {
   return Math.max(0, o.panelBottom - (o.viewportHeight - o.clearance));
 }
 
-/** Last word of an exercise name, capitalized: "Press banca" → "Banca". */
-export function rowName(name: string): string {
-  const word = name.trim().split(/\s+/).pop() ?? name;
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
-/** "Banca + búlgara" from the member names (at most three; more end in "+ n"). */
+/** "Press banca + Sentadilla búlgara": the full member names, the screen wraps and ellipsizes. */
 export function groupShortName(names: string[]): string {
-  const words = names.map((n) => rowName(n));
-  const shown = words
-    .slice(0, 3)
-    .map((w, i) => (i === 0 ? w : w.charAt(0).toLowerCase() + w.slice(1)));
-  const extra = words.length - shown.length;
-  return `${shown.join(' + ')}${extra > 0 ? ` + ${extra}` : ''}`;
+  return names.map((n) => n.trim()).join(' + ');
 }
 
 /** m:ss for a time, "—" without one. */

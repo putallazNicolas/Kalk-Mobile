@@ -104,6 +104,14 @@ export const type = {
     letterSpacing: 1.5,
     ...upper,
   },
+  /** Reason line of the rest bar ("DESCANSO · ENTRE VUELTAS"): label with tighter tracking so it fits one line. */
+  restReason: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.6,
+    ...upper,
+  },
   button: { fontFamily: fonts.bodyHeavy, fontSize: 18, lineHeight: 22 },
   buttonM: { fontFamily: fonts.bodyHeavy, fontSize: 16, lineHeight: 20 },
   buttonS: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20 },

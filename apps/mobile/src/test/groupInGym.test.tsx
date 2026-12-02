@@ -115,7 +115,7 @@ describe('GroupWithSheet', () => {
     const [a, b, c] = ctx.workout.exercises;
     await ctx.repos.workouts.createWorkoutGroup(ctx.workout.id, [a!.id, b!.id, c!.id]);
     await openWorkout(ctx);
-    expect(screen.getByText(/^CIRCUITO A · VUELTA 1 DE 2/)).toBeTruthy();
+    expect(screen.getByText(/^CIRCUITO A · VUELTA\s1\sDE\s2/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Menú de CIRCUITO A'));
     await fireEvent.press(await screen.findByText('Sacar del grupo'));
     await fireEvent.press(await screen.findByText('A3 · Remo'));
