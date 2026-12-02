@@ -1,4 +1,5 @@
 import {
+  ACCESSORY_SEED_KEYS,
   DEFAULT_SETTINGS,
   EQUIPMENT,
   EXPORT_FORMAT,
@@ -6,6 +7,7 @@ import {
   MAX_GROUP_SIZE,
   MAX_REST_SECONDS,
   MIN_GROUP_SIZE,
+  MOVEMENT_PATTERNS,
   REST_STEP_SECONDS,
   MUSCLE_GROUPS,
   PLAN_CHANGE_DECISIONS,
@@ -15,9 +17,13 @@ import {
   WORKOUT_ITEM_ORIGINS,
   WORKOUT_KINDS,
   ValidationError,
+  type Accessory,
+  type AccessorySeedKey,
   type DataSnapshot,
   type Exercise,
+  type ExerciseAccessory,
   type ExportPayload,
+  type MovementPattern,
   type ImportResult,
   type PlanGroupSnapshotItem,
   type PlanSnapshotItem,
@@ -26,10 +32,12 @@ import {
   type TrackingType,
   type WorkoutGroup,
   type WorkoutSet,
+  type WorkoutSetAccessory,
 } from '../contracts';
 import { buildSeedExercises } from '../memory';
 import { assertRestSeconds, normalizePlan } from '../plan';
-import { assertSetRepsList, normalizeSecondary } from '../rules';
+import { accessoryNameKey, assertSetRepsList, normalizeSecondary } from '../rules';
+import { ACCESSORY_SEED, buildSeedAccessories, seedMovementPattern } from '../seed';
 import { migrateExportPayload } from './exportMigrations';
 
 type Row = Record<string, unknown>;
@@ -359,6 +367,109 @@ function readSetDuration(r: RowReader): number | undefined {
   return v;
 }
 
+function readPatterns(value: unknown): MovementPattern[] {
+  if (value === undefined) return [];
+  if (
+    !Array.isArray(value) ||
+    value.some((v) => !MOVEMENT_PATTERNS.includes(v as MovementPattern))
+  ) {
+    throw new ValidationError(`must be an array of ${MOVEMENT_PATTERNS.join(', ')}`);
+  }
+  return [...new Set(value as MovementPattern[])];
+}
+
+/**
+ * S9 §5: an accessory is matched by seedKey and, without one, by name without case, so importing
+ * never duplicates one. The catalog ones the file lacks are added back. Returns the accessories
+ * and where every merged one went (its links are remapped).
+ */
+function dedupeAccessories(
+  rows: Accessory[],
+  seedCreatedAt: string,
+  skipped: string[],
+): { accessories: Accessory[]; remap: Map<string, string> } {
+  const remap = new Map<string, string>();
+  const catalogByName = new Map(ACCESSORY_SEED.map((item) => [accessoryNameKey(item.name), item]));
+  const bySeedKey = new Map<AccessorySeedKey, Accessory>();
+  const byName = new Map<string, Accessory>();
+  const kept: Accessory[] = [];
+  const merge = (row: Accessory, into: Accessory, why: string): void => {
+    remap.set(row.id, into.id);
+    skipped.push(`accessories: "${row.name}" merged into "${into.name}" (${why})`);
+  };
+
+  for (const row of rows) {
+    if (row.seedKey === undefined) continue;
+    const same = bySeedKey.get(row.seedKey);
+    if (same) {
+      merge(row, same, `same seedKey ${row.seedKey}`);
+      continue;
+    }
+    const catalog = { ...row, isCustom: false };
+    bySeedKey.set(row.seedKey, catalog);
+    kept.push(catalog);
+  }
+  for (const row of rows) {
+    if (row.seedKey !== undefined) continue;
+    if (row.deletedAt !== undefined) {
+      kept.push(row); // a tombstone: nothing to match, its sets keep the name
+      continue;
+    }
+    const key = accessoryNameKey(row.name);
+    const catalog = catalogByName.get(key);
+    const same = (catalog && bySeedKey.get(catalog.key)) ?? byName.get(key);
+    if (same) {
+      merge(row, same, 'same name');
+      continue;
+    }
+    if (catalog) {
+      const adopted: Accessory = {
+        ...row,
+        seedKey: catalog.key,
+        isCustom: false,
+        defaultPatterns: [...catalog.defaultPatterns],
+      };
+      bySeedKey.set(catalog.key, adopted);
+      kept.push(adopted);
+      continue;
+    }
+    byName.set(key, row);
+    kept.push(row);
+  }
+  for (const seed of buildSeedAccessories(seedCreatedAt)) {
+    if (seed.seedKey !== undefined && !bySeedKey.has(seed.seedKey)) kept.push(seed);
+  }
+  const accessories = kept
+    .map((a, index) => ({ a, index }))
+    .sort((x, y) => x.a.order - y.a.order || x.index - y.index)
+    .map(({ a }, order) => (a.order === order ? a : { ...a, order }));
+  return { accessories, remap };
+}
+
+/** Rows without an `id` (composite keys): validated one by one, a duplicate key is kept once. */
+function readLinks<T extends object>(
+  data: Row,
+  table: string,
+  keyOf: (link: T) => string,
+  read: (r: RowReader) => T,
+): T[] {
+  const rows = data[table] ?? [];
+  if (!Array.isArray(rows)) throw new ValidationError(`data.${table}: must be an array`);
+  const seen = new Set<string>();
+  const result: T[] = [];
+  rows.forEach((raw: unknown, index) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ValidationError(`${table}[${index}]: must be an object`);
+    }
+    const link = clean(read(new RowReader(raw as Row, `${table}[${index}]`)));
+    const key = keyOf(link);
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(link);
+  });
+  return result;
+}
+
 function readSettings(raw: unknown): Settings {
   if (raw === undefined || raw === null) return { ...DEFAULT_SETTINGS };
   if (typeof raw !== 'object' || Array.isArray(raw)) {
@@ -418,8 +529,10 @@ export function validateSnapshotWithSkipped(
   const exercises = readTable<Exercise>(data, 'exercises', (r) => {
     const muscleGroup = r.oneOf('muscleGroup', MUSCLE_GROUPS);
     const trackingType = r.optOneOf('trackingType', TRACKING_TYPES) ?? 'reps';
+    const id = r.string('id');
+    const isCustom = r.bool('isCustom');
     return {
-      id: r.string('id'),
+      id,
       name: r.string('name'),
       muscleGroup,
       secondaryMuscleGroups: r.nested('secondaryMuscleGroups', (v) =>
@@ -430,7 +543,13 @@ export function validateSnapshotWithSkipped(
       trackingType,
       // Only "time" exercises can add a weight; false is the same as absent.
       usesLoad: trackingType === 'time' && r.optBool('usesLoad') === true ? true : undefined,
-      isCustom: r.bool('isCustom'),
+      movementPattern:
+        r.optOneOf('movementPattern', MOVEMENT_PATTERNS) ??
+        (!isCustom && id.startsWith('seed-')
+          ? seedMovementPattern(id.slice('seed-'.length))
+          : 'isolation'),
+      accessoriesChosen: r.optBool('accessoriesChosen') === true ? true : undefined,
+      isCustom,
       archived: r.optBool('archived'),
       createdAt: r.iso('createdAt'),
       updatedAt: r.iso('updatedAt'),
@@ -542,6 +661,7 @@ export function validateSnapshotWithSkipped(
       planSnapshot: r.nested('planSnapshot', readPlanSnapshot),
       planGroupsSnapshot: r.nested('planGroupsSnapshot', readPlanGroupsSnapshot),
       planChangeDecision: r.optOneOf('planChangeDecision', PLAN_CHANGE_DECISIONS),
+      accessoriesTracked: r.optBool('accessoriesTracked') === true ? true : undefined,
       deletedAt: r.optIso('deletedAt'),
       ownerId: r.string('ownerId'),
       createdBy: r.string('createdBy'),
@@ -639,6 +759,81 @@ export function validateSnapshotWithSkipped(
   // Skipped sets leave holes in setIndex: close them, keeping the file's order of rows.
   const workoutSets = setRows.length === rowCount ? setRows : closeSetIndexGaps(setRows);
 
+  const accessoryRows = readTable<Accessory>(
+    { accessories: data.accessories ?? [] },
+    'accessories',
+    (r) => {
+      const seedKey = r.optOneOf('seedKey', ACCESSORY_SEED_KEYS);
+      return {
+        id: r.string('id'),
+        name: r.string('name'),
+        seedKey,
+        isCustom: seedKey === undefined ? r.bool('isCustom') : false,
+        isVisible: r.bool('isVisible'),
+        order: r.int('order', 0),
+        defaultPatterns: r.nested('defaultPatterns', readPatterns),
+        createdAt: r.iso('createdAt'),
+        updatedAt: r.iso('updatedAt'),
+        deletedAt: r.optIso('deletedAt'),
+        ownerId: r.string('ownerId'),
+        createdBy: r.string('createdBy'),
+      };
+    },
+  );
+  const { accessories, remap } = dedupeAccessories(accessoryRows, options.seedCreatedAt, skipped);
+  const accessoryIds = new Set(accessories.map((a) => a.id));
+  const setIds = new Set(workoutSets.map((s) => s.id));
+
+  // A link to a missing set or accessory is dropped and reported; two links that end up as the
+  // same pair (accessories merged above) are one.
+  const linkedSets = new Set<string>();
+  const workoutSetAccessories: WorkoutSetAccessory[] = [];
+  readLinks<WorkoutSetAccessory>(
+    data,
+    'workoutSetAccessories',
+    (l) => `${l.workoutSetId}|${l.accessoryId}`,
+    (r) => ({
+      workoutSetId: r.string('workoutSetId'),
+      accessoryId: r.string('accessoryId'),
+      createdAt: r.iso('createdAt'),
+    }),
+  ).forEach((link, index) => {
+    const where = `workoutSetAccessories[${index}]`;
+    const accessoryId = remap.get(link.accessoryId) ?? link.accessoryId;
+    if (!setIds.has(link.workoutSetId)) {
+      skipped.push(`${where}: link dropped, set ${link.workoutSetId} does not exist`);
+    } else if (!accessoryIds.has(accessoryId)) {
+      skipped.push(`${where}: link dropped, accessory ${link.accessoryId} does not exist`);
+    } else if (!linkedSets.has(`${link.workoutSetId}|${accessoryId}`)) {
+      linkedSets.add(`${link.workoutSetId}|${accessoryId}`);
+      workoutSetAccessories.push({ ...link, accessoryId });
+    }
+  });
+  const linkedExercises = new Set<string>();
+  const exerciseAccessories: ExerciseAccessory[] = [];
+  readLinks<ExerciseAccessory>(
+    data,
+    'exerciseAccessories',
+    (l) => `${l.exerciseId}|${l.accessoryId}`,
+    (r) => ({
+      exerciseId: r.string('exerciseId'),
+      accessoryId: r.string('accessoryId'),
+      order: r.int('order', 0),
+      updatedAt: r.iso('updatedAt'),
+    }),
+  ).forEach((link, index) => {
+    const where = `exerciseAccessories[${index}]`;
+    const accessoryId = remap.get(link.accessoryId) ?? link.accessoryId;
+    if (!exerciseIds.has(link.exerciseId)) {
+      skipped.push(`${where}: link dropped, exercise ${link.exerciseId} does not exist`);
+    } else if (!accessoryIds.has(accessoryId)) {
+      skipped.push(`${where}: link dropped, accessory ${link.accessoryId} does not exist`);
+    } else if (!linkedExercises.has(`${link.exerciseId}|${accessoryId}`)) {
+      linkedExercises.add(`${link.exerciseId}|${accessoryId}`);
+      exerciseAccessories.push({ ...link, accessoryId });
+    }
+  });
+
   return {
     snapshot: {
       exercises,
@@ -650,6 +845,9 @@ export function validateSnapshotWithSkipped(
       workoutExercises: workoutGrouped.items,
       workoutGroups: workoutGrouped.groups,
       workoutSets,
+      accessories,
+      workoutSetAccessories,
+      exerciseAccessories,
       settings: readSettings(data.settings),
     },
     skipped,
@@ -676,7 +874,19 @@ export function withoutDeletedWorkouts(data: DataSnapshot): DataSnapshot {
   // Tombstones of deleted days stay on the device too: the file has no day for them.
   const dayIds = new Set(data.routineDays.map((d) => d.id));
   const plannedGroups = data.plannedGroups.filter((g) => dayIds.has(g.dayId));
-  return { ...data, workouts, workoutExercises, workoutSets, workoutGroups, plannedGroups };
+  const keptSetIds = new Set(workoutSets.map((s) => s.id));
+  const workoutSetAccessories = data.workoutSetAccessories.filter((l) =>
+    keptSetIds.has(l.workoutSetId),
+  );
+  return {
+    ...data,
+    workouts,
+    workoutExercises,
+    workoutSets,
+    workoutGroups,
+    plannedGroups,
+    workoutSetAccessories,
+  };
 }
 
 export function buildExportPayload(

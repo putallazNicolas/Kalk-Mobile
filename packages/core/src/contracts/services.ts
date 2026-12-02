@@ -6,6 +6,7 @@
  * Created with `createDomainServices(repos, options)`.
  */
 import type {
+  Accessory,
   Exercise,
   ID,
   ISODateString,
@@ -86,6 +87,14 @@ export interface PersonalRecord {
   durationSeconds?: number;
   /** Type "time" only: the previous best timed set (the longest earlier one). */
   previousTime?: BestTimeSet;
+  /**
+   * v6 (AC-4b): set when this is a record within one combination of accessories (sorted ids;
+   * [] = "sin accesorios") instead of the exercise's absolute record. Only reported for workouts
+   * with accessoriesTracked, against earlier sets with exactly the same combination, and never
+   * when the same set already is an absolute record of that type. `previousKg` / `previousTime`
+   * are then the previous best of that combination. Undefined = absolute record, as before v6.
+   */
+  accessoryIds?: ID[];
 }
 
 export interface WorkoutSummaryExercise {
@@ -100,6 +109,8 @@ export interface WorkoutSummaryExercise {
   bestSet?: BestSet;
   /** "time" exercises (v4): the best completed timed set. */
   bestTimeSet?: BestTimeSet;
+  /** v6: accessories of the set behind bestSet / bestTimeSet (the Resumen mark); [] = none. */
+  bestSetAccessoryIds?: ID[];
   /** "time" exercises (v4): Σ durationSeconds of completed sets. */
   durationSecondsTotal: number;
   /** v5: the WorkoutGroup it belonged to. */
@@ -171,6 +182,13 @@ export interface WeeklyStat {
 }
 
 export const EXPORT_FORMAT = 'gym-app-export';
+/** v6 (AC-4b): Progreso's "Con X" / "Sin X". Sets that don't match are left out. */
+export interface AccessoryFilter {
+  accessoryId: ID;
+  /** true: "Con X" (sets that used it); false: "Sin X" (sets that did not). */
+  with: boolean;
+}
+
 /**
  * v2 (Ajustes UX): PlannedExercise has repsMode + plannedSets instead of sets + reps; WorkoutExercise
  * has plannedSetReps; Exercise has updatedAt and optional secondaryMuscleGroups / notes / archived.
@@ -183,9 +201,15 @@ export const EXPORT_FORMAT = 'gym-app-export';
  * v5 (Superseries): plannedGroups + workoutGroups arrays, groupId on planned and workout
  * exercises, Workout.planGroupsSnapshot. On import a group with < 2 members, members of another
  * day/workout or non-contiguous members is ungrouped and reported (ImportResult.skipped).
- * importAllData still accepts v1, v2, v3 and v4 files and converts them (no groups).
+ * v6 (Accesorios, S9 §5): accessories + workoutSetAccessories + exerciseAccessories arrays,
+ * Exercise.movementPattern + accessoriesChosen, Workout.accessoriesTracked,
+ * Settings.accessoriesEnabled (hintsSeen is per device: not exported, kept on import). On import
+ * an accessory matches an existing one by seedKey, else by name without case (never duplicated);
+ * a link to a missing set or accessory is dropped and reported (ImportResult.skipped). Older
+ * files import with no accessories and the catalog movementPattern ("isolation" for custom ones).
+ * importAllData still accepts v1–v5 files and converts them.
  */
-export const EXPORT_VERSION = 5;
+export const EXPORT_VERSION = 6;
 
 /** "superset" (SUPERSERIE) with 2 members, "circuit" (CIRCUITO) with 3+ (S8 SS-1a). */
 export type GroupKind = 'superset' | 'circuit';
@@ -323,6 +347,9 @@ export interface DomainServices {
    * Rejects with ValidationError if another workout is in progress.
    */
   startWorkoutFromDay(dayId: ID): Promise<WorkoutDetail>;
+  // v6: startWorkoutFromDay, startFreeWorkout, addExercisesToWorkout and repeatFreeWorkout give
+  // the new sets their accessories exactly like startTrackingAccessories when
+  // Settings.accessoriesEnabled (or the workout is already accessoriesTracked); otherwise none.
   /**
    * Starts an empty free workout (kind "free", name FREE_WORKOUT_DEFAULT_NAME). Rejects with
    * ValidationError if another workout is in progress. A free workout never advances the
@@ -385,6 +412,36 @@ export interface DomainServices {
   ): Promise<Exercise>;
   /** Marks a set as not completed again (keeps values). */
   uncompleteSet(setId: ID): Promise<WorkoutSet>;
+
+  // --- Accessories (v6, design/S9) ---
+  /**
+   * The accessories an exercise shows (its chips), by accessory `order`: when
+   * `accessoriesChosen`, its ExerciseAccessory rows; otherwise the visible accessories whose
+   * defaultPatterns include its movementPattern, at most MAX_ACCESSORIES_PER_EXERCISE. Never
+   * hidden (isVisible false) or deleted ones. Independent of Settings.accessoriesEnabled.
+   */
+  getExerciseAccessories(exerciseId: ID): Promise<Accessory[]>;
+  /**
+   * Marks the workout accessoriesTracked (idempotent) and gives every pending set without
+   * accessories of every exercise the AC-1a start (S9 §2): set N takes the accessories of set N of
+   * the last finished accessoriesTracked workout with that exercise (extra sets repeat its last
+   * set), kept only if still among getExerciseAccessories; with no such workout, all of
+   * getExerciseAccessories (prendidos). Completed sets are never touched. Called when Entrenando
+   * opens with accessories on and the workout not tracked yet (switch turned on mid-workout).
+   */
+  startTrackingAccessories(workoutId: ID): Promise<WorkoutDetail>;
+  /**
+   * AC-1a: turns `accessoryId` on or off in `setId` and in every PENDING set after it (higher
+   * setIndex) of the same workout exercise. Completed sets are not changed, except `setId` itself.
+   * Returns the exercise's sets.
+   */
+  setSetAccessory(setId: ID, accessoryId: ID, on: boolean): Promise<WorkoutSet[]>;
+  /**
+   * Accessories that can filter Progreso for an exercise: used in some of its completed sets and
+   * missing from others (AC-4b: the filter only shows with both), by accessory `order`. Deleted
+   * accessories included (their history exists).
+   */
+  getAccessoryFilters(exerciseId: ID): Promise<Accessory[]>;
   /**
    * Sets finishedAt = now (and notes, if given). A free workout still named
    * FREE_WORKOUT_DEFAULT_NAME gets "Libre · <group>" or "Libre · <group> y <group>" from the muscle
@@ -406,8 +463,15 @@ export interface DomainServices {
   getWorkoutSummary(workoutId: ID): Promise<WorkoutSummary>;
   /** Last finished workouts with their stats, most recent first. */
   getRecentWorkouts(limit: number): Promise<WorkoutListItem[]>;
-  /** One point per finished session including the exercise, oldest first. */
-  getExerciseProgress(exerciseId: ID): Promise<ExerciseProgressPoint[]>;
+  /**
+   * One point per finished session including the exercise, oldest first. v6: with `filter`, only
+   * the completed sets that match count (bests, volume and `sets`), and sessions left without
+   * sets are dropped. Without it, exactly as before ("Todas").
+   */
+  getExerciseProgress(
+    exerciseId: ID,
+    options?: { filter?: AccessoryFilter },
+  ): Promise<ExerciseProgressPoint[]>;
   /** Last `weeks` weeks including the current one, oldest first (empty weeks included). */
   getWeeklyStats(weeks: number): Promise<WeeklyStat[]>;
   exportAllData(options?: { appVersion?: string }): Promise<ExportPayload>;

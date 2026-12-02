@@ -4,7 +4,9 @@
  */
 import {
   EQUIPMENT,
+  ACCESSORY_NAME_MAX_LENGTH,
   EXERCISE_NAME_MAX_LENGTH,
+  MOVEMENT_PATTERNS,
   MUSCLE_GROUPS,
   NAME_MAX_LENGTH,
   DEFAULT_SETTINGS,
@@ -13,10 +15,12 @@ import {
   TRACKING_TYPES,
   WORKOUT_NAME_MAX_LENGTH,
   ValidationError,
+  type Accessory,
   type Equipment,
   type Exercise,
   type ExerciseFilter,
   type ID,
+  type MovementPattern,
   type MuscleGroup,
   type NewExerciseInput,
   type NewPlannedExerciseInput,
@@ -94,6 +98,13 @@ export function normalizeNotes(value: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+export function assertMovementPattern(value: unknown): MovementPattern {
+  if (!MOVEMENT_PATTERNS.includes(value as MovementPattern)) {
+    throw new ValidationError(`invalid movementPattern: ${String(value)}`);
+  }
+  return value as MovementPattern;
+}
+
 export function assertTrackingType(value: unknown): TrackingType {
   if (!TRACKING_TYPES.includes(value as TrackingType)) {
     throw new ValidationError(`invalid trackingType: ${String(value)}`);
@@ -144,6 +155,10 @@ export function buildCustomExercise(
     equipment: input.equipment === undefined ? undefined : assertEquipment(input.equipment),
     notes: normalizeNotes(input.notes),
     ...trackingFields(input.trackingType ?? 'reps', input.usesLoad),
+    movementPattern:
+      input.movementPattern === undefined
+        ? 'isolation'
+        : assertMovementPattern(input.movementPattern),
     isCustom: true,
     createdAt: fixed.now,
     updatedAt: fixed.now,
@@ -183,6 +198,12 @@ export function patchCustomExercise(
         ? current.name
         : assertName(patch.name, 'name', EXERCISE_NAME_MAX_LENGTH),
     muscleGroup,
+    movementPattern:
+      patch.movementPattern === undefined
+        ? current.movementPattern
+        : patch.movementPattern === null
+          ? 'isolation'
+          : assertMovementPattern(patch.movementPattern),
     secondaryMuscleGroups: normalizeSecondary(secondary, muscleGroup),
     equipment: equipment === null ? undefined : equipment && assertEquipment(equipment),
     notes: normalizeNotes(notes),
@@ -194,6 +215,36 @@ export function cloneExercise(e: Exercise): Exercise {
   return e.secondaryMuscleGroups
     ? { ...e, secondaryMuscleGroups: [...e.secondaryMuscleGroups] }
     : { ...e };
+}
+
+/** Names of accessories compare without case (S9 §1). */
+export const accessoryNameKey = (name: string): string => name.trim().toLocaleLowerCase('es');
+
+/**
+ * Trimmed accessory name, 1..ACCESSORY_NAME_MAX_LENGTH, unique without case among the other
+ * non-deleted accessories (ValidationError otherwise).
+ */
+export function assertAccessoryName(
+  name: unknown,
+  accessories: Accessory[],
+  exceptId?: ID,
+): string {
+  const trimmed = assertName(name, 'name', ACCESSORY_NAME_MAX_LENGTH);
+  const key = accessoryNameKey(trimmed);
+  const taken = accessories.some(
+    (a) => a.id !== exceptId && a.deletedAt === undefined && accessoryNameKey(a.name) === key,
+  );
+  if (taken) throw new ValidationError(`an accessory named "${trimmed}" already exists`);
+  return trimmed;
+}
+
+export function cloneAccessory(a: Accessory): Accessory {
+  return { ...a, defaultPatterns: [...a.defaultPatterns] };
+}
+
+/** Accessory ids sorted by the accessories' `order` (ties by id), without duplicates. */
+export function sortAccessoryIds(ids: Iterable<ID>, orderOf: (id: ID) => number): ID[] {
+  return [...new Set(ids)].sort((a, b) => orderOf(a) - orderOf(b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
 export function clonePlannedExercise(p: PlannedExercise): PlannedExercise {

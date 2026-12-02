@@ -1,7 +1,13 @@
 import type { BackupRepo, DataSnapshot } from '../contracts';
-import { createEmptyState, fullSettings, type MemoryContext } from './state';
+import { createEmptyState, fullSettings, accessoryLinkKey, type MemoryContext } from './state';
 
-import { cloneExercise, clonePlannedExercise, cloneWorkout, cloneWorkoutExercise } from '../rules';
+import {
+  cloneAccessory,
+  cloneExercise,
+  clonePlannedExercise,
+  cloneWorkout,
+  cloneWorkoutExercise,
+} from '../rules';
 
 const copyAll = <T extends object>(items: Iterable<T>, clone?: (item: T) => T): T[] =>
   [...items].map((i) => (clone ? clone(i) : { ...i }));
@@ -24,6 +30,9 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
         workouts: copyAll(state.workouts.values(), cloneWorkout),
         workoutExercises: copyAll(state.workoutExercises.values(), cloneWorkoutExercise),
         workoutSets: copyAll(state.workoutSets.values()),
+        accessories: copyAll(state.accessories.values(), cloneAccessory),
+        workoutSetAccessories: copyAll(state.workoutSetAccessories.values()),
+        exerciseAccessories: copyAll(state.exerciseAccessories.values()),
         settings: fullSettings(state.settings),
       };
     },
@@ -40,6 +49,19 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
       next.workouts = toMap(snapshot.workouts, cloneWorkout);
       next.workoutExercises = toMap(snapshot.workoutExercises, cloneWorkoutExercise);
       next.workoutSets = toMap(snapshot.workoutSets);
+      next.accessories = toMap(snapshot.accessories, cloneAccessory);
+      next.workoutSetAccessories = new Map(
+        snapshot.workoutSetAccessories.map((r) => [
+          accessoryLinkKey(r.workoutSetId, r.accessoryId),
+          { ...r },
+        ]),
+      );
+      next.exerciseAccessories = new Map(
+        snapshot.exerciseAccessories.map((r) => [
+          accessoryLinkKey(r.exerciseId, r.accessoryId),
+          { ...r },
+        ]),
+      );
       next.settings = { ...snapshot.settings };
       Object.assign(ctx.state, next);
     },

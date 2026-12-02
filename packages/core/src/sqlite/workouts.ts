@@ -37,6 +37,7 @@ import {
   WORKOUT_EXERCISES,
   WORKOUT_GROUPS,
   WORKOUT_SETS,
+  WORKOUT_SET_ACCESSORIES,
   exists,
   fromRow,
   insertRow,
@@ -68,14 +69,50 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     return found;
   };
 
-  const setsOf = (workoutExerciseId: ID) =>
-    selectAll(
-      db,
-      WORKOUT_SETS,
-      '"workoutExerciseId" = ?',
-      [workoutExerciseId],
-      '"setIndex", rowid',
+  /** Adds `accessoryIds` (in accessory `order`, only when a set has any) to stored sets. */
+  const withAccessories = async (sets: WorkoutSet[]): Promise<WorkoutSet[]> => {
+    if (sets.length === 0) return sets;
+    const rows = await db.all<{ workoutSetId: ID; accessoryId: ID }>(
+      `SELECT l."workoutSetId", l."accessoryId" FROM workout_set_accessory l
+       JOIN accessory a ON a."id" = l."accessoryId"
+       WHERE l."workoutSetId" IN (${sets.map(() => '?').join(',')})
+       ORDER BY a."order", a.rowid`,
+      sets.map((s) => s.id),
     );
+    const bySet = new Map<ID, ID[]>();
+    for (const row of rows) {
+      bySet.set(row.workoutSetId, [...(bySet.get(row.workoutSetId) ?? []), row.accessoryId]);
+    }
+    return sets.map((s) => {
+      const accessoryIds = bySet.get(s.id);
+      return accessoryIds ? { ...s, accessoryIds } : s;
+    });
+  };
+
+  const setsOf = async (workoutExerciseId: ID): Promise<WorkoutSet[]> =>
+    withAccessories(
+      await selectAll(
+        db,
+        WORKOUT_SETS,
+        '"workoutExerciseId" = ?',
+        [workoutExerciseId],
+        '"setIndex", rowid',
+      ),
+    );
+
+  /** Replaces the set's rows; unknown or soft-deleted accessories are dropped. */
+  const linkSet = async (setId: ID, accessoryIds: ID[] | undefined): Promise<void> => {
+    await db.run('DELETE FROM workout_set_accessory WHERE "workoutSetId" = ?', [setId]);
+    const createdAt = now();
+    for (const accessoryId of new Set(accessoryIds)) {
+      const live = await db.first(
+        'SELECT 1 AS one FROM accessory WHERE "id" = ? AND "deletedAt" IS NULL',
+        [accessoryId],
+      );
+      if (live === null) continue;
+      await insertRow(db, WORKOUT_SET_ACCESSORIES, { workoutSetId: setId, accessoryId, createdAt });
+    }
+  };
 
   const exercisesOf = (workoutId: ID) =>
     selectAll(db, WORKOUT_EXERCISES, '"workoutId" = ?', [workoutId], '"order", rowid');
@@ -162,7 +199,10 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
   ): Promise<WorkoutExercise> => {
     const built = buildWorkoutExercise(workoutId, order, input, origin, groupId);
     await insertRow(db, WORKOUT_EXERCISES, built.exercise);
-    for (const set of built.sets) await insertRow(db, WORKOUT_SETS, set);
+    for (const [i, set] of built.sets.entries()) {
+      await insertRow(db, WORKOUT_SETS, set);
+      await linkSet(set.id, input.sets[i]?.accessoryIds);
+    }
     return built.exercise;
   };
 
@@ -184,6 +224,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
         dayId: input.dayId,
         name: input.name,
         startedAt: input.startedAt ?? now(),
+        accessoriesTracked: input.accessoriesTracked ? true : undefined,
         planSnapshot: input.planSnapshot?.map((i) => ({ ...i })),
         planGroupsSnapshot: input.planGroupsSnapshot?.map((g) => ({
           ...g,
@@ -366,13 +407,16 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
           completed: false,
         });
         await insertRow(db, WORKOUT_SETS, set);
-        return set;
+        // S9 §2 "+ Serie": the new set copies the accessories of the previous one.
+        if (last) await linkSet(set.id, last.accessoryIds);
+        return (await withAccessories([set]))[0] as WorkoutSet;
       });
     },
 
     async removeSet(setId) {
       const set = await getSet(setId);
       await inTransaction(db, async () => {
+        await db.run('DELETE FROM workout_set_accessory WHERE "workoutSetId" = ?', [setId]);
         await db.run('DELETE FROM workout_sets WHERE "id" = ?', [setId]);
         for (const [i, s] of (await setsOf(set.workoutExerciseId)).entries()) {
           if (s.setIndex !== i) {
@@ -395,7 +439,27 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
       }
       const next = applyPatch(current, patch);
       await updateRow(db, WORKOUT_SETS, next);
-      return next;
+      return (await withAccessories([next]))[0] as WorkoutSet;
+    },
+
+    async setSetAccessories(setId, accessoryIds) {
+      const set = await getSet(setId);
+      const ids = [...new Set(accessoryIds)];
+      for (const id of ids) {
+        if (!(await exists(db, 'accessory', id))) throw new NotFoundError('Accessory', id);
+      }
+      await inTransaction(db, async () => {
+        await db.run('DELETE FROM workout_set_accessory WHERE "workoutSetId" = ?', [setId]);
+        const createdAt = now();
+        for (const accessoryId of ids) {
+          await insertRow(db, WORKOUT_SET_ACCESSORIES, {
+            workoutSetId: setId,
+            accessoryId,
+            createdAt,
+          });
+        }
+      });
+      return (await withAccessories([set]))[0] as WorkoutSet;
     },
 
     async getExerciseHistory(exerciseId, options) {

@@ -20,6 +20,8 @@ describe('sqlite migrations', () => {
     const driver = await createSqlJsDriver();
     await createSqliteRepositories(driver, { seed: false });
     expect(await tableNames(driver)).toEqual([
+      'accessory',
+      'exercise_accessory',
       'exercises',
       'planned_exercises',
       'planned_groups',
@@ -28,6 +30,7 @@ describe('sqlite migrations', () => {
       'settings',
       'workout_exercises',
       'workout_groups',
+      'workout_set_accessory',
       'workout_sets',
       'workouts',
     ]);

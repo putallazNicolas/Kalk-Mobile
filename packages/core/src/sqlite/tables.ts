@@ -1,5 +1,7 @@
 import type {
+  Accessory,
   Exercise,
+  ExerciseAccessory,
   PlannedExercise,
   PlannedGroup,
   Routine,
@@ -8,6 +10,7 @@ import type {
   WorkoutExercise,
   WorkoutGroup,
   WorkoutSet,
+  WorkoutSetAccessory,
 } from '../contracts';
 import type { SqlDriver, SqlParam } from './driver';
 
@@ -31,6 +34,8 @@ export const EXERCISES: TableSpec<Exercise> = {
     'notes',
     'trackingType',
     'usesLoad',
+    'movementPattern',
+    'accessoriesChosen',
     'isCustom',
     'archived',
     'createdAt',
@@ -38,7 +43,7 @@ export const EXERCISES: TableSpec<Exercise> = {
     'ownerId',
     'createdBy',
   ],
-  bools: ['isCustom', 'usesLoad', 'archived'],
+  bools: ['isCustom', 'usesLoad', 'archived', 'accessoriesChosen'],
   json: ['secondaryMuscleGroups'],
 };
 export const ROUTINES: TableSpec<Routine> = {
@@ -108,11 +113,12 @@ export const WORKOUTS: TableSpec<Workout> = {
     'planSnapshot',
     'planGroupsSnapshot',
     'planChangeDecision',
+    'accessoriesTracked',
     'deletedAt',
     'ownerId',
     'createdBy',
   ],
-  bools: [],
+  bools: ['accessoriesTracked'],
   json: ['planSnapshot', 'planGroupsSnapshot'],
 };
 export const WORKOUT_EXERCISES: TableSpec<WorkoutExercise> = {
@@ -150,6 +156,36 @@ export const WORKOUT_SETS: TableSpec<WorkoutSet> = {
     'completedAt',
   ],
   bools: ['completed'],
+};
+
+export const ACCESSORIES: TableSpec<Accessory> = {
+  table: 'accessory',
+  cols: [
+    'id',
+    'name',
+    'seedKey',
+    'isCustom',
+    'isVisible',
+    'order',
+    'defaultPatterns',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+    'ownerId',
+    'createdBy',
+  ],
+  bools: ['isCustom', 'isVisible'],
+  json: ['defaultPatterns'],
+};
+export const WORKOUT_SET_ACCESSORIES: TableSpec<WorkoutSetAccessory> = {
+  table: 'workout_set_accessory',
+  cols: ['workoutSetId', 'accessoryId', 'createdAt'],
+  bools: [],
+};
+export const EXERCISE_ACCESSORIES: TableSpec<ExerciseAccessory> = {
+  table: 'exercise_accessory',
+  cols: ['exerciseId', 'accessoryId', 'order', 'updatedAt'],
+  bools: [],
 };
 
 /** DB row -> entity: NULL becomes an absent key, 0/1 becomes boolean. */

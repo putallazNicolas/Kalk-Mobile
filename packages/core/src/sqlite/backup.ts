@@ -3,7 +3,9 @@ import type { SqliteContext } from './context';
 import { inTransaction } from './driver';
 import { readSettings, writeSettings } from './settings';
 import {
+  ACCESSORIES,
   EXERCISES,
+  EXERCISE_ACCESSORIES,
   PLANNED_EXERCISES,
   PLANNED_GROUPS,
   ROUTINES,
@@ -12,6 +14,7 @@ import {
   WORKOUT_EXERCISES,
   WORKOUT_GROUPS,
   WORKOUT_SETS,
+  WORKOUT_SET_ACCESSORIES,
   insertRow,
   selectAll,
   type TableSpec,
@@ -20,6 +23,7 @@ import {
 /** Parents before children (insert order); reversed for deletes. */
 const INSERT_ORDER = [
   ['exercises', EXERCISES],
+  ['accessories', ACCESSORIES],
   ['routines', ROUTINES],
   ['routineDays', ROUTINE_DAYS],
   ['plannedExercises', PLANNED_EXERCISES],
@@ -28,6 +32,8 @@ const INSERT_ORDER = [
   ['workoutGroups', WORKOUT_GROUPS],
   ['workoutExercises', WORKOUT_EXERCISES],
   ['workoutSets', WORKOUT_SETS],
+  ['workoutSetAccessories', WORKOUT_SET_ACCESSORIES],
+  ['exerciseAccessories', EXERCISE_ACCESSORIES],
 ] as const;
 
 export function createBackupRepo({ db }: SqliteContext): BackupRepo {

@@ -32,6 +32,7 @@ export function serializeRepositories(repos: Repositories): Repositories {
     routines: wrap(repos.routines),
     workouts: wrap(repos.workouts),
     settings: wrap(repos.settings),
+    accessories: wrap(repos.accessories),
     backup: wrap(repos.backup),
   };
 }

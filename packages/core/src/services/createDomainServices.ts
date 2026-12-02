@@ -1,9 +1,11 @@
 import {
   DEFAULT_SET_DURATION_SECONDS,
   FREE_WORKOUT_DEFAULT_NAME,
+  MAX_ACCESSORIES_PER_EXERCISE,
   MAX_PLANNED_SETS,
   NotFoundError,
   ValidationError,
+  type Accessory,
   type CreateDomainServices,
   type DataSnapshot,
   type DeletionImpactRecord,
@@ -32,8 +34,9 @@ import {
 } from '../contracts';
 import { groupLabels } from '../groups';
 import { summarizePlannedSets } from '../plan';
-import { trackingFields } from '../rules';
+import { sortAccessoryIds, trackingFields } from '../rules';
 import { convertPlannedSets, repsListToDurations, repsToSeconds } from '../trackingConversion';
+import { combinationRecords, setBehind } from './accessoryRecords';
 import {
   buildExportPayload,
   importResultOf,
@@ -135,6 +138,83 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
   const allSets = (w: WorkoutDetail) => w.exercises.flatMap((e) => e.sets);
 
+  // --- Accessories (v6, design/S9) ---
+
+  /** The accessories an exercise shows (its chips), by accessory `order`. */
+  const accessoriesOf = async (exerciseId: ID): Promise<Accessory[]> => {
+    const exercise = await repos.exercises.getById(exerciseId);
+    if (!exercise) throw new NotFoundError('Exercise', exerciseId);
+    const shown = (await repos.accessories.list()).filter((a) => a.isVisible);
+    if (exercise.accessoriesChosen) {
+      const chosen = new Set(
+        (await repos.accessories.getExerciseAccessories(exerciseId)).map((r) => r.accessoryId),
+      );
+      return shown.filter((a) => chosen.has(a.id));
+    }
+    return shown
+      .filter((a) => a.defaultPatterns.includes(exercise.movementPattern))
+      .slice(0, MAX_ACCESSORIES_PER_EXERCISE);
+  };
+
+  /**
+   * AC-1a start for `count` new sets of an exercise: set N takes the accessories of set N of the
+   * last finished accessoriesTracked session (extra sets repeat its last set), kept only if still
+   * among the exercise's; with no such session, all the exercise's accessories are on.
+   */
+  const accessoriesForSets = async (
+    exerciseId: ID,
+    count: number,
+    excludeWorkoutId?: ID,
+  ): Promise<ID[][]> => {
+    const allowed = (await accessoriesOf(exerciseId)).map((a) => a.id);
+    const history = await repos.workouts.getExerciseHistory(exerciseId, { excludeWorkoutId });
+    const last = history.find((h) => h.workout.accessoriesTracked === true && h.sets.length > 0);
+    return Array.from({ length: count }, (_, i) => {
+      if (!last) return [...allowed];
+      const source = last.sets[Math.min(i, last.sets.length - 1)];
+      return (source?.accessoryIds ?? []).filter((id) => allowed.includes(id));
+    });
+  };
+
+  /** `sets` with the accessories of each one (nothing added where there are none). */
+  const withAccessories = <S extends object>(
+    sets: S[],
+    accessoryIds: ID[][],
+  ): (S & { accessoryIds?: ID[] })[] =>
+    sets.map((s, i) => {
+      const ids = accessoryIds[i];
+      return ids && ids.length > 0 ? { ...s, accessoryIds: ids } : s;
+    });
+
+  const startTrackingAccessories = async (workoutId: ID): Promise<WorkoutDetail> => {
+    const workout = await requireInProgress(workoutId);
+    if (!workout.accessoriesTracked) {
+      await repos.workouts.update(workoutId, { accessoriesTracked: true });
+    }
+    for (const we of workout.exercises) {
+      const pending = we.sets.filter((s) => !s.completed && (s.accessoryIds ?? []).length === 0);
+      if (pending.length === 0) continue;
+      const count = Math.max(...pending.map((s) => s.setIndex)) + 1;
+      const planned = await accessoriesForSets(we.exerciseId, count, workoutId);
+      for (const set of pending) {
+        const ids = planned[set.setIndex] ?? [];
+        if (ids.length > 0) await repos.workouts.setSetAccessories(set.id, ids);
+      }
+    }
+    return requireWorkout(workoutId);
+  };
+
+  /**
+   * Whether the sets about to be added to an in-progress workout carry accessories: when it is
+   * tracked, or when the switch is on (then it becomes tracked first, like opening Entrenando).
+   */
+  const trackingForAdding = async (workout: WorkoutDetail): Promise<boolean> => {
+    if (workout.accessoriesTracked) return true;
+    if (!(await repos.settings.get()).accessoriesEnabled) return false;
+    await startTrackingAccessories(workout.id);
+    return true;
+  };
+
   const getPreviousPerformance = async (
     exerciseId: ID,
     opts?: { excludeWorkoutId?: ID },
@@ -177,6 +257,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
   const addedExerciseInput = async (
     exercise: Exercise,
     setCount?: number,
+    tracking = false,
   ): Promise<NewWorkoutExerciseInput> => {
     const prevSets = (await getPreviousPerformance(exercise.id))?.sets ?? [];
     const count = Math.min(Math.max(setCount ?? prevSets.length, 1), MAX_PLANNED_SETS);
@@ -184,7 +265,13 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       { length: count },
       (_, i) => prevSets[i] ?? prevSets[prevSets.length - 1],
     );
-    const sets = previous.map((p) => (p?.weightKg !== undefined ? { weightKg: p.weightKg } : {}));
+    const weights = previous.map((p) =>
+      p?.weightKg !== undefined ? { weightKg: p.weightKg } : {},
+    );
+    const sets = withAccessories(
+      weights,
+      tracking ? await accessoriesForSets(exercise.id, count) : [],
+    );
     if (exercise.trackingType === 'time') {
       const durations = previous.map((p) => p?.durationSeconds ?? DEFAULT_SET_DURATION_SECONDS);
       return {
@@ -247,8 +334,10 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       if (previous.length === 0) continue;
       const exercise = catalog.get(exerciseId);
       const exerciseName = exercise?.name ?? '';
-      if (exercise?.trackingType === 'time') {
-        const result = timeRecordOf(current, previous, exercise.usesLoad === true);
+      const timed = exercise?.trackingType === 'time';
+      const usesLoad = exercise?.usesLoad === true;
+      if (timed) {
+        const result = timeRecordOf(current, previous, usesLoad);
         if (result) {
           personalRecords.push({
             exerciseId,
@@ -259,22 +348,35 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
             previousTime: result.previous,
           });
         }
-        continue;
+      } else {
+        const checks = [
+          { type: 'weight' as const, now: maxWeightOf(current), before: maxWeightOf(previous) },
+          { type: 'e1rm' as const, now: maxE1rmOf(current), before: maxE1rmOf(previous) },
+        ];
+        for (const c of checks) {
+          if (c.now > c.before) {
+            personalRecords.push({
+              exerciseId,
+              exerciseName,
+              type: c.type,
+              valueKg: c.now,
+              previousKg: c.before,
+            });
+          }
+        }
       }
-      const checks = [
-        { type: 'weight' as const, now: maxWeightOf(current), before: maxWeightOf(previous) },
-        { type: 'e1rm' as const, now: maxE1rmOf(current), before: maxE1rmOf(previous) },
-      ];
-      for (const c of checks) {
-        if (c.now > c.before) {
-          personalRecords.push({
+      // AC-4b: besides the absolute record, one per combination of accessories.
+      if (detail.accessoriesTracked) {
+        personalRecords.push(
+          ...combinationRecords({
             exerciseId,
             exerciseName,
-            type: c.type,
-            valueKg: c.now,
-            previousKg: c.before,
-          });
-        }
+            timed,
+            usesLoad,
+            current,
+            previous,
+          }),
+        );
       }
     }
     return personalRecords;
@@ -375,6 +477,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         throw new ValidationError('another workout is already in progress');
       }
       const exercises: NewWorkoutExerciseInput[] = [];
+      const tracking = (await repos.settings.get()).accessoriesEnabled;
       const catalog = await exerciseCatalog(day.exercises.map((p) => p.exerciseId));
       const groups: NewWorkoutGroupInput[] = day.groups.map((g) => ({
         plannedGroupId: g.id,
@@ -401,7 +504,10 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
             : {}),
           restSeconds: planned.restSeconds,
           notes: planned.notes,
-          sets: await prefilledSets(planned.exerciseId, plannedSetReps.length),
+          sets: withAccessories(
+            await prefilledSets(planned.exerciseId, plannedSetReps.length),
+            tracking ? await accessoriesForSets(planned.exerciseId, plannedSetReps.length) : [],
+          ),
         });
       }
       return repos.workouts.create({
@@ -423,6 +529,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         })),
         groups,
         startedAt: nowIso(),
+        ...(tracking ? { accessoriesTracked: true } : {}),
         exercises,
       });
     },
@@ -435,15 +542,17 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         kind: 'free',
         name: FREE_WORKOUT_DEFAULT_NAME,
         startedAt: nowIso(),
+        ...((await repos.settings.get()).accessoriesEnabled ? { accessoriesTracked: true } : {}),
         exercises: [],
       });
     },
 
     async addExercisesToWorkout(workoutId, exerciseIds, options) {
-      await requireInProgress(workoutId);
+      const workout = await requireInProgress(workoutId);
+      const tracking = await trackingForAdding(workout);
       const inputs: NewWorkoutExerciseInput[] = [];
       for (const exercise of await requireExercises(exerciseIds)) {
-        inputs.push(await addedExerciseInput(exercise));
+        inputs.push(await addedExerciseInput(exercise, undefined, tracking));
       }
       await repos.workouts.addWorkoutExercises(workoutId, inputs, options);
       return requireWorkout(workoutId);
@@ -512,13 +621,14 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       if (target.exercises.length > 0) {
         throw new ValidationError('the workout already has exercises');
       }
+      const tracking = await trackingForAdding(target);
       const source = await requireWorkout(sourceWorkoutId);
       const items = source.exercises.filter((e) => !e.skipped && e.sets.length > 0);
       const catalog = await requireExercises(items.map((i) => i.exerciseId));
       const inputs: NewWorkoutExerciseInput[] = [];
       for (const [i, item] of items.entries()) {
         const exercise = catalog[i];
-        if (exercise) inputs.push(await addedExerciseInput(exercise, item.sets.length));
+        if (exercise) inputs.push(await addedExerciseInput(exercise, item.sets.length, tracking));
       }
       await repos.workouts.addWorkoutExercises(workoutId, inputs);
       return requireWorkout(workoutId);
@@ -592,6 +702,45 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
     async uncompleteSet(setId) {
       return repos.workouts.updateSet(setId, { completed: false, completedAt: null });
+    },
+
+    getExerciseAccessories: accessoriesOf,
+
+    startTrackingAccessories,
+
+    async setSetAccessory(setId, accessoryId, on) {
+      const open = await repos.workouts.getInProgress();
+      const workout = open ? await requireWorkout(open.id) : undefined;
+      const exercise = workout?.exercises.find((e) => e.sets.some((s) => s.id === setId));
+      const target = exercise?.sets.find((s) => s.id === setId);
+      if (!workout || !exercise || !target) throw new NotFoundError('WorkoutSet', setId);
+      const accessories = await repos.accessories.list({ includeDeleted: true });
+      if (!accessories.some((a) => a.id === accessoryId)) {
+        throw new NotFoundError('Accessory', accessoryId);
+      }
+      const orderOf = (id: ID): number => accessories.find((a) => a.id === id)?.order ?? 0;
+      // AC-1a: the touched set (any state) and the pending ones after it; done sets stay.
+      const affected = exercise.sets.filter(
+        (s) => s.id === setId || (!s.completed && s.setIndex > target.setIndex),
+      );
+      for (const set of affected) {
+        const current = set.accessoryIds ?? [];
+        if (current.includes(accessoryId) === on) continue;
+        const next = on ? [...current, accessoryId] : current.filter((id) => id !== accessoryId);
+        await repos.workouts.setSetAccessories(set.id, sortAccessoryIds(next, orderOf));
+      }
+      const fresh = await requireWorkout(workout.id);
+      return fresh.exercises.find((e) => e.id === exercise.id)?.sets ?? [];
+    },
+
+    async getAccessoryFilters(exerciseId) {
+      const done = (await repos.workouts.getExerciseHistory(exerciseId)).flatMap((h) =>
+        completedSets(h.sets),
+      );
+      const used = new Set(done.flatMap((s) => s.accessoryIds ?? []));
+      return (await repos.accessories.list({ includeDeleted: true })).filter(
+        (a) => used.has(a.id) && done.some((s) => !(s.accessoryIds ?? []).includes(a.id)),
+      );
     },
 
     async finishWorkout(workoutId, opts) {
@@ -674,7 +823,10 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const catalog = await exerciseCatalog(detail.exercises.map((e) => e.exerciseId));
       const records = await personalRecordsOf(detail, catalog);
       const impact: DeletionImpactRecord[] = [];
-      for (const exerciseId of new Set(records.map((r) => r.exerciseId))) {
+      // Only absolute records: a combination record is not "the" record the workout holds.
+      for (const exerciseId of new Set(
+        records.filter((r) => r.accessoryIds === undefined).map((r) => r.exerciseId),
+      )) {
         const history = await repos.workouts.getExerciseHistory(exerciseId, {
           excludeWorkoutId: workoutId,
         });
@@ -716,6 +868,13 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           skipped: we.skipped,
           ...(bestSet ? { bestSet } : {}),
           ...(bestTimeSet ? { bestTimeSet } : {}),
+          ...(workout.accessoriesTracked && (bestSet || bestTimeSet)
+            ? {
+                bestSetAccessoryIds: [
+                  ...(setBehind(we.sets, bestSet ?? bestTimeSet ?? {})?.accessoryIds ?? []),
+                ],
+              }
+            : {}),
           durationSecondsTotal: timedSecondsOf(we.sets),
           ...(we.groupId !== undefined
             ? { groupId: we.groupId, groupLabel: labelOf.get(we.id) ?? '' }
@@ -768,12 +927,16 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       return items;
     },
 
-    async getExerciseProgress(exerciseId) {
+    async getExerciseProgress(exerciseId, options) {
       const history = await repos.workouts.getExerciseHistory(exerciseId);
       const usesLoad = (await repos.exercises.getById(exerciseId))?.usesLoad === true;
+      const filter = options?.filter;
       const points: ExerciseProgressPoint[] = [];
       for (const entry of [...history].reverse()) {
-        const done = completedSets(entry.sets);
+        // AC-4b: "Con X" / "Sin X" keeps only the matching sets; sessions left empty are dropped.
+        const done = completedSets(entry.sets).filter(
+          (s) => !filter || (s.accessoryIds ?? []).includes(filter.accessoryId) === filter.with,
+        );
         if (done.length === 0) continue;
         const bestTimeSet = bestTimeSetOf(done, usesLoad);
         points.push({

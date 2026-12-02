@@ -199,6 +199,7 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
       name: 'Mi curl',
       muscleGroup: 'biceps',
       trackingType: 'reps',
+      movementPattern: 'isolation', // v6
       isCustom: true,
       createdAt: '2026-02-01T09:00:00.000Z',
       updatedAt: '2026-02-01T09:00:00.000Z',

@@ -30,9 +30,10 @@ import {
   createGroupOps,
   insertionPointOutsideGroups,
   resolveGroups,
+  sortAccessoryIds,
 } from '../rules';
 import { newId } from '../utils';
-import type { MemoryContext } from './state';
+import { accessoryLinkKey, type MemoryContext } from './state';
 
 export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
   /** Live (not soft-deleted) workouts only: a tombstone is invisible to everything but restore. */
@@ -58,6 +59,39 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
       .filter((e) => e.workoutId === workoutId)
       .sort((a, b) => a.order - b.order);
 
+  /** Accessory ids of a set in accessory `order` (never stored on the set row itself). */
+  const accessoryIdsOf = (setId: ID): ID[] =>
+    sortAccessoryIds(
+      [...state.workoutSetAccessories.values()]
+        .filter((r) => r.workoutSetId === setId)
+        .map((r) => r.accessoryId),
+      (id) => state.accessories.get(id)?.order ?? Number.MAX_SAFE_INTEGER,
+    );
+  /** A copy of the stored set with its `accessoryIds` (only when it has any). */
+  const readSet = (s: WorkoutSet): WorkoutSet => {
+    const accessoryIds = accessoryIdsOf(s.id);
+    return accessoryIds.length > 0 ? { ...s, accessoryIds } : { ...s };
+  };
+  const unlinkSet = (setId: ID): void => {
+    for (const [key, row] of state.workoutSetAccessories) {
+      if (row.workoutSetId === setId) state.workoutSetAccessories.delete(key);
+    }
+  };
+  /** Replaces the set's rows; unknown or soft-deleted accessories are dropped. */
+  const linkSet = (setId: ID, accessoryIds: ID[] | undefined): void => {
+    unlinkSet(setId);
+    const createdAt = now();
+    for (const accessoryId of new Set(accessoryIds)) {
+      const accessory = state.accessories.get(accessoryId);
+      if (!accessory || accessory.deletedAt !== undefined) continue;
+      state.workoutSetAccessories.set(accessoryLinkKey(setId, accessoryId), {
+        workoutSetId: setId,
+        accessoryId,
+        createdAt,
+      });
+    }
+  };
+
   const setsOf = (workoutExerciseId: ID): WorkoutSet[] =>
     [...state.workoutSets.values()]
       .filter((s) => s.workoutExerciseId === workoutExerciseId)
@@ -65,7 +99,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
 
   const exerciseDetail = (e: WorkoutExercise): WorkoutExerciseDetail => ({
     ...cloneWorkoutExercise(e),
-    sets: setsOf(e.id).map((s) => ({ ...s })),
+    sets: setsOf(e.id).map(readSet),
   });
 
   const groupsOf = (workoutId: ID): WorkoutGroup[] =>
@@ -163,6 +197,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
         dayId: input.dayId,
         name: input.name,
         startedAt: input.startedAt ?? now(),
+        accessoriesTracked: input.accessoriesTracked ? true : undefined,
         planSnapshot: input.planSnapshot?.map((i) => ({ ...i })),
         planGroupsSnapshot: input.planGroupsSnapshot?.map((g) => ({
           ...g,
@@ -184,7 +219,10 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
           groups.groupIdOf(order),
         );
         state.workoutExercises.set(built.exercise.id, built.exercise);
-        for (const set of built.sets) state.workoutSets.set(set.id, set);
+        built.sets.forEach((set, i) => {
+          state.workoutSets.set(set.id, set);
+          linkSet(set.id, e.sets[i]?.accessoryIds);
+        });
       });
       return detail(workout);
     },
@@ -232,7 +270,10 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
         throw new ValidationError('only a workout in progress can be discarded (use softDelete)');
       }
       for (const we of exercisesOf(id)) {
-        for (const s of setsOf(we.id)) state.workoutSets.delete(s.id);
+        for (const s of setsOf(we.id)) {
+          unlinkSet(s.id);
+          state.workoutSets.delete(s.id);
+        }
         state.workoutExercises.delete(we.id);
       }
       for (const g of groupsOf(id)) state.workoutGroups.delete(g.id);
@@ -277,7 +318,10 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
       const created = inputs.map((input, i) => {
         const built = buildWorkoutExercise(workoutId, at + i, input, 'added');
         state.workoutExercises.set(built.exercise.id, built.exercise);
-        for (const set of built.sets) state.workoutSets.set(set.id, set);
+        built.sets.forEach((set, j) => {
+          state.workoutSets.set(set.id, set);
+          linkSet(set.id, input.sets[j]?.accessoryIds);
+        });
         return built.exercise;
       });
       return created.map(exerciseDetail);
@@ -285,7 +329,10 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
 
     async removeWorkoutExercise(id) {
       const we = { ...getWorkoutExercise(id) };
-      for (const s of setsOf(id)) state.workoutSets.delete(s.id);
+      for (const s of setsOf(id)) {
+        unlinkSet(s.id);
+        state.workoutSets.delete(s.id);
+      }
       state.workoutExercises.delete(id);
       renumber(we.workoutId);
       await groupOps.afterItemRemoved(we.workoutId, we);
@@ -333,11 +380,14 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
         completed: false,
       });
       state.workoutSets.set(set.id, set);
-      return { ...set };
+      // S9 §2 "+ Serie": the new set copies the accessories of the previous one.
+      if (last) linkSet(set.id, accessoryIdsOf(last.id));
+      return readSet(set);
     },
 
     async removeSet(setId) {
       const set = getSet(setId);
+      unlinkSet(setId);
       state.workoutSets.delete(setId);
       setsOf(set.workoutExerciseId).forEach((s, i) => {
         s.setIndex = i;
@@ -357,7 +407,25 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
       }
       const next = applyPatch(current, patch);
       state.workoutSets.set(setId, next);
-      return { ...next };
+      return readSet(next);
+    },
+
+    async setSetAccessories(setId, accessoryIds) {
+      const set = getSet(setId);
+      const ids = [...new Set(accessoryIds)];
+      for (const id of ids) {
+        if (!state.accessories.has(id)) throw new NotFoundError('Accessory', id);
+      }
+      unlinkSet(setId);
+      const createdAt = now();
+      for (const accessoryId of ids) {
+        state.workoutSetAccessories.set(accessoryLinkKey(setId, accessoryId), {
+          workoutSetId: setId,
+          accessoryId,
+          createdAt,
+        });
+      }
+      return readSet(set);
     },
 
     async getExerciseHistory(exerciseId, options) {
@@ -377,7 +445,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
           entries.push({
             workout: cloneWorkout(workout),
             workoutExercise: cloneWorkoutExercise(we),
-            sets: setsOf(we.id).map((s) => ({ ...s })),
+            sets: setsOf(we.id).map(readSet),
           });
         }
         if (limit !== undefined && entries.length >= limit) break;
