@@ -15,8 +15,17 @@ import { Icon } from './icons';
 const SIZE = 28;
 const FROM = 0.6;
 
-/** Square (radius 8) selection check for multi-select rows: pops in 0.6 → 1 when selected. */
-export function SelectCheck({ selected }: { selected: boolean }) {
+/**
+ * Square (radius 8) selection check for multi-select rows: pops in 0.6 → 1 when selected.
+ * `tone="bone"` fills it in bone instead of orange (the accessories list in Perfil, design/AC1).
+ */
+export function SelectCheck({
+  selected,
+  tone = 'accent',
+}: {
+  selected: boolean;
+  tone?: 'accent' | 'bone';
+}) {
   const reduced = useReducedMotion();
   const scale = useSharedValue(selected ? 1 : FROM);
   const opacity = useSharedValue(selected ? 1 : 0);
@@ -35,7 +44,7 @@ export function SelectCheck({ selected }: { selected: boolean }) {
   }));
   return (
     <Animated.View style={styles.ring}>
-      <Animated.View style={[styles.fill, animated]}>
+      <Animated.View style={[styles.fill, tone === 'bone' && styles.fillBone, animated]}>
         <Icon name="check" size={16} color="onAccent" strokeWidth={3.2} />
       </Animated.View>
     </Animated.View>
@@ -61,4 +70,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  fillBone: { backgroundColor: colors.textPrimary },
 });

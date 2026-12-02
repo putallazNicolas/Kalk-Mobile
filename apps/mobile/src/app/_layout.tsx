@@ -198,6 +198,10 @@ function App({ repositories }: { repositories: Repositories }) {
           />
           <Stack.Screen name="elegir-dia" options={{ title: 'Elegir día' }} />
           <Stack.Screen
+            name="accesorio/nuevo"
+            options={{ title: 'Crear accesorio', ...sheetOptions }}
+          />
+          <Stack.Screen
             name="entrenando/[workoutId]"
             options={{
               title: 'Entrenando',
