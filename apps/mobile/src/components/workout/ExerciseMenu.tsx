@@ -9,6 +9,8 @@ interface ExerciseMenuProps {
   canMoveDown: boolean;
   onAddSet: () => void;
   onReplace: () => void;
+  /** "Accesorios" (design/S9 ExerciseAccessorySheet); undefined while the switch is off. */
+  onAccessories?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   /** "Agrupar con…" (S8 SS3); undefined when the exercise is already in a group. */
@@ -30,6 +32,7 @@ export function ExerciseMenu({
   canMoveDown,
   onAddSet,
   onReplace,
+  onAccessories,
   onMoveUp,
   onMoveDown,
   onGroupWith,
@@ -40,6 +43,9 @@ export function ExerciseMenu({
   const items: ActionSheetItem[] = [
     { label: 'Agregar serie', icon: 'add', onPress: onAddSet },
     { label: 'Reemplazar ejercicio', icon: 'replace', onPress: onReplace },
+    ...(onAccessories
+      ? [{ label: 'Accesorios', icon: 'tag', onPress: onAccessories } as const]
+      : []),
     ...(canMoveUp ? [{ label: 'Mover arriba', icon: 'up', onPress: onMoveUp } as const] : []),
     ...(canMoveDown ? [{ label: 'Mover abajo', icon: 'down', onPress: onMoveDown } as const] : []),
     ...(onGroupWith && !skipped

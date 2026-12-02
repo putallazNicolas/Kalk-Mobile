@@ -80,6 +80,16 @@ export const type = {
     letterSpacing: 1,
     ...upper,
   },
+  /** AccessoryChip label (design/S9, AC2): Barlow 700, 13.5. */
+  chip: { fontFamily: fonts.bodyBold, fontSize: 13.5, lineHeight: 17 },
+  /** AccessoryMark under ANTERIOR ("STRAPS · CINTURÓN"): 9.5 caps, 0.08 em tracking. */
+  accessoryMark: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 9.5,
+    lineHeight: 12,
+    letterSpacing: 0.76,
+    ...upper,
+  },
   /** Labels of the compact segmented control, 14. */
   segmentM: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
   numD: { fontFamily: fonts.display, fontSize: 28, lineHeight: 28, ...tnum },
@@ -93,6 +103,8 @@ export const type = {
   meterNum: { fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 18, ...tnum },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.bodyBold, fontSize: 16, lineHeight: 22 },
+  /** Rows of a checklist sheet (ExerciseAccessorySheet), 16 semibold. */
+  bodySemiStrong: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 22 },
   bodyM: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20 },
   bodyMSemi: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20 },
   bodyS: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 20 },
@@ -100,14 +112,6 @@ export const type = {
   /** "Deslizá…" hints (design/S9 SwipeHint): 12.5 under the sets, 12 next to a section title. */
   hint: { fontFamily: fonts.bodyRegular, fontSize: 12.5, lineHeight: 17 },
   hintCompact: { fontFamily: fonts.bodyRegular, fontSize: 12, lineHeight: 16 },
-  /** AccessoryMark (design/S9 §3, AC3): 9.5 pt caps, tracking 0.08em. */
-  accessoryMark: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 9.5,
-    lineHeight: 13,
-    letterSpacing: 0.76,
-    ...upper,
-  },
   label: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,

@@ -4,11 +4,13 @@
 
 Aprobado AC-1a · AC-2a · AC-3c · AC-4b · AC-5a (`design/S9`, `AC1`–`AC5`). PRs: #73 (diseño y contratos de Settings),
 #74 (pistas de deslizar), #75 (datos v6: migración, export v6, récords por combinación), #76 (Perfil), #77 (Expo 58.1.1,
-`main` estaba en rojo por expo-doctor), #78 (Resumen, series y filtro de Progreso) y Entrenando (chips, arrastre, hoja
-del ⋯; en curso).
+`main` estaba en rojo por expo-doctor), #78 (Resumen, series y filtro de Progreso) y #79 (Entrenando: chips, arrastre, hoja
+del ⋯, smoke del caso del dueño).
 
 Comparaciones: `docs/verificacion/pistas-deslizar/`, `docs/verificacion/accesorios-perfil/`,
-`docs/verificacion/accesorios-resultados/` y `docs/verificacion/accesorios-entrenar/`.
+`docs/verificacion/accesorios-resultados/` y `docs/verificacion/accesorios-entrenar/`. Smoke (activar en Perfil,
+straps y muñequeras, jalón con straps en las series 1 y 2 y sin en la 3, Resumen, filtro de Progreso, apagar sin dejar
+rastro): pasa en jest (`accessoriesSmoke.test.tsx`) y en la vista web (`docs/verificacion/accesorios-smoke/`).
 
 **Para mirar en el iPhone:**
 
@@ -17,6 +19,16 @@ Comparaciones: `docs/verificacion/pistas-deslizar/`, `docs/verificacion/accesori
 2. **Perfil → Accesorios por serie:** la hoja "Crear accesorio" con su grabber y el borde naranja del campo.
 3. **Resumen de un entreno con accesorios:** la marca "STRAPS" bajo la mejor serie y la sección "SERIES".
 4. **Progreso de un ejercicio con series con y sin straps:** el segmentado "Todas · Con straps · Sin straps".
+5. **Entrenando con accesorios:** el tamaño de los chips (34 pt, área de toque de 44), la animación al tocarlos y la
+   háptica; que no se confundan con el ✓ de la serie ni con "Te toca".
+6. **⋯ del ejercicio → "Accesorios":** que la hoja abra bien después de cerrarse el menú (dos modales seguidos en iOS).
+
+Pendiente chico: en la web el chip no expone `aria-checked` (react-native-web no pasa el `accessibilityState` del rol
+switch); en iOS el estado sí llega a VoiceOver.
+
+Subagentes: 3 lanzados, los tres con `model: "sonnet"` (pistas, reusado para Entrenando y el smoke; datos; Perfil,
+reusado para resultados). Ninguno con Opus. Los contratos, la copia del diseño, Expo 58.1.1 (#77) y los merges los hizo
+el orquestador. Un corte por el límite de 5 horas: los agentes se retomaron con `SendMessage`.
 
 ## Verificación contra el diseño y GroupTable a todo el ancho (2026-12-01)
 

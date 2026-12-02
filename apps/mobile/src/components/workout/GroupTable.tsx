@@ -8,7 +8,7 @@ import {
   type WorkoutExerciseDetail,
   type WorkoutSet,
 } from '@gym/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -44,6 +44,8 @@ import { Icon } from '../icons';
 import { PressableScale } from '../PressableScale';
 import { Text } from '../Text';
 import { TimeSetRow } from '../TimeSetRow';
+import type { WorkoutAccessories } from '../../data/useWorkoutAccessories';
+import { AccessoryStrip } from '../accessories/AccessoryStrip';
 import type { SetInput } from './ExerciseBlock';
 
 const CELL = 44;
@@ -108,6 +110,8 @@ interface GroupTableProps {
   onBlurSet: (setId: string) => void;
   registerRef: (key: string, el: TextInputInstance | null) => void;
   onBlockLayout: (y: number) => void;
+  /** Accessories (design/S9): the chips go in the load panel; undefined while the switch is off. */
+  accessories?: WorkoutAccessories;
 }
 
 type CellState = 'done' | 'current' | 'pending';
@@ -139,6 +143,7 @@ export function GroupTable({
   onBlurSet,
   registerRef,
   onBlockLayout,
+  accessories,
 }: GroupTableProps) {
   const [editId, setEditId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -342,6 +347,16 @@ export function GroupTable({
               onToggleComplete(panelSet.id);
             }}
             onUndo={() => onToggleComplete(panelSet.id)}
+            footer={
+              accessories ? (
+                <AccessoryStrip
+                  chips={accessories.chips[panelMember.exercise.exerciseId] ?? []}
+                  selected={panelSet.accessoryIds ?? []}
+                  onToggle={(id, on) => accessories.onToggle(panelSet.id, id, on)}
+                  inPanel
+                />
+              ) : undefined
+            }
           />
         </View>
       ) : null}
@@ -378,6 +393,8 @@ interface LoadPanelProps {
   registerRef: (key: string, el: TextInputInstance | null) => void;
   onCheck: () => void;
   onUndo: () => void;
+  /** Under the inputs (the AccessoryStrip). */
+  footer?: ReactNode;
 }
 
 /** "AHORA · A1 · PRESS BANCA · V2", ant. on the right, and KG / REPS (or TIEMPO ▶) and the ✓. */
@@ -399,6 +416,7 @@ function LoadPanel({
   registerRef,
   onCheck,
   onUndo,
+  footer,
 }: LoadPanelProps) {
   const reduced = useReducedMotion();
   const { exercise, timed } = member;
@@ -557,6 +575,7 @@ function LoadPanel({
           </PressableScale>
         </View>
       )}
+      {footer}
     </View>
   );
 }
@@ -760,11 +779,13 @@ const styles = StyleSheet.create({
   badgeActive: { backgroundColor: colors.accent },
   panel: {
     gap: space.sm,
-    padding: space.sm,
+    // The orange 1.5 pt border (SS2 c, AC2) is half a point wider than the old hairline: the
+    // padding gives it back so the content stays where it was.
+    padding: space.sm - (stroke.regular - stroke.hairline),
     borderRadius: radii.lg,
     backgroundColor: colors.surfaceRaised,
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    borderWidth: stroke.regular,
+    borderColor: colors.accent,
   },
   panelPrev: { flexShrink: 1, maxWidth: '45%' },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

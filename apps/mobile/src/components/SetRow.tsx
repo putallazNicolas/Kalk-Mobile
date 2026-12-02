@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -16,6 +16,7 @@ import { haptics } from '../lib/haptics';
 import { useKeyboardBar } from '../lib/useKeyboardBar';
 import { colors, hit, inputType, motion, radii, space, stroke } from '../theme';
 
+import { AccessoryMark } from './AccessoryMark';
 import { AnimatedCheck } from './icons';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
@@ -54,6 +55,10 @@ interface SetRowProps {
   /** Fired when an input loses focus: persist edited values here. */
   onBlurKg?: () => void;
   onBlurReps?: () => void;
+  /** Accessories of the set, shown under ANTERIOR (design/S9 AccessoryMark). */
+  accessoryNames?: string[];
+  /** Drawn under the numbers, inside the row (the AccessoryStrip of the set in focus). */
+  footer?: ReactNode;
 }
 
 const CHECK_STROKE = 3;
@@ -116,6 +121,8 @@ export function SetRow({
   onSubmitReps,
   onBlurKg,
   onBlurReps,
+  accessoryNames = [],
+  footer,
 }: SetRowProps) {
   const reduced = useReducedMotion();
   // The screen's keyboard bar: kg -> reps -> next set's kg (`onSubmit*`), last one just closes.
@@ -206,121 +213,142 @@ export function SetRow({
   const showAdded = added && !completed;
 
   return (
-    <Animated.View
-      style={[styles.row, { minHeight: isFocus ? hit.rowFocus : hit.row }, rowAnimated]}
-    >
+    <Animated.View style={[styles.box, footer ? styles.boxWithFooter : null, rowAnimated]}>
       <Animated.View pointerEvents="none" style={[styles.frame, frameAnimated]} />
-      <View
-        accessible
-        accessibilityLabel={`Serie ${index}${showAdded ? ', agregada' : ''}`}
-        style={styles.index}
-        {...(onRemove ? deleteAccessibility('Quitar serie', onRemove) : {})}
-      >
-        <Text variant="numM" color={completed ? 'success' : isFocus ? 'accent' : 'textTertiary'}>
-          {index}
-        </Text>
-      </View>
-      <View style={styles.previousWrap}>
-        {previousText !== undefined || !showAdded ? (
-          <Text variant="numS" color={isFocus ? 'textSecondary' : 'textTertiary'} numberOfLines={1}>
-            {previousText ?? '—'}
-          </Text>
-        ) : null}
-        {pr ? <PrBadge /> : null}
-        {showAdded ? (
-          <Text variant="tagSmall" color="textTertiary" numberOfLines={1} style={styles.addedTag}>
-            Agregada
-          </Text>
-        ) : null}
-      </View>
-      <Animated.View style={shakeField === 'kg' ? shakeAnimated : undefined}>
-        <TextInput
-          ref={kgInputRef}
-          style={[
-            ...inputBase,
-            !completed && (kgFocus ? styles.inputActive : styles.inputPending),
-            kgFocus && styles.inputFocused,
-          ]}
-          value={kg}
-          onChangeText={onChangeKg}
-          keyboardType="decimal-pad"
-          placeholder="0"
-          placeholderTextColor={colors.textDisabled}
-          selectionColor={colors.accent}
-          selectTextOnFocus
-          accessibilityLabel={`Kg, serie ${index}`}
-          submitBehavior="submit"
-          onSubmitEditing={onSubmitKg}
-          onFocus={() => {
-            setKgFocus(true);
-            kgBar.onFocus();
-          }}
-          onBlur={() => {
-            setKgFocus(false);
-            kgBar.onBlur();
-            onBlurKg?.();
-          }}
-        />
-      </Animated.View>
-      <Animated.View style={shakeField === 'reps' ? shakeAnimated : undefined}>
-        <TextInput
-          ref={repsInputRef}
-          style={[
-            ...inputBase,
-            styles.inputReps,
-            isTextPlaceholder && reps === '' && styles.inputRepsText,
-            !completed && (repsFocus ? styles.inputActive : styles.inputPending),
-            repsFocus && styles.inputFocused,
-          ]}
-          value={reps}
-          onChangeText={onChangeReps}
-          keyboardType="number-pad"
-          placeholder={repsPlaceholder}
-          placeholderTextColor={colors.textDisabled}
-          selectionColor={colors.accent}
-          selectTextOnFocus
-          accessibilityLabel={`Repeticiones, serie ${index}`}
-          onSubmitEditing={onSubmitReps}
-          onFocus={() => {
-            setRepsFocus(true);
-            repsBar.onFocus();
-          }}
-          onBlur={() => {
-            setRepsFocus(false);
-            repsBar.onBlur();
-            onBlurReps?.();
-          }}
-        />
-      </Animated.View>
-      <Animated.View style={popAnimated}>
-        <PressableScale
-          accessibilityRole="checkbox"
-          accessibilityLabel={`Completar serie ${index}`}
-          accessibilityState={{ checked: completed }}
-          onPress={toggle}
-          scaleTo={1}
-          style={[styles.check, isFocus && styles.checkFocus, completed && styles.checkCompleted]}
+      <View style={[styles.row, { minHeight: isFocus ? hit.rowFocus : hit.row }]}>
+        <View
+          accessible
+          accessibilityLabel={`Serie ${index}${showAdded ? ', agregada' : ''}`}
+          style={styles.index}
+          {...(onRemove ? deleteAccessibility('Quitar serie', onRemove) : {})}
         >
-          <AnimatedCheck
-            progress={draw}
-            strokeWidth={completed ? CHECK_DONE_STROKE : CHECK_STROKE}
-            color={completed ? 'onAccent' : isFocus ? 'accent' : 'textDisabled'}
+          <Text variant="numM" color={completed ? 'success' : isFocus ? 'accent' : 'textTertiary'}>
+            {index}
+          </Text>
+        </View>
+        <View style={styles.previousColumn}>
+          <View style={styles.previousWrap}>
+            {previousText !== undefined || !showAdded ? (
+              <Text
+                variant="numS"
+                color={isFocus ? 'textSecondary' : 'textTertiary'}
+                numberOfLines={1}
+              >
+                {previousText ?? '—'}
+              </Text>
+            ) : null}
+            {pr ? <PrBadge /> : null}
+            {showAdded ? (
+              <Text
+                variant="tagSmall"
+                color="textTertiary"
+                numberOfLines={1}
+                style={styles.addedTag}
+              >
+                Agregada
+              </Text>
+            ) : null}
+          </View>
+          {accessoryNames.length > 0 ? (
+            // The mark may use the gap too: it runs up to the KG box, never over it.
+            <View style={styles.markLane}>
+              <AccessoryMark names={accessoryNames} />
+            </View>
+          ) : null}
+        </View>
+        <Animated.View style={shakeField === 'kg' ? shakeAnimated : undefined}>
+          <TextInput
+            ref={kgInputRef}
+            style={[
+              ...inputBase,
+              !completed && (kgFocus ? styles.inputActive : styles.inputPending),
+              kgFocus && styles.inputFocused,
+            ]}
+            value={kg}
+            onChangeText={onChangeKg}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={colors.textDisabled}
+            selectionColor={colors.accent}
+            selectTextOnFocus
+            accessibilityLabel={`Kg, serie ${index}`}
+            submitBehavior="submit"
+            onSubmitEditing={onSubmitKg}
+            onFocus={() => {
+              setKgFocus(true);
+              kgBar.onFocus();
+            }}
+            onBlur={() => {
+              setKgFocus(false);
+              kgBar.onBlur();
+              onBlurKg?.();
+            }}
           />
-        </PressableScale>
-      </Animated.View>
+        </Animated.View>
+        <Animated.View style={shakeField === 'reps' ? shakeAnimated : undefined}>
+          <TextInput
+            ref={repsInputRef}
+            style={[
+              ...inputBase,
+              styles.inputReps,
+              isTextPlaceholder && reps === '' && styles.inputRepsText,
+              !completed && (repsFocus ? styles.inputActive : styles.inputPending),
+              repsFocus && styles.inputFocused,
+            ]}
+            value={reps}
+            onChangeText={onChangeReps}
+            keyboardType="number-pad"
+            placeholder={repsPlaceholder}
+            placeholderTextColor={colors.textDisabled}
+            selectionColor={colors.accent}
+            selectTextOnFocus
+            accessibilityLabel={`Repeticiones, serie ${index}`}
+            onSubmitEditing={onSubmitReps}
+            onFocus={() => {
+              setRepsFocus(true);
+              repsBar.onFocus();
+            }}
+            onBlur={() => {
+              setRepsFocus(false);
+              repsBar.onBlur();
+              onBlurReps?.();
+            }}
+          />
+        </Animated.View>
+        <Animated.View style={popAnimated}>
+          <PressableScale
+            accessibilityRole="checkbox"
+            accessibilityLabel={`Completar serie ${index}`}
+            accessibilityState={{ checked: completed }}
+            onPress={toggle}
+            scaleTo={1}
+            style={[styles.check, isFocus && styles.checkFocus, completed && styles.checkCompleted]}
+          >
+            <AnimatedCheck
+              progress={draw}
+              strokeWidth={completed ? CHECK_DONE_STROKE : CHECK_STROKE}
+              color={completed ? 'onAccent' : isFocus ? 'accent' : 'textDisabled'}
+            />
+          </PressableScale>
+        </Animated.View>
+      </View>
+      {footer}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  box: {
+    borderRadius: radii.md,
+    borderWidth: stroke.regular,
+    borderColor: colors.transparent,
+  },
+  boxWithFooter: { paddingBottom: space.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.sm,
-    borderRadius: radii.md,
-    borderWidth: stroke.regular,
-    borderColor: colors.transparent,
   },
   frame: {
     position: 'absolute',
@@ -334,7 +362,9 @@ const styles = StyleSheet.create({
   },
   index: { width: 24, alignItems: 'center' },
   addedTag: { flexShrink: 1 },
-  previousWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
+  previousColumn: { flex: 1, minWidth: 0, gap: 2 },
+  markLane: { marginRight: -space.sm },
+  previousWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
   input: {
     ...inputType.numMInput,
     width: 72,

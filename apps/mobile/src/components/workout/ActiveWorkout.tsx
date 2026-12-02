@@ -26,6 +26,8 @@ import {
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useRepositories, useServices } from '../../data/DataProvider';
+import { useWorkoutAccessories } from '../../data/useWorkoutAccessories';
+import { ExerciseAccessorySheet } from '../accessories/ExerciseAccessorySheet';
 import { attempt } from '../../lib/errors';
 import { inputToKg, inputToReps, weightToInput } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
@@ -264,6 +266,13 @@ export function ActiveWorkout({
     queue.current = run.catch(() => undefined);
     return run;
   }
+  const accessories = useWorkoutAccessories(workout, {
+    current: () => workoutRef.current,
+    mutate: mutateWorkout,
+    enqueue,
+  });
+  /** The exercise whose ExerciseAccessorySheet is open (catalog id + name). */
+  const [accessorySheet, setAccessorySheet] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(
     () => () => {
@@ -1090,6 +1099,7 @@ export function ActiveWorkout({
           onBlurSet={persist}
           registerRef={registerRef}
           onBlockLayout={layoutY}
+          accessories={accessories}
         />
       );
     else if (done)
@@ -1164,6 +1174,7 @@ export function ActiveWorkout({
         registerRef={registerRef}
         focusKey={focusKey}
         onBlockLayout={(y) => blockY.current.set(e.id, y)}
+        accessories={accessories}
       />
     );
   }
@@ -1371,6 +1382,15 @@ export function ActiveWorkout({
           canMoveDown={menuPosition >= 0 && menuPosition < movable.length - 1}
           onAddSet={() => void addSet(menuExercise)}
           onReplace={() => void replaceExercise(menuExercise)}
+          onAccessories={
+            accessories
+              ? () =>
+                  setAccessorySheet({
+                    id: menuExercise.exerciseId,
+                    name: names[menuExercise.exerciseId] ?? 'Ejercicio',
+                  })
+              : undefined
+          }
           onMoveUp={() => moveExercise(menuExercise, -1)}
           onMoveDown={() => moveExercise(menuExercise, 1)}
           onGroupWith={
@@ -1381,6 +1401,15 @@ export function ActiveWorkout({
           onToggleSkip={() => void toggleSkip(menuExercise)}
           onRemove={() => void removeExercise(menuExercise)}
           onClose={() => setMenuId(null)}
+        />
+      ) : null}
+      {accessories && accessorySheet ? (
+        <ExerciseAccessorySheet
+          visible
+          exerciseId={accessorySheet.id}
+          exerciseName={accessorySheet.name}
+          onSaved={() => accessories.reload(accessorySheet.id)}
+          onClose={() => setAccessorySheet(null)}
         />
       ) : null}
       <TimeKeyboardBar />

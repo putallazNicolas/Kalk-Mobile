@@ -43,6 +43,7 @@ import {
   useRepsBar,
   type SegmentOption,
 } from '../../../components';
+import { AccessoriesRow } from '../../../components/accessories/AccessoriesRow';
 import { useRepositories } from '../../../data/DataProvider';
 import { useFocusAsync } from '../../../data/useFocusAsync';
 import { usePlannedSaver } from '../../../data/usePlannedSaver';
@@ -517,6 +518,8 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
             <Icon name="chevron" size={20} color="textSecondary" strokeWidth={2.4} />
           </PressableScale>
         )}
+
+        {exercise ? <AccessoriesRow exerciseId={exercise.id} exerciseName={exercise.name} /> : null}
 
         <View style={styles.notesBlock}>
           <Text variant="label">Notas · opcional</Text>
