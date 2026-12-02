@@ -19,6 +19,7 @@ import { DataProvider } from '../data/DataProvider';
 import { needsWeight } from '../lib/weightRule';
 import { colors } from '../theme';
 
+import { numericFieldsWithReturnKey } from './keyboardCheck';
 import { router, routeParams } from './routerMock';
 
 jest.mock(
@@ -225,6 +226,13 @@ describe('a set goes only with a full swipe or "Quitar"', () => {
     expect(setRows()).toHaveLength(2);
     await wait(REMOVAL_MS * 2);
     expect(await stored(repos, initial)).toHaveLength(2);
+  });
+});
+
+describe('numeric keyboard', () => {
+  it('kg and reps have no returnKeyType: no iOS "Next" over our bar', async () => {
+    await openFlyes();
+    expect(numericFieldsWithReturnKey()).toEqual([]);
   });
 });
 
