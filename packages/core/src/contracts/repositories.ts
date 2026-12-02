@@ -288,7 +288,7 @@ export type WorkoutSetPatch = Patch<
 >;
 
 export type WorkoutPatch = Patch<
-  Pick<Workout, 'finishedAt' | 'notes' | 'name' | 'planChangeDecision'>
+  Pick<Workout, 'finishedAt' | 'notes' | 'name' | 'planChangeDecision' | 'accessoriesTracked'>
 >;
 
 /**

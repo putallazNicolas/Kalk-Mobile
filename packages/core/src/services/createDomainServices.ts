@@ -27,7 +27,6 @@ import {
   type WorkoutDetail,
   type WorkoutExercise,
   type WorkoutListItem,
-  type WorkoutPatch,
   type WorkoutSet,
   type WorkoutSummary,
   type WorkoutSummaryExercise,
@@ -190,11 +189,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
   const startTrackingAccessories = async (workoutId: ID): Promise<WorkoutDetail> => {
     const workout = await requireInProgress(workoutId);
     if (!workout.accessoriesTracked) {
-      // WorkoutPatch does not list accessoriesTracked (contract gap, see docs/DECISIONS.md): the
-      // repositories apply any key of the patch.
-      await repos.workouts.update(workoutId, {
-        accessoriesTracked: true,
-      } as unknown as WorkoutPatch);
+      await repos.workouts.update(workoutId, { accessoriesTracked: true });
     }
     for (const we of workout.exercises) {
       const pending = we.sets.filter((s) => !s.completed && (s.accessoryIds ?? []).length === 0);
