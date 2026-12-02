@@ -100,6 +100,14 @@ export const type = {
   /** "Deslizá…" hints (design/S9 SwipeHint): 12.5 under the sets, 12 next to a section title. */
   hint: { fontFamily: fonts.bodyRegular, fontSize: 12.5, lineHeight: 17 },
   hintCompact: { fontFamily: fonts.bodyRegular, fontSize: 12, lineHeight: 16 },
+  /** AccessoryMark (design/S9 §3, AC3): 9.5 pt caps, tracking 0.08em. */
+  accessoryMark: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 9.5,
+    lineHeight: 13,
+    letterSpacing: 0.76,
+    ...upper,
+  },
   label: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,

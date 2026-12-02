@@ -1,5 +1,23 @@
 # Progreso
 
+## Accesorios por serie y pista de deslizar (2026-12-02)
+
+Aprobado AC-1a · AC-2a · AC-3c · AC-4b · AC-5a (`design/S9`, `AC1`–`AC5`). PRs: #73 (diseño y contratos de Settings),
+#74 (pistas de deslizar), #75 (datos v6: migración, export v6, récords por combinación), #76 (Perfil), #77 (Expo 58.1.1,
+`main` estaba en rojo por expo-doctor), #78 (Resumen, series y filtro de Progreso) y Entrenando (chips, arrastre, hoja
+del ⋯; en curso).
+
+Comparaciones: `docs/verificacion/pistas-deslizar/`, `docs/verificacion/accesorios-perfil/`,
+`docs/verificacion/accesorios-resultados/` y `docs/verificacion/accesorios-entrenar/`.
+
+**Para mirar en el iPhone:**
+
+1. **Entrenando, primera vez:** 1,2 s después de entrar, la primera serie pendiente asoma y muestra el rojo de "Quitar";
+   con Reduce Motion, solo el texto. La pista se va con el primer deslizamiento real o la ✕ (también la de Hoy).
+2. **Perfil → Accesorios por serie:** la hoja "Crear accesorio" con su grabber y el borde naranja del campo.
+3. **Resumen de un entreno con accesorios:** la marca "STRAPS" bajo la mejor serie y la sección "SERIES".
+4. **Progreso de un ejercicio con series con y sin straps:** el segmentado "Todas · Con straps · Sin straps".
+
 ## Verificación contra el diseño y GroupTable a todo el ancho (2026-12-01)
 
 Regla nueva en `CLAUDE.md` → "Verificación contra el diseño": toda pantalla cambiada se compara lado a lado con su
