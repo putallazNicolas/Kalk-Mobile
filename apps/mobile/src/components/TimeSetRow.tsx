@@ -286,7 +286,12 @@ export function TimeSetRow({
               </Text>
             ) : null}
           </View>
-          <AccessoryMark names={accessoryNames} />
+          {accessoryNames.length > 0 ? (
+            // The mark may use the gap too: it runs up to the KG box, never over it.
+            <View style={styles.markLane}>
+              <AccessoryMark names={accessoryNames} />
+            </View>
+          ) : null}
         </View>
         {usesLoad ? (
           <Animated.View style={shakeStyle}>
@@ -392,6 +397,7 @@ const styles = StyleSheet.create({
   runningMain: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   index: { width: 24, alignItems: 'center' },
   previousColumn: { flex: 1, minWidth: 0, gap: 2 },
+  markLane: { marginRight: -space.sm },
   previousWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
   input: {
     ...inputType.numMInput,

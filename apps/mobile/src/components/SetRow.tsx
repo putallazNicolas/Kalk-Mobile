@@ -249,7 +249,12 @@ export function SetRow({
               </Text>
             ) : null}
           </View>
-          <AccessoryMark names={accessoryNames} />
+          {accessoryNames.length > 0 ? (
+            // The mark may use the gap too: it runs up to the KG box, never over it.
+            <View style={styles.markLane}>
+              <AccessoryMark names={accessoryNames} />
+            </View>
+          ) : null}
         </View>
         <Animated.View style={shakeField === 'kg' ? shakeAnimated : undefined}>
           <TextInput
@@ -358,6 +363,7 @@ const styles = StyleSheet.create({
   index: { width: 24, alignItems: 'center' },
   addedTag: { flexShrink: 1 },
   previousColumn: { flex: 1, minWidth: 0, gap: 2 },
+  markLane: { marginRight: -space.sm },
   previousWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
   input: {
     ...inputType.numMInput,

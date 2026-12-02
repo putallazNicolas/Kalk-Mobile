@@ -779,11 +779,13 @@ const styles = StyleSheet.create({
   badgeActive: { backgroundColor: colors.accent },
   panel: {
     gap: space.sm,
-    padding: space.sm,
+    // The orange 1.5 pt border (SS2 c, AC2) is half a point wider than the old hairline: the
+    // padding gives it back so the content stays where it was.
+    padding: space.sm - (stroke.regular - stroke.hairline),
     borderRadius: radii.lg,
     backgroundColor: colors.surfaceRaised,
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    borderWidth: stroke.regular,
+    borderColor: colors.accent,
   },
   panelPrev: { flexShrink: 1, maxWidth: '45%' },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
