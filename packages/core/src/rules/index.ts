@@ -7,6 +7,7 @@ import {
   EXERCISE_NAME_MAX_LENGTH,
   MUSCLE_GROUPS,
   NAME_MAX_LENGTH,
+  DEFAULT_SETTINGS,
   REST_NOTIFICATION_STATES,
   SET_DURATION_MAX_SECONDS,
   TRACKING_TYPES,
@@ -24,6 +25,7 @@ import {
   type PlannedExercise,
   type PlannedExercisePatch,
   type Settings,
+  type SettingsPatch,
   type TrackingType,
   type Workout,
   type WorkoutExercise,
@@ -325,7 +327,44 @@ export function buildWorkoutExercise(
   return { exercise, sets };
 }
 
-export function assertSettingsPatch(patch: Partial<Settings>): void {
+const HINT_KEYS = Object.keys(DEFAULT_SETTINGS.hintsSeen) as (keyof Settings['hintsSeen'])[];
+
+/** DEFAULT_SETTINGS under whatever is stored; `hintsSeen` is merged key by key. */
+export function settingsWithDefaults(stored: Partial<SettingsPatch>): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    hintsSeen: { ...DEFAULT_SETTINGS.hintsSeen, ...stored.hintsSeen },
+  };
+}
+
+/** `current` with `patch` applied (absent keys unchanged; `hintsSeen` merged key by key). */
+export function applySettingsPatch(current: Settings, patch: SettingsPatch): Settings {
+  return {
+    ...current,
+    ...compact(patch),
+    hintsSeen: { ...current.hintsSeen, ...compact(patch.hintsSeen ?? {}) },
+  };
+}
+
+export function assertSettingsPatch(patch: SettingsPatch): void {
+  if (patch.accessoriesEnabled !== undefined && typeof patch.accessoriesEnabled !== 'boolean') {
+    throw new ValidationError('accessoriesEnabled must be a boolean');
+  }
+  if (patch.hintsSeen !== undefined) {
+    const hints: unknown = patch.hintsSeen;
+    if (typeof hints !== 'object' || hints === null || Array.isArray(hints)) {
+      throw new ValidationError('hintsSeen must be an object');
+    }
+    for (const [key, value] of Object.entries(hints)) {
+      if (!HINT_KEYS.includes(key as (typeof HINT_KEYS)[number])) {
+        throw new ValidationError(`unknown hint: ${key}`);
+      }
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new ValidationError(`hintsSeen.${key} must be a boolean`);
+      }
+    }
+  }
   if (
     patch.restNotifications !== undefined &&
     !REST_NOTIFICATION_STATES.includes(patch.restNotifications)

@@ -1,5 +1,5 @@
 import type { SettingsRepo } from '../contracts';
-import { assertSettingsPatch, compact } from '../rules';
+import { applySettingsPatch, assertSettingsPatch } from '../rules';
 import { fullSettings, type MemoryContext } from './state';
 
 export function createSettingsRepo({ state }: MemoryContext): SettingsRepo {
@@ -9,7 +9,7 @@ export function createSettingsRepo({ state }: MemoryContext): SettingsRepo {
     },
     async update(patch) {
       assertSettingsPatch(patch);
-      state.settings = { ...state.settings, ...compact(patch) };
+      state.settings = applySettingsPatch(fullSettings(state.settings), patch);
       return fullSettings(state.settings);
     },
   };

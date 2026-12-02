@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prototipo · accesorios por serie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050505}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+button{font-family:'Barlow',sans-serif;cursor:pointer;color:inherit}
+@keyframes pop{0%{transform:scale(0.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+.pop{animation:pop 200ms cubic-bezier(0.34,1.56,0.64,1)}
+</style>
+</helmet>
+<div style="width:393px;height:852px;box-sizing:border-box;padding-top:58px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;position:relative;overflow:hidden">
+
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 16px 10px">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">ENTRENANDO · FUERZA 4 DÍAS</span>
+      <h1 class="num" style="margin:0;font-size:38px;line-height:0.95;font-weight:800;text-transform:uppercase">Piernas A</h1>
+    </div>
+    <button onClick="{{reset}}" style="height:44px;padding:0 14px;box-sizing:border-box;border-radius:12px;border:1.5px solid #3A3A3F;background:transparent;color:#C9C9CC;font-weight:700;font-size:14px">Reiniciar</button>
+  </div>
+
+  <div style="margin:0 16px 10px;display:flex;align-items:center;gap:8px">
+    <span style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#7C7C82">VER COMO</span>
+    <div style="flex:1;padding:3px;border-radius:10px;background:#141416;border:1px solid #2A2A2E;display:grid;grid-template-columns:repeat(3,1fr);gap:3px">
+      <sc-for list="{{styles}}" as="t" hint-placeholder-count="3">
+        <button onClick="{{t.pick}}" style="height:32px;border:0;border-radius:8px;background:{{t.bg}};color:{{t.fg}};font-size:13px;font-weight:800">{{t.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="margin:0 16px;padding:14px 8px 10px;border-radius:16px;background:#141416;border:1px solid rgba(255,91,31,0.45)">
+    <div style="display:flex;justify-content:space-between;padding:0 6px">
+      <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">EJERCICIO 2 DE 4</span>
+        <h2 class="num" style="margin:0;font-size:27px;line-height:1.02;font-weight:700;text-transform:uppercase">Peso muerto rumano</h2></div>
+      <span class="num" style="align-self:flex-start;padding:3px 10px;border-radius:8px;background:#1C1C1F;border:1px solid #2A2A2E;font-size:21px;font-weight:700">4 × 8-10</span>
+    </div>
+    <div style="padding:2px 6px 10px;font-size:13px;color:#9A9A9F">La última vez: con straps</div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+        <sc-if value="{{r.isDone}}" hint-placeholder-val="{{false}}">
+          <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:8px;align-items:center;height:52px;padding:0 8px;border-radius:10px;background:rgba(61,220,132,0.12)">
+            <span class="num" style="font-size:20px;font-weight:700;color:#3DDC84">{{r.n}}</span>
+            <span style="display:flex;flex-direction:column;gap:2px"><span class="num" style="font-size:22px;font-weight:700">105 × 10</span><span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:#C9C9CC">{{r.mark}}</span></span>
+            <span style="width:44px;height:44px;border-radius:10px;background:#3DDC84;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B0B0C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+          </div>
+        </sc-if>
+        <sc-if value="{{r.isFocus}}" hint-placeholder-val="{{true}}">
+          <div style="border-radius:12px;background:#1C1C1F;box-shadow:inset 0 0 0 1.5px #FF5B1F;padding-bottom:8px">
+            <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:8px;align-items:center;height:56px;padding:0 8px">
+              <span class="num" style="font-size:20px;font-weight:700;color:#FF5B1F">{{r.n}}</span>
+              <span class="num" style="font-size:22px;font-weight:700;color:#5E5E64">105 × 9</span>
+              <button onClick="{{r.check}}" aria-label="Completar serie" style="width:44px;height:44px;box-sizing:border-box;border-radius:10px;border:1.5px solid #FF5B1F;background:rgba(255,91,31,0.10);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5B1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px 2px 40px">
+              <sc-for list="{{r.chips}}" as="c" hint-placeholder-count="2">
+                <button class="{{c.anim}}" onClick="{{c.toggle}}" aria-pressed="{{c.on}}" style="height:34px;padding:0 12px;border-radius:17px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;white-space:nowrap;background:{{c.bg}};color:{{c.fg}};border:{{c.border}}">{{c.mark}}{{c.name}}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{r.isPending}}" hint-placeholder-val="{{false}}">
+          <div style="display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:8px;align-items:center;height:52px;padding:0 8px;border-radius:10px">
+            <span class="num" style="font-size:20px;font-weight:700;color:#7C7C82">{{r.n}}</span>
+            <span style="display:flex;flex-direction:column;gap:2px"><span class="num" style="font-size:22px;font-weight:600;color:#5E5E64">105 × 8</span><span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:#7C7C82">{{r.mark}}</span></span>
+            <span style="width:44px;height:44px;box-sizing:border-box;border-radius:10px;border:1.5px solid #3A3A3F"></span>
+          </div>
+        </sc-if>
+      </sc-for>
+    </div>
+    <sc-if value="{{allDone}}" hint-placeholder-val="{{false}}">
+      <div style="padding:10px 8px 2px;font-size:13px;color:#3DDC84">Listo. Las marcas quedan guardadas en cada serie.</div>
+    </sc-if>
+  </div>
+  <div style="margin:12px 16px 0;font-size:12.5px;line-height:1.5;color:#7C7C82">Probá: apagá «Straps» en la serie 3 y fijate que la 4 también se apaga, pero las hechas no. Prendé «Cinturón» y tocá ✓. Arriba podés comparar los tres tratamientos.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+var ACC = ['Straps', 'Cinturón'];
+function initial() {
+  return [0, 1, 2, 3].map(function (i) { return { done: i < 2, acc: { 'Straps': true, 'Cinturón': false } }; });
+}
+var STY = { a: 'Borde naranja', b: 'Hueso', c: 'Tinta' };
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sets: initial(), style: 'a', popped: '' }; }
+  toggle(si, name) {
+    var sets = this.state.sets.map(function (x) { return { done: x.done, acc: Object.assign({}, x.acc) }; });
+    var v = !sets[si].acc[name];
+    for (var i = si; i < sets.length; i++) { if (!sets[i].done) sets[i].acc[name] = v; }
+    this.setState({ sets: sets, popped: si + name });
+  }
+  check(si) {
+    var sets = this.state.sets.map(function (x) { return { done: x.done, acc: Object.assign({}, x.acc) }; });
+    sets[si].done = true;
+    this.setState({ sets: sets, popped: '' });
+  }
+  renderVals() {
+    var s = this.state, self = this, st = s.style;
+    var focus = s.sets.findIndex(function (x) { return !x.done; });
+    function look(on) {
+      if (st === 'a') return on ? { bg: 'transparent', fg: '#FF5B1F', border: '1.5px solid #FF5B1F', mark: '✓ ' } : { bg: 'transparent', fg: '#7C7C82', border: '1.5px solid #3A3A3F', mark: '' };
+      if (st === 'c') return on ? { bg: 'transparent', fg: '#FF5B1F', border: '1.5px solid transparent', mark: '● ' } : { bg: 'transparent', fg: '#5E5E64', border: '1.5px solid transparent', mark: '○ ' };
+      return on ? { bg: '#F4F4F2', fg: '#0B0B0C', border: '1.5px solid #F4F4F2', mark: '✓ ' } : { bg: 'transparent', fg: '#9A9A9F', border: '1.5px solid #3A3A3F', mark: '' };
+    }
+    return {
+      styles: ['a', 'b', 'c'].map(function (k) {
+        var on = k === st;
+        return { label: '(' + k + ') ' + STY[k], bg: on ? '#F4F4F2' : 'transparent', fg: on ? '#0B0B0C' : '#9A9A9F', pick: function () { self.setState({ style: k }); } };
+      }),
+      rows: s.sets.map(function (x, si) {
+        var used = ACC.filter(function (n) { return x.acc[n]; });
+        return {
+          n: si + 1, isDone: x.done, isFocus: si === focus, isPending: !x.done && si !== focus,
+          mark: used.length ? used.join(' · ').toUpperCase() : '',
+          check: function () { self.check(si); },
+          chips: ACC.map(function (n) {
+            var l = look(!!x.acc[n]);
+            return { name: n, on: String(!!x.acc[n]), bg: l.bg, fg: l.fg, border: l.border, mark: l.mark,
+                     anim: s.popped === si + n ? 'pop' : '', toggle: function () { self.toggle(si, n); } };
+          })
+        };
+      }),
+      allDone: focus === -1,
+      reset: function () { self.setState({ sets: initial(), popped: '' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

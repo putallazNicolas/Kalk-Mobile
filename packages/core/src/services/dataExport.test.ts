@@ -74,6 +74,20 @@ describe.each(BACKENDS)('export/import round-trip on %s', (_name, build) => {
     }
   });
 
+  it("keeps the device's swipe hints and carries accessoriesEnabled (v6)", async () => {
+    const source = await build();
+    const { services } = await populate(source);
+    await source.settings.update({ accessoriesEnabled: true, hintsSeen: { swipeSet: true } });
+    const payload = viaJson(await services.exportAllData());
+    const target = await build();
+    await target.settings.update({ hintsSeen: { swipeWorkout: true } });
+    await createDomainServices(target, { now: clock }).importAllData(payload);
+    expect(await target.settings.get()).toMatchObject({
+      accessoriesEnabled: true,
+      hintsSeen: { swipeSet: false, swipeWorkout: true, swipeTease: false },
+    });
+  });
+
   it('keeps the catalog available when the payload lacks seed rows', async () => {
     const source = await build();
     const { services } = await populate(source);

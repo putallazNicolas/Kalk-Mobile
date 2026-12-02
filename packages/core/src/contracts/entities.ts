@@ -353,15 +353,46 @@ export const REST_NOTIFICATION_STATES = ['unasked', 'on', 'off'] as const;
  */
 export type RestNotificationState = (typeof REST_NOTIFICATION_STATES)[number];
 
+/**
+ * The "deslizá para eliminar" hints (design/S9 §3, AC-5a). Each one goes away for good with the
+ * first real swipe there, or with its ✕.
+ */
+export interface SwipeHintsSeen {
+  /** "Deslizá una serie a la izquierda para quitarla" under the sets in Entrenando. */
+  swipeSet: boolean;
+  /** "Deslizá para eliminar" next to "Últimos entrenamientos" in Hoy. */
+  swipeWorkout: boolean;
+  /** The first pending set peeks once, showing the red "Quitar" (SwipeTease). */
+  swipeTease: boolean;
+}
+
 export interface Settings {
   unit: WeightUnit;
   /** Show the non-blocking rest timer after completing a set (when restSeconds is set). */
   restTimerEnabled: boolean;
   restNotifications: RestNotificationState;
+  /**
+   * v6 (S9): "Accesorios por serie" in Perfil. Off by default; off, accessories are not shown
+   * anywhere (not even in the history), not recorded on new workouts, and nothing is deleted.
+   */
+  accessoriesEnabled: boolean;
+  /**
+   * v6. A patch may carry only some keys: the stored value is merged key by key, so
+   * `update({ hintsSeen: { swipeSet: true } })` never resets the others. Per-device UI state: the
+   * export carries it, but an import keeps the device's own value.
+   */
+  hintsSeen: SwipeHintsSeen;
 }
+
+/** What SettingsRepo.update takes: like Settings, but `hintsSeen` may carry only some keys. */
+export type SettingsPatch = Partial<Omit<Settings, 'hintsSeen'>> & {
+  hintsSeen?: Partial<SwipeHintsSeen>;
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   unit: 'kg',
   restTimerEnabled: true,
   restNotifications: 'unasked',
+  accessoriesEnabled: false,
+  hintsSeen: { swipeSet: false, swipeWorkout: false, swipeTease: false },
 };

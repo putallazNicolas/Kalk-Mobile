@@ -1,4 +1,4 @@
-import { EXPORT_FORMAT, EXPORT_VERSION, type Repositories } from '../contracts';
+import { DEFAULT_SETTINGS, EXPORT_FORMAT, EXPORT_VERSION, type Repositories } from '../contracts';
 import { createInMemoryRepositories } from '../memory';
 import { createSqliteRepositories } from '../sqlite';
 import { createSqlJsDriver } from '../testing/sqlJsDriver';
@@ -175,6 +175,7 @@ describe.each(BACKENDS)('importing a v2 file on %s', (_name, build) => {
       kind: 'routine',
     });
     expect(await repos.settings.get()).toEqual({
+      ...DEFAULT_SETTINGS,
       unit: 'lb',
       restTimerEnabled: false,
       restNotifications: 'unasked',
