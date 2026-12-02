@@ -4,12 +4,14 @@
 
 Regla nueva en `CLAUDE.md` → "Verificación contra el diseño": toda pantalla cambiada se compara lado a lado con su
 artboard (`tools/design-compare/`) antes de mergear, y la vista web simula los insets de un iPhone (59 arriba, 34 abajo).
-Tres ramas, en este orden: `chore/regla-diseno` (regla, herramienta, insets) → `fix/verificacion-pantallas` →
-`fix/grouptable-ancho`.
+Cuatro ramas, en este orden: `chore/regla-diseno` (regla, herramienta, insets) → `fix/teclado-next` →
+`fix/verificacion-pantallas` → `fix/grouptable-ancho`.
 
 - **GroupTable:** la planilla usa todo el ancho de la card; columna de nombres fija de 96 pt con el nombre completo a 2
   líneas; vueltas con `flex: 1` y mínimo de 52 pt; scroll horizontal con 6+ vueltas, con la vuelta en curso a la vista;
   celdas por tiempo en "0:45"; "KG"/"REPS" dentro de cada caja del panel de carga.
+- **Teclado numérico:** sin el "Next" flotante de iOS encima de nuestra barra (los kg tenían `returnKeyType`); el
+  build propio declara español como idioma de la app.
 - **Pantallas tocadas hace poco:** Armar día con grupo, GroupSheet, GroupDoneRow, QuickAddSheet, TimeSetRow y Rutinas
   (no más "Se borran sus 0 días").
 
@@ -32,12 +34,13 @@ Comparaciones (imagen y lista de diferencias, error o justificada):
 6. **Háptica** al tildar y al agregar un reciente; barra de progreso de la serie por tiempo.
 7. **Superserie de 3 vueltas** a todo el ancho y **una de 6**: scroll con la columna de nombres quieta y la vuelta en
    curso a la vista; "DESCANSO · ENTRE VUELTAS" en un renglón.
+8. **Entrenando → tocá KG:** arriba del teclado solo está "Listo / Siguiente", sin el botón flotante "Next".
 
 En la web las hojas se ven a pantalla completa: es normal, en el iPhone son hojas.
 
 Subagentes: 2 lanzados, los dos con `model: "sonnet"` (GroupTable, reusado una vez con `SendMessage` para la ronda de
-correcciones; pantallas, sin ronda). Ninguno con Opus. La regla, la herramienta, los insets y el arreglo de "0 días" los
-hizo el orquestador.
+correcciones; pantallas, sin ronda). Ninguno con Opus. La regla, la herramienta, los insets, el teclado y el arreglo de "0 días"
+los hizo el orquestador.
 
 ## Auditoría de UI: padding, safe areas y headers (2026-11-30)
 
