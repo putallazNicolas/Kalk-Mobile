@@ -14,6 +14,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 
 import {
+  AccessoryMark,
   Button,
   EditableTitle,
   EmptyState,
@@ -27,6 +28,7 @@ import { GroupBadge } from '../../components/GroupBadge';
 import { PlanChangesCard } from '../../components/summary/PlanChangesCard';
 import { RecordLights } from '../../components/summary/RecordLights';
 import { useRepositories, useServices } from '../../data/DataProvider';
+import { useAccessoryNames } from '../../data/useAccessoryNames';
 import { useAsync } from '../../data/useAsync';
 import { useSettings } from '../../data/useSettings';
 import { deleteFinishedWorkout } from '../../lib/deleteWorkout';
@@ -98,6 +100,8 @@ interface PrRow {
   exerciseName: string;
   record: PersonalRecord;
   bestSet?: { weightKg: number; reps: number };
+  /** AC-4b: the accessories of a combination record ("el mejor con straps"); [] otherwise. */
+  accessories: string[];
 }
 
 type SummaryData = WorkoutSummary & {
@@ -105,6 +109,8 @@ type SummaryData = WorkoutSummary & {
   heaviest: Map<string, { weightKg: number; reps: number }>;
   /** What the workout changed in its routine day (the "Actualizar <día>" card). */
   plan: PlanChanges;
+  /** The workout with its sets (and their accessoryIds), for the per-set detail (design/AC3). */
+  detail: WorkoutDetail | null;
 };
 
 function heaviestSets(detail: WorkoutDetail | null): SummaryData['heaviest'] {
@@ -120,18 +126,31 @@ function heaviestSets(detail: WorkoutDetail | null): SummaryData['heaviest'] {
   return out;
 }
 
-/** One row per exercise: the e1RM record when there is one, else the weight record. */
-function prRows(summary: SummaryData): PrRow[] {
+/** Absolute records first, then e1RM over weight (a combination record only when alone). */
+function prRank(pr: PersonalRecord): number {
+  return (pr.accessoryIds === undefined ? 0 : 2) + (pr.type === 'weight' ? 1 : 0);
+}
+
+/**
+ * One row per exercise: the e1RM record when there is one, else the weight record. Records by
+ * combination of accessories (AC-4b) count like the absolute ones, unless accessories are off.
+ */
+function prRows(
+  summary: SummaryData,
+  accessoriesOn: boolean,
+  namesOf: (ids: readonly string[] | undefined) => string[],
+): PrRow[] {
   const byExercise = new Map<string, PersonalRecord>();
   for (const pr of summary.personalRecords) {
+    if (pr.accessoryIds !== undefined && !accessoriesOn) continue;
     const current = byExercise.get(pr.exerciseId);
-    if (!current || (pr.type === 'e1rm' && current.type !== 'e1rm'))
-      byExercise.set(pr.exerciseId, pr);
+    if (!current || prRank(pr) < prRank(current)) byExercise.set(pr.exerciseId, pr);
   }
   return [...byExercise.values()].map((record) => ({
     exerciseId: record.exerciseId,
     exerciseName: record.exerciseName,
     record,
+    accessories: namesOf(record.accessoryIds),
     // A weight record shows the set that set it; an e1RM record, the best set by e1RM.
     bestSet:
       record.type === 'weight'
@@ -149,6 +168,7 @@ function PrRowView({ row, index, unit }: { row: PrRow; index: number; unit: Weig
         <Text variant="bodyMSemi" numberOfLines={2}>
           {row.exerciseName}
         </Text>
+        <AccessoryMark names={row.accessories} />
         <View style={styles.inlineRow}>
           <Text variant="caption">{record.type === 'e1rm' ? 'e1RM' : 'Peso'}</Text>
           <Text variant="numS" color="textPrimary">
@@ -190,6 +210,7 @@ function TimeRecordRow({ row, index, unit }: { row: PrRow; index: number; unit: 
         <Text variant="bodyMSemi" numberOfLines={2}>
           {row.exerciseName}
         </Text>
+        <AccessoryMark names={row.accessories} />
         <View style={styles.inlineRow}>
           <Text variant="caption">Tiempo</Text>
           <Text variant="numS" color="textPrimary">
@@ -211,6 +232,75 @@ function TimeRecordRow({ row, index, unit }: { row: PrRow; index: number; unit: 
   );
 }
 
+/**
+ * Detail of the workout (design/AC3, phone 2): every completed set with its accessories at the
+ * right, so a forgotten strap shows. Only for workouts that tracked accessories, with them on.
+ */
+function SetsWithAccessories({
+  detail,
+  exerciseNames,
+  prSets,
+  namesOf,
+  show,
+  unit,
+}: {
+  detail: WorkoutDetail | null;
+  /** By workoutExerciseId. */
+  exerciseNames: Map<string, string>;
+  /** The set behind each exercise's new record, by exerciseId: its first match gets the PR tag. */
+  prSets: Map<string, { weightKg: number; reps: number }>;
+  namesOf: (ids: readonly string[] | undefined) => string[];
+  show: boolean;
+  unit: WeightUnit;
+}) {
+  if (!show || !detail) return null;
+  const exercises = detail.exercises
+    .map((e) => ({ e, sets: e.sets.filter((s) => s.completed) }))
+    .filter((x) => x.sets.length > 0);
+  if (!exercises.some((x) => x.sets.some((s) => (s.accessoryIds?.length ?? 0) > 0))) return null;
+  return (
+    <View style={styles.best} accessibilityLabel="Series con accesorios">
+      <Text variant="label" style={styles.sectionLabel}>
+        Series
+      </Text>
+      {exercises.map(({ e, sets }) => {
+        const pr = prSets.get(e.exerciseId);
+        const prSetId = pr
+          ? sets.find((s) => s.weightKg === pr.weightKg && s.reps === pr.reps)?.id
+          : undefined;
+        return (
+          <View key={e.id} style={styles.setsCard}>
+            <Text variant="rowName" numberOfLines={2} style={styles.setsTitle}>
+              {exerciseNames.get(e.id) ?? 'Ejercicio'}
+            </Text>
+            {sets.map((s, i) => (
+              <View key={s.id} style={styles.setRow}>
+                <Text variant="numS" color="textTertiary" style={styles.setIndex}>
+                  {i + 1}
+                </Text>
+                <View style={[styles.flex, styles.nameCell]}>
+                  <Text variant="numMd" numberOfLines={1}>
+                    {s.durationSeconds !== undefined
+                      ? formatTimeSet(
+                          { durationSeconds: s.durationSeconds, weightKg: s.weightKg ?? 0 },
+                          unit,
+                        )
+                      : `${formatNumber(kgToUnit(s.weightKg ?? 0, unit))} × ${s.reps ?? 0}`}
+                  </Text>
+                  {s.id === prSetId ? <PrTag /> : null}
+                </View>
+                <View style={styles.setMarks}>
+                  <AccessoryMark names={namesOf(s.accessoryIds)} />
+                </View>
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function PrTag() {
   return (
     <View style={styles.prTag} accessibilityLabel="Récord personal">
@@ -227,13 +317,14 @@ export default function SummaryScreen() {
   const services = useServices();
   const router = useRouter();
   const settings = useSettings();
+  const accessories = useAccessoryNames();
   const { data, loading, error, reload } = useAsync(async (): Promise<SummaryData> => {
     const [summary, detail, plan] = await Promise.all([
       services.getWorkoutSummary(workoutId),
       repos.workouts.getById(workoutId),
       services.getPlanChanges(workoutId),
     ]);
-    return { ...summary, heaviest: heaviestSets(detail), plan };
+    return { ...summary, heaviest: heaviestSets(detail), plan, detail };
   }, [workoutId]);
   const [notes, setNotes] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
@@ -260,7 +351,7 @@ export default function SummaryScreen() {
 
   const unit = settings.unit;
   const noteValue = notes ?? data.workout.notes ?? '';
-  const rows = prRows(data);
+  const rows = prRows(data, accessories.enabled, accessories.namesOf);
   const prIds = new Set(rows.map((r) => r.exerciseId));
   const groupById = new Map((data.groups ?? []).map((g) => [g.groupId, g]));
   const started = new Date(data.workout.startedAt);
@@ -439,17 +530,20 @@ export default function SummaryScreen() {
                     </View>
                   ) : null}
                   <View style={[styles.tableRow, !last && styles.tableRowBorder]}>
-                    <View style={[styles.flex, styles.nameCell]}>
-                      {group && e.groupLabel ? <GroupBadge label={e.groupLabel} /> : null}
-                      <Text
-                        variant="bodyM"
-                        color={e.skipped ? 'textSecondary' : 'textPrimary'}
-                        numberOfLines={2}
-                        style={styles.shrink}
-                      >
-                        {e.exerciseName}
-                      </Text>
-                      {prIds.has(e.exerciseId) ? <PrTag /> : null}
+                    <View style={[styles.flex, styles.nameColumn]}>
+                      <View style={styles.nameCell}>
+                        {group && e.groupLabel ? <GroupBadge label={e.groupLabel} /> : null}
+                        <Text
+                          variant="bodyM"
+                          color={e.skipped ? 'textSecondary' : 'textPrimary'}
+                          numberOfLines={2}
+                          style={styles.shrink}
+                        >
+                          {e.exerciseName}
+                        </Text>
+                        {prIds.has(e.exerciseId) ? <PrTag /> : null}
+                      </View>
+                      <AccessoryMark names={accessories.namesOf(e.bestSetAccessoryIds)} />
                     </View>
                     <Text
                       variant="numMd"
@@ -474,6 +568,17 @@ export default function SummaryScreen() {
             })}
           </View>
         </View>
+
+        <SetsWithAccessories
+          detail={data.detail}
+          exerciseNames={new Map(data.exercises.map((e) => [e.workoutExerciseId, e.exerciseName]))}
+          prSets={
+            new Map(rows.flatMap((r) => (r.bestSet ? [[r.exerciseId, r.bestSet] as const] : [])))
+          }
+          namesOf={accessories.namesOf}
+          show={accessories.enabled && data.workout.accessoriesTracked === true}
+          unit={unit}
+        />
 
         <View style={styles.notes}>
           <TextField
@@ -573,7 +678,26 @@ const styles = StyleSheet.create({
   },
   groupHead: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xs },
   tableRowBorder: { borderBottomWidth: stroke.hairline, borderBottomColor: colors.divider },
+  nameColumn: { gap: 3, paddingVertical: space.xs + 2 },
   nameCell: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  setsCard: {
+    paddingTop: space.md,
+    paddingHorizontal: space.md,
+    paddingBottom: space.sm,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    gap: 2,
+  },
+  setsTitle: { paddingHorizontal: space.xs, paddingBottom: space.xs },
+  setRow: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md - 2,
+    paddingHorizontal: space.xs,
+  },
+  setIndex: { width: 24 },
+  setMarks: { alignItems: 'flex-end' },
   colSet: { width: 88, textAlign: 'right' },
   colE1rm: { width: 64, textAlign: 'right' },
   notes: { paddingTop: space.xs },

@@ -1,4 +1,4 @@
-import { formatDurationLabel, type Exercise } from '@gym/core';
+import { formatDurationLabel, type AccessoryFilter, type Exercise } from '@gym/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +14,7 @@ import {
   PressableScale,
   ScreenContainer,
   ScreenHeader,
+  Chip,
   SegmentedControl,
   SheetGrabber,
   Text,
@@ -59,7 +60,7 @@ export default function ProgresoScreen() {
   const repos = useRepositories();
   const services = useServices();
   const router = useRouter();
-  const unit = useSettings().unit;
+  const { unit, accessoriesEnabled } = useSettings();
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   const [pickedRange, setPickedRange] = useState<RangeKey | undefined>(undefined);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -93,9 +94,31 @@ export default function ProgresoScreen() {
   const selected: Exercise | undefined =
     base.data?.ordered.find((e) => e.id === pickedId) ?? base.data?.ordered[0];
 
+  // AC-4b: "Todas · Con X · Sin X", only for accessories used in some sets and not in others.
+  const filters = useAsync(
+    () =>
+      selected && accessoriesEnabled
+        ? services.getAccessoryFilters(selected.id)
+        : Promise.resolve([]),
+    [selected?.id, base.data, accessoriesEnabled],
+  );
+  const [picked, setPicked] = useState<PickedFilter | undefined>(undefined);
+  const filterOptions = filters.data ?? [];
+  const filterAccessory =
+    filterOptions.find((a) => a.id === picked?.accessoryId) ?? filterOptions[0];
+  const filterMode: FilterMode =
+    picked && filterAccessory && picked.accessoryId === filterAccessory.id ? picked.mode : 'all';
+  const filter: AccessoryFilter | undefined =
+    filterAccessory && filterMode !== 'all'
+      ? { accessoryId: filterAccessory.id, with: filterMode === 'with' }
+      : undefined;
+
   const progress = useAsync(
-    () => (selected ? services.getExerciseProgress(selected.id) : Promise.resolve([])),
-    [selected?.id, base.data],
+    () =>
+      selected
+        ? services.getExerciseProgress(selected.id, filter ? { filter } : undefined)
+        : Promise.resolve([]),
+    [selected?.id, base.data, filter?.accessoryId, filter?.with],
   );
 
   const isTime = selected?.trackingType === 'time';
@@ -153,6 +176,34 @@ export default function ProgresoScreen() {
             </View>
             <Icon name="chevronDown" size={22} color="accent" strokeWidth={2.4} />
           </PressableScale>
+        ) : null}
+
+        {filterAccessory ? (
+          <View style={styles.accessoryFilter}>
+            {filterOptions.length > 1 ? (
+              <View style={styles.accessoryChips} accessibilityRole="radiogroup">
+                {filterOptions.map((a) => (
+                  <Chip
+                    key={a.id}
+                    label={a.name}
+                    selected={a.id === filterAccessory.id}
+                    onPress={() => setPicked({ accessoryId: a.id, mode: filterMode })}
+                  />
+                ))}
+              </View>
+            ) : null}
+            <SegmentedControl
+              variant="mode"
+              accessibilityLabel={`Filtrar por ${filterAccessory.name}`}
+              options={[
+                { value: 'all', label: 'Todas' },
+                { value: 'with', label: `Con ${lowerName(filterAccessory.name)}` },
+                { value: 'without', label: `Sin ${lowerName(filterAccessory.name)}` },
+              ]}
+              value={filterMode}
+              onChange={(mode) => setPicked({ accessoryId: filterAccessory.id, mode })}
+            />
+          </View>
         ) : null}
 
         {loadingProgress ? (
@@ -265,11 +316,23 @@ export default function ProgresoScreen() {
         onPick={(id) => {
           setPickedId(id);
           setPickedRange(undefined);
+          setPicked(undefined);
           setPickerOpen(false);
         }}
       />
     </ScreenContainer>
   );
+}
+
+type FilterMode = 'all' | 'with' | 'without';
+interface PickedFilter {
+  accessoryId: string;
+  mode: FilterMode;
+}
+
+/** "Straps" -> "straps" for "Con straps" (design/AC3). */
+function lowerName(name: string): string {
+  return name.charAt(0).toLocaleLowerCase('es') + name.slice(1);
 }
 
 function chartPoints(entries: SessionEntry[], unit: 'kg' | 'lb'): ChartPoint[] {
@@ -641,6 +704,8 @@ function ExercisePicker({
 }
 
 const styles = StyleSheet.create({
+  accessoryFilter: { gap: space.sm },
+  accessoryChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm - 2 },
   content: { paddingBottom: space.xxl, gap: space.md },
   center: { textAlign: 'center' },
   selector: {
