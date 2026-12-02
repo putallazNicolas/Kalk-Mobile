@@ -97,6 +97,9 @@ export const type = {
   bodyMSemi: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20 },
   bodyS: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 20 },
   caption: { fontFamily: fonts.bodyRegular, fontSize: 13, lineHeight: 18 },
+  /** "Deslizá…" hints (design/S9 SwipeHint): 12.5 under the sets, 12 next to a section title. */
+  hint: { fontFamily: fonts.bodyRegular, fontSize: 12.5, lineHeight: 17 },
+  hintCompact: { fontFamily: fonts.bodyRegular, fontSize: 12, lineHeight: 16 },
   label: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,
