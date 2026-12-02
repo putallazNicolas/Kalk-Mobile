@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -42,7 +42,59 @@ const HANDLE_HEIGHT = 5;
  * Bottom sheet of actions (design/S6 §2, F1 1A): a label on top and 52 pt rows with an icon.
  * The destructive action goes last, in danger, under a rule.
  */
-export function ActionSheet(props: ActionSheetProps) {
+export function ActionSheet({ visible, label, items, note, onClose }: ActionSheetProps) {
+  return (
+    <SheetFrame visible={visible} label={label} onClose={onClose}>
+      {items.map((item) => {
+        const tint = item.destructive ? 'danger' : 'textPrimary';
+        return (
+          <Pressable
+            key={item.label}
+            accessibilityRole="button"
+            accessibilityLabel={item.detail ? `${item.label}, ${item.detail}` : item.label}
+            style={({ pressed }) => [
+              styles.row,
+              item.destructive && styles.rowDestructive,
+              pressed && styles.rowPressed,
+            ]}
+            onPress={() => {
+              onClose();
+              item.onPress();
+            }}
+          >
+            <Icon name={item.icon} size={20} color={tint} strokeWidth={2.2} />
+            <Text variant="bodyStrong" color={tint} numberOfLines={2} style={styles.rowLabel}>
+              {item.label}
+            </Text>
+            {item.detail ? (
+              <Text variant="caption" color="textTertiary">
+                {item.detail}
+              </Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+      {note ? (
+        <Text variant="caption" color="textTertiary" style={styles.note}>
+          {note}
+        </Text>
+      ) : null}
+    </SheetFrame>
+  );
+}
+
+interface SheetFrameProps {
+  visible: boolean;
+  /** Small uppercase line on top. */
+  label: string;
+  /** Quiet text at the right of the label ("2 de 3"). */
+  labelRight?: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+/** The bottom sheet of the ActionSheet (scrim, handle, label, scrolling body), for other sheets. */
+export function SheetFrame(props: SheetFrameProps) {
   // A Modal is a new native window: it needs its own provider to measure the bottom inset.
   return (
     <Modal visible={props.visible} transparent animationType="none" onRequestClose={props.onClose}>
@@ -53,7 +105,7 @@ export function ActionSheet(props: ActionSheetProps) {
   );
 }
 
-function SheetBody({ visible, label, items, note, onClose }: ActionSheetProps) {
+function SheetBody({ visible, label, labelRight, onClose, children }: SheetFrameProps) {
   const { height: windowHeight } = useWindowDimensions();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -91,44 +143,18 @@ function SheetBody({ visible, label, items, note, onClose }: ActionSheetProps) {
         accessibilityViewIsModal
       >
         <View style={styles.handle} />
-        <Text variant="label" style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false} style={styles.rows}>
-          {items.map((item) => {
-            const tint = item.destructive ? 'danger' : 'textPrimary';
-            return (
-              <Pressable
-                key={item.label}
-                accessibilityRole="button"
-                accessibilityLabel={item.detail ? `${item.label}, ${item.detail}` : item.label}
-                style={({ pressed }) => [
-                  styles.row,
-                  item.destructive && styles.rowDestructive,
-                  pressed && styles.rowPressed,
-                ]}
-                onPress={() => {
-                  onClose();
-                  item.onPress();
-                }}
-              >
-                <Icon name={item.icon} size={20} color={tint} strokeWidth={2.2} />
-                <Text variant="bodyStrong" color={tint} numberOfLines={2} style={styles.rowLabel}>
-                  {item.label}
-                </Text>
-                {item.detail ? (
-                  <Text variant="caption" color="textTertiary">
-                    {item.detail}
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-          {note ? (
-            <Text variant="caption" color="textTertiary" style={styles.note}>
-              {note}
+        <View style={styles.labelRow}>
+          <Text variant="label" style={styles.labelText} numberOfLines={1}>
+            {label}
+          </Text>
+          {labelRight ? (
+            <Text variant="aboutVersion" color="textBody">
+              {labelRight}
             </Text>
           ) : null}
+        </View>
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} style={styles.rows}>
+          {children}
         </ScrollView>
       </Animated.View>
     </View>
@@ -154,7 +180,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.xs + 1,
     backgroundColor: colors.borderStrong,
   },
-  label: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.sm,
+  },
+  labelText: { flex: 1 },
   row: {
     minHeight: hit.row,
     flexDirection: 'row',

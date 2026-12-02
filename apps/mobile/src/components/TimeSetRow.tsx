@@ -1,5 +1,5 @@
 import { formatDurationLabel } from '@gym/core';
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -14,6 +14,7 @@ import { haptics } from '../lib/haptics';
 import { useNow } from '../lib/useNow';
 import { colors, hit, inputType, radii, space, stroke } from '../theme';
 
+import { AccessoryMark } from './AccessoryMark';
 import { Icon } from './icons';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
@@ -60,6 +61,10 @@ interface TimeSetRowProps {
   /** Open the TIEMPO cell now (asked by the previous set's "Siguiente"). */
   autoEdit?: boolean;
   onEditStarted?: () => void;
+  /** Accessories of the set, shown under ANTERIOR (design/S9 AccessoryMark). */
+  accessoryNames?: string[];
+  /** Drawn under the row, inside it (the AccessoryStrip of the set in focus). */
+  footer?: ReactNode;
 }
 
 /** Elapsed whole seconds and the "target reached" flag of a running stopwatch. */
@@ -191,6 +196,8 @@ export function TimeSetRow({
   onNextTime,
   autoEdit = false,
   onEditStarted,
+  accessoryNames = [],
+  footer,
 }: TimeSetRowProps) {
   const reduced = useReducedMotion();
   const [editing, setEditing] = useState(false);
@@ -240,6 +247,7 @@ export function TimeSetRow({
           kgInputRef={kgInputRef}
           onFinish={onFinish}
         />
+        {footer}
       </View>
     );
   }
@@ -248,106 +256,111 @@ export function TimeSetRow({
     <View
       style={[
         styles.row,
-        styles.rowFlat,
-        { minHeight: focused && !completed ? hit.rowFocus : hit.row },
         completed ? styles.rowDone : focused ? styles.rowFocus : null,
+        footer ? styles.rowWithFooter : null,
       ]}
     >
-      <View
-        accessible
-        accessibilityLabel={`Serie ${index}${showAdded ? ', agregada' : ''}`}
-        style={styles.index}
-        {...(onRemove ? deleteAccessibility('Quitar serie', onRemove) : {})}
-      >
-        <Text variant="numM" color={completed ? 'success' : focused ? 'accent' : 'textTertiary'}>
-          {index}
-        </Text>
-      </View>
-      <View style={styles.previousWrap}>
-        <Text
-          variant="numS"
-          color={focused && !completed ? 'textSecondary' : 'textTertiary'}
-          numberOfLines={1}
+      <View style={[styles.rowFlat, { minHeight: focused && !completed ? hit.rowFocus : hit.row }]}>
+        <View
+          accessible
+          accessibilityLabel={`Serie ${index}${showAdded ? ', agregada' : ''}`}
+          style={styles.index}
+          {...(onRemove ? deleteAccessibility('Quitar serie', onRemove) : {})}
         >
-          {previousText ?? '—'}
-        </Text>
-        {showAdded ? (
-          <Text variant="tagSmall" color="textTertiary" numberOfLines={1}>
-            Agregada
+          <Text variant="numM" color={completed ? 'success' : focused ? 'accent' : 'textTertiary'}>
+            {index}
           </Text>
+        </View>
+        <View style={styles.previousColumn}>
+          <View style={styles.previousWrap}>
+            <Text
+              variant="numS"
+              color={focused && !completed ? 'textSecondary' : 'textTertiary'}
+              numberOfLines={1}
+            >
+              {previousText ?? '—'}
+            </Text>
+            {showAdded ? (
+              <Text variant="tagSmall" color="textTertiary" numberOfLines={1}>
+                Agregada
+              </Text>
+            ) : null}
+          </View>
+          <AccessoryMark names={accessoryNames} />
+        </View>
+        {usesLoad ? (
+          <Animated.View style={shakeStyle}>
+            <TextInput
+              ref={kgInputRef}
+              style={[
+                styles.input,
+                completed ? null : kgFocus ? styles.inputFocused : styles.inputPending,
+              ]}
+              value={kg}
+              onChangeText={onChangeKg}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor={colors.textDisabled}
+              selectionColor={colors.accent}
+              selectTextOnFocus
+              accessibilityLabel={`Kg, serie ${index}`}
+              onFocus={() => setKgFocus(true)}
+              onBlur={() => {
+                setKgFocus(false);
+                onBlurKg?.();
+              }}
+            />
+          </Animated.View>
         ) : null}
-      </View>
-      {usesLoad ? (
-        <Animated.View style={shakeStyle}>
-          <TextInput
-            ref={kgInputRef}
-            style={[
-              styles.input,
-              completed ? null : kgFocus ? styles.inputFocused : styles.inputPending,
-            ]}
-            value={kg}
-            onChangeText={onChangeKg}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor={colors.textDisabled}
-            selectionColor={colors.accent}
-            selectTextOnFocus
-            accessibilityLabel={`Kg, serie ${index}`}
-            onFocus={() => setKgFocus(true)}
-            onBlur={() => {
-              setKgFocus(false);
-              onBlurKg?.();
+        {editing ? (
+          <TimeInput
+            previousSeconds={shown}
+            accessibilityLabel={`Tiempo, serie ${index}`}
+            onCancel={() => setEditing(false)}
+            onNext={onNextTime}
+            onCommit={(s) => {
+              setEditing(false);
+              onCommitTime(s);
             }}
           />
-        </Animated.View>
-      ) : null}
-      {editing ? (
-        <TimeInput
-          previousSeconds={shown}
-          accessibilityLabel={`Tiempo, serie ${index}`}
-          onCancel={() => setEditing(false)}
-          onNext={onNextTime}
-          onCommit={(s) => {
-            setEditing(false);
-            onCommitTime(s);
-          }}
-        />
-      ) : (
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={`Tiempo, serie ${index}${shown === undefined ? '' : `, ${formatDurationLabel(shown)}`}`}
-          accessibilityHint="Tocá para escribir el tiempo"
-          onPress={() => setEditing(true)}
-          scaleTo={1}
-          style={[styles.input, styles.timeCell, !completed && styles.inputPending]}
-        >
-          <Text
-            variant="numM"
-            color={completed || seconds !== undefined ? 'textPrimary' : 'textDisabled'}
+        ) : (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Tiempo, serie ${index}${shown === undefined ? '' : `, ${formatDurationLabel(shown)}`}`}
+            accessibilityHint="Tocá para escribir el tiempo"
+            onPress={() => setEditing(true)}
+            scaleTo={1}
+            style={[styles.input, styles.timeCell, !completed && styles.inputPending]}
           >
-            {shown === undefined ? '0:00' : formatDurationLabel(shown)}
-          </Text>
+            <Text
+              variant="numM"
+              color={completed || seconds !== undefined ? 'textPrimary' : 'textDisabled'}
+            >
+              {shown === undefined ? '0:00' : formatDurationLabel(shown)}
+            </Text>
+          </PressableScale>
+        )}
+        <PressableScale
+          accessibilityRole={completed ? 'checkbox' : 'button'}
+          accessibilityLabel={completed ? `Serie ${index} completada` : `Empezar serie ${index}`}
+          accessibilityState={completed ? { checked: true } : undefined}
+          onPress={completed ? onUndo : onStart}
+          scaleTo={1}
+          style={[
+            styles.play,
+            focused && !completed && styles.playFocus,
+            completed && styles.playDone,
+          ]}
+        >
+          <Icon
+            name={completed ? 'check' : 'play'}
+            size={completed ? 22 : 20}
+            color={completed ? 'onAccent' : focused ? 'accent' : 'textDisabled'}
+            strokeWidth={completed ? 3.2 : undefined}
+          />
         </PressableScale>
-      )}
-      <PressableScale
-        accessibilityRole={completed ? 'checkbox' : 'button'}
-        accessibilityLabel={completed ? `Serie ${index} completada` : `Empezar serie ${index}`}
-        accessibilityState={completed ? { checked: true } : undefined}
-        onPress={completed ? onUndo : onStart}
-        scaleTo={1}
-        style={[
-          styles.play,
-          focused && !completed && styles.playFocus,
-          completed && styles.playDone,
-        ]}
-      >
-        <Icon
-          name={completed ? 'check' : 'play'}
-          size={completed ? 22 : 20}
-          color={completed ? 'onAccent' : focused ? 'accent' : 'textDisabled'}
-          strokeWidth={completed ? 3.2 : undefined}
-        />
-      </PressableScale>
+      </View>
+      {footer}
     </View>
   );
 }
@@ -367,6 +380,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
   },
   rowFocus: { backgroundColor: colors.surfaceRaised, borderColor: colors.accent },
+  rowWithFooter: { paddingBottom: space.sm },
   rowDone: { backgroundColor: colors.successRow },
   rowRunning: {
     backgroundColor: colors.surfaceRaised,
@@ -377,7 +391,8 @@ const styles = StyleSheet.create({
   runningTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   runningMain: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   index: { width: 24, alignItems: 'center' },
-  previousWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
+  previousColumn: { flex: 1, minWidth: 0, gap: 2 },
+  previousWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
   input: {
     ...inputType.numMInput,
     width: 72,

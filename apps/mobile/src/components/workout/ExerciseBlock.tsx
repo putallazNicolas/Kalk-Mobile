@@ -17,10 +17,13 @@ import Animated, {
   useReducedMotion,
 } from 'react-native-reanimated';
 
+import { accessoryNames } from '../../lib/accessoryNames';
 import { formatClock, formatNumber, kgToUnit } from '../../lib/format';
 import { bestCompletedSet, bestCompletedTimeSet } from '../../lib/workoutStats';
 import { colors, hit, motion, radii, space, stroke } from '../../theme';
 import { useHint } from '../../data/useHint';
+import type { WorkoutAccessories } from '../../data/useWorkoutAccessories';
+import { AccessoryStrip } from '../accessories/AccessoryStrip';
 import { Icon } from '../icons';
 import { InfoTag } from '../InfoTag';
 import { SetRow } from '../SetRow';
@@ -90,6 +93,8 @@ interface ExerciseBlockProps {
   focusKey: (key: string) => void;
   /** Reports the block's y offset inside the scroll content (to scroll the next one into view). */
   onBlockLayout: (y: number) => void;
+  /** Accessories (design/S9); undefined while "Accesorios por serie" is off. */
+  accessories?: WorkoutAccessories;
 }
 
 function previousText(
@@ -144,6 +149,7 @@ export function ExerciseBlock({
   registerRef,
   focusKey,
   onBlockLayout,
+  accessories,
 }: ExerciseBlockProps) {
   const reduced = useReducedMotion();
   const setHint = useHint('swipeSet');
@@ -313,6 +319,18 @@ export function ExerciseBlock({
             const next = sets[i + 1];
             const before = sets[i - 1];
             const isAdded = s.source === 'added';
+            const chips = accessories?.chips[exercise.exerciseId] ?? [];
+            // The set in focus gets the chips; the others show what they use.
+            const strip =
+              accessories && s.id === focusSetId && !s.completed && chips.length > 0 ? (
+                <AccessoryStrip
+                  chips={chips}
+                  selected={s.accessoryIds ?? []}
+                  onToggle={(id, on) => accessories.onToggle(s.id, id, on)}
+                />
+              ) : undefined;
+            const mark =
+              accessories && !strip ? accessoryNames(s.accessoryIds, accessories.names) : [];
             // An added set has no plan of its own: it shows the reps of the set before it.
             const lastReps = before
               ? inputs[before.id]?.reps || (before.reps === undefined ? '' : String(before.reps))
@@ -360,6 +378,8 @@ export function ExerciseBlock({
                         onNextTime={() => onNextTime?.(s.id)}
                         autoEdit={timeEditSetId === s.id}
                         onEditStarted={onTimeEditStarted}
+                        accessoryNames={mark}
+                        footer={strip}
                       />
                     ) : (
                       <SetRow
@@ -388,6 +408,8 @@ export function ExerciseBlock({
                         repsInputRef={(el) => registerRef(`${s.id}:reps`, el)}
                         onSubmitKg={() => focusKey(`${s.id}:reps`)}
                         onSubmitReps={next ? () => focusKey(`${next.id}:kg`) : undefined}
+                        accessoryNames={mark}
+                        footer={strip}
                       />
                     )}
                   </SwipeToDelete>
