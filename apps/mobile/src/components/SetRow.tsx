@@ -249,7 +249,6 @@ export function SetRow({
           selectionColor={colors.accent}
           selectTextOnFocus
           accessibilityLabel={`Kg, serie ${index}`}
-          returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={onSubmitKg}
           onFocus={() => {

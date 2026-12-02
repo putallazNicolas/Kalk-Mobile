@@ -17,6 +17,10 @@
       "config": {
         "usesNonExemptEncryption": false
       },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "es",
+        "CFBundleLocalizations": ["es", "en"]
+      },
       "icon": {
         "light": "./assets/brand/ios/icon-1024.png",
         "dark": "./assets/brand/ios/icon-dark-1024.png",
