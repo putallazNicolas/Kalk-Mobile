@@ -20,14 +20,14 @@ interface RecentExerciseRowProps {
  * The whole row is the button; timed exercises carry the TIEMPO tag.
  */
 export function RecentExerciseRow({ exercise, last, unit, onPress }: RecentExerciseRowProps) {
-  const detail = last
-    ? [formatLastSets(last.sets, unit), formatLastDate(last.date)].filter(Boolean).join(' · ')
-    : MUSCLE_GROUP_LABELS[exercise.muscleGroup];
+  const sets = last ? formatLastSets(last.sets, unit) : '';
+  const date = last ? formatLastDate(last.date) : '';
+  const detail = last ? sets : MUSCLE_GROUP_LABELS[exercise.muscleGroup];
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`Agregar ${exercise.name}`}
-      accessibilityHint={detail}
+      accessibilityHint={[detail, date].filter(Boolean).join(' · ')}
       onPress={onPress}
       style={styles.row}
     >
@@ -38,7 +38,7 @@ export function RecentExerciseRow({ exercise, last, unit, onPress }: RecentExerc
           </Text>
           {exercise.trackingType === 'time' ? (
             <View style={styles.tag}>
-              <Text variant="tagSmall" color="accent">
+              <Text variant="tagSmall" color="textBody">
                 Tiempo
               </Text>
             </View>
@@ -48,6 +48,11 @@ export function RecentExerciseRow({ exercise, last, unit, onPress }: RecentExerc
           {detail}
         </Text>
       </View>
+      {date ? (
+        <Text variant="caption" color="textTertiary" style={styles.date}>
+          {date}
+        </Text>
+      ) : null}
       <View style={styles.plus}>
         <Icon name="add" size={18} color="textPrimary" strokeWidth={2.6} />
       </View>
@@ -62,10 +67,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     paddingVertical: space.sm,
-    paddingLeft: space.lg,
-    paddingRight: space.lg,
-    borderBottomWidth: stroke.hairline,
-    borderBottomColor: colors.divider,
+    paddingLeft: space.md,
+    paddingRight: space.md,
+    marginBottom: space.xs + 2,
+    borderRadius: radii.lg - 2,
+    backgroundColor: colors.surface,
   },
   text: { flex: 1, minWidth: 0, gap: 3 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -75,14 +81,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm - 2,
     borderRadius: radii.sm - 3,
     borderWidth: stroke.hairline,
-    borderColor: colors.accent,
+    borderColor: colors.borderStrong,
   },
+  date: { flexShrink: 0 },
   plus: {
     width: 32,
     height: 32,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.border,
+    borderWidth: stroke.hairline,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
 });

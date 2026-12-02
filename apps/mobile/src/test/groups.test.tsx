@@ -124,9 +124,9 @@ describe('Groups in Armar día', () => {
     const group = await repos.routines.createPlannedGroup(day.id, [planned[0]!.id, planned[1]!.id]);
     routeParams.current = { dayId: day.id, groupId: group.id };
     await renderScreen(repos, <GroupSheet />);
-    await screen.findByText('Entre ejercicios');
-    await fireEvent.press(screen.getByLabelText('Entre ejercicios 0:30'));
-    await fireEvent.press(screen.getByLabelText('Entre vueltas 2:00'));
+    await screen.findByText(/^Entre ejercicios/);
+    await fireEvent.press(screen.getByLabelText(/^Entre ejercicios.* 0:30$/));
+    await fireEvent.press(screen.getByLabelText(/^Entre vueltas.* 2:00$/));
     await settle();
     const stored = (await repos.routines.getDay(day.id))!.groups[0]!;
     expect(stored.restBetweenExercisesSeconds).toBe(30);
@@ -138,7 +138,7 @@ describe('Groups in Armar día', () => {
     const group = await repos.routines.createPlannedGroup(day.id, [planned[0]!.id, planned[1]!.id]);
     routeParams.current = { dayId: day.id, groupId: group.id };
     await renderScreen(repos, <GroupSheet />);
-    await screen.findByText('Entre ejercicios');
+    await screen.findByText(/^Entre ejercicios/);
     await fireEvent.press(screen.getByText('Desagrupar'));
     await settle();
     expect((await repos.routines.getDay(day.id))!.groups).toHaveLength(0);

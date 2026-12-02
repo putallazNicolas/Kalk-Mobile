@@ -60,8 +60,8 @@ export function PlannedGroupBox({
   return (
     <View style={styles.box}>
       <View style={styles.header}>
-        <Icon name="link" size={18} color="accent" strokeWidth={2.2} />
-        <Text variant="label" color="textPrimary" style={styles.title} numberOfLines={1}>
+        <Icon name="link" size={18} color="textBody" strokeWidth={2.2} />
+        <Text variant="label" color="textSecondary" style={styles.title} numberOfLines={1}>
           {title}
         </Text>
         <PressableScale
@@ -91,6 +91,7 @@ export function PlannedGroupBox({
         <View style={styles.arrows}>
           <MoveArrows
             name={title}
+            framed
             canMoveUp={canMoveUp}
             canMoveDown={canMoveDown}
             onMove={onMove}
@@ -131,15 +132,13 @@ const styles = StyleSheet.create({
     gap: space.xs,
     minHeight: hit.min,
     paddingHorizontal: space.sm + 2,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
+    borderRadius: radii.md + 2,
+    backgroundColor: colors.background,
     borderWidth: stroke.hairline,
     borderColor: colors.border,
   },
   more: { width: hit.min, height: hit.min, alignItems: 'center', justifyContent: 'center' },
   body: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
   members: { flex: 1, minWidth: 0, gap: space.sm },
-  arrows: {
-    justifyContent: 'center',
-  },
+  arrows: { justifyContent: 'center' },
 });

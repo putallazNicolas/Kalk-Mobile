@@ -7,13 +7,15 @@ import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
 interface SheetHeaderProps {
-  /** Small uppercase line ("Ejercicio 2 de 5 · Piernas"). */
-  eyebrow: string;
+  /** Small uppercase line ("Ejercicio 2 de 5 · Piernas"); some sheets (G1) have none. */
+  eyebrow?: string;
   /** Large title; omit when the eyebrow plus `subtitle` is enough. */
   title?: string;
   subtitle?: string;
   /** Closes the sheet. Defaults to `router.back()`. */
   onDone?: () => void;
+  /** Replaces "Listo" with another text action ("Varios" in the QuickAddSheet, design/G1). */
+  action?: { label: string; accessibilityLabel?: string; onPress: () => void };
   bordered?: boolean;
 }
 
@@ -39,6 +41,7 @@ export function SheetHeader({
   title,
   subtitle,
   onDone,
+  action,
   bordered = false,
 }: SheetHeaderProps) {
   const router = useRouter();
@@ -47,9 +50,11 @@ export function SheetHeader({
       <SheetGrabber />
       <View style={styles.root}>
         <View style={styles.text}>
-          <Text variant="label" numberOfLines={1}>
-            {eyebrow}
-          </Text>
+          {eyebrow ? (
+            <Text variant="label" numberOfLines={1}>
+              {eyebrow}
+            </Text>
+          ) : null}
           {title ? (
             <Text variant="sheetTitle" numberOfLines={2} accessibilityRole="header">
               {title}
@@ -59,13 +64,17 @@ export function SheetHeader({
         </View>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel="Listo"
-          onPress={onDone ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+          accessibilityLabel={action ? (action.accessibilityLabel ?? action.label) : 'Listo'}
+          onPress={
+            action?.onPress ??
+            onDone ??
+            (() => (router.canGoBack() ? router.back() : router.replace('/')))
+          }
           style={styles.done}
         >
           {/* Bone, not orange: no orange in any header (design/L5, navigation option A). */}
           <Text variant="bodyStrong" color="textPrimary">
-            Listo
+            {action ? action.label : 'Listo'}
           </Text>
         </PressableScale>
       </View>
