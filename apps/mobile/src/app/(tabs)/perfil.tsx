@@ -31,7 +31,8 @@ import { useAsync } from '../../data/useAsync';
 import { useFocusAsync } from '../../data/useFocusAsync';
 import { configVersion } from '../../lib/appVersion';
 import { attempt } from '../../lib/errors';
-import { formatDayMonth, formatMonthYear, formatNumber, kgToUnit } from '../../lib/format';
+import { formatDayMonth, formatMonthYear, formatNumber } from '../../lib/format';
+import { formatSet } from '../../lib/formatSet';
 import { haptics } from '../../lib/haptics';
 import { restNotificationsSupported } from '../../lib/restNotifications';
 import { colors, hit, radii, space, stroke } from '../../theme';
@@ -178,8 +179,7 @@ export default function PerfilScreen() {
     }
   }
 
-  const example =
-    settings.unit === 'kg' ? '140 kg × 5' : `${formatNumber(kgToUnit(140, 'lb'))} lb × 5`;
+  const example = formatSet({ weightKg: 140, reps: 5 }, settings.unit);
 
   return (
     <ScreenContainer>

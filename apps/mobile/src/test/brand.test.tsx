@@ -143,7 +143,7 @@ describe('HoyHeader', () => {
           label: 'Hoy toca',
           title: 'Piernas A',
           support: 'Último entreno hace 3 días',
-          pr: { set: '140 × 5', exercise: 'Sentadilla' },
+          pr: { set: '140 kg × 5', exercise: 'Sentadilla' },
         }}
         week={{ done: 1, planned: 4 }}
       />,
@@ -151,7 +151,7 @@ describe('HoyHeader', () => {
     expect(screen.getByRole('header', { name: 'Piernas A' })).toBeTruthy();
     expect(screen.getByText('Último entreno hace 3 días ·')).toBeTruthy();
     expect(screen.getByText('PR')).toBeTruthy();
-    expect(screen.getByText('140 × 5')).toBeTruthy();
+    expect(screen.getByText('140 kg × 5')).toBeTruthy();
     expect(screen.getByText('en sentadilla')).toBeTruthy();
     expect(screen.getByLabelText('Esta semana: 1 de 4 entrenamientos')).toBeTruthy();
     // The brand is never a button.

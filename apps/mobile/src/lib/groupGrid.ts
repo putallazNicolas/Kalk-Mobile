@@ -5,12 +5,12 @@ export const NAME_COL = 96;
 export const GRID_GAP = 4;
 /** Inset of the grid on each side, so it sits just inside the load panel below it. */
 export const GRID_PAD = 2;
-/** Narrowest round column that still holds "80×8" (S8: 44 pt cells). */
-export const MIN_COL = 44;
+/** Narrowest round column that holds "80kg×8" with the unit small, without shrinking the number (S8 had 44 pt, no unit). */
+export const MIN_COL = 60;
 /** Up to this many rounds fit on the screen; more scroll sideways. */
 export const MAX_FIT = 5;
-/** Round column width when the grid scrolls: wide enough for "100×10" or "1:30" without shrinking. */
-export const SCROLL_COL = 52;
+/** Round column width when the grid scrolls: wide enough for "100kg×10" or "1:30" without shrinking. */
+export const SCROLL_COL = 72;
 
 export interface GridLayout {
   /** More rounds than fit at the minimum width: the columns scroll, the name column stays. */

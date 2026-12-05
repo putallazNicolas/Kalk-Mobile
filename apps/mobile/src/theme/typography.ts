@@ -33,6 +33,8 @@ export const type = {
   numXS: { fontFamily: fonts.displayBold, fontSize: 14, lineHeight: 16, ...tnum },
   /** Chart axis labels (Y and week dates), 12. */
   numAxis: { fontFamily: fonts.displayMedium, fontSize: 12, lineHeight: 14, ...tnum },
+  /** Unit next to the numbers of a GroupTable cell ("20kg×11"): small, the figures keep 17. */
+  cellUnit: { fontFamily: fonts.bodySemi, fontSize: 11, lineHeight: 20 },
   numS: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 20, ...tnum },
   /** "Kalk" next to the version in "Acerca de Kalk" (design/L4). */
   aboutName: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 20 },

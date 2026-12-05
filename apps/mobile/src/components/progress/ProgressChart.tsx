@@ -19,9 +19,10 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 
-import { formatDurationLabel } from '@gym/core';
+import { formatDurationLabel, type WeightUnit } from '@gym/core';
 
-import { formatNumber } from '../../lib/format';
+import { formatNumber, unitToKg } from '../../lib/format';
+import { formatSet } from '../../lib/formatSet';
 import { haptics } from '../../lib/haptics';
 import { niceScale, polylineLength } from '../../lib/progress';
 import { colors, fonts, motion, radii, space, stroke, type } from '../../theme';
@@ -47,7 +48,7 @@ export interface ChartPoint {
 
 interface ProgressChartProps {
   points: ChartPoint[];
-  unit: string;
+  unit: WeightUnit;
   /** Accessible summary of the whole series. */
   summary: string;
   /**
@@ -206,7 +207,9 @@ export function ProgressChart({ points, unit, summary, kind = 'strength' }: Prog
             <View style={styles.readCol}>
               <Text variant="label">MEJOR SERIE</Text>
               <Text variant="numRead">
-                {cur ? `${formatNumber(cur.weight)} × ${cur.reps}` : ''}
+                {cur
+                  ? formatSet({ weightKg: unitToKg(cur.weight, unit), reps: cur.reps }, unit)
+                  : ''}
               </Text>
             </View>
           </>

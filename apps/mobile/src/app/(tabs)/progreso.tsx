@@ -37,6 +37,7 @@ import {
   formatNumber,
   formatShortDate,
   formatWeekdayDayMonth,
+  formatWeight,
   kgToUnit,
 } from '../../lib/format';
 import {
@@ -49,6 +50,7 @@ import {
   type SessionEntry,
   type TimeSessionEntry,
 } from '../../lib/progress';
+import { formatSet } from '../../lib/formatSet';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, hit, radii, space, stroke } from '../../theme';
 
@@ -410,7 +412,7 @@ function historyRows(
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
       detail: day ? `${day} · ${sets}` : sets,
-      bestSet: `${formatNumber(kgToUnit(e.bestSet.weightKg, unit))} × ${e.bestSet.reps}`,
+      bestSet: formatSet(e.bestSet, unit),
       e1rm: formatNumber(kgToUnit(e.point.bestE1rmKg, unit)),
       tag: e.prE1rm ? 'PR' : e.prWeight ? 'PR PESO' : undefined,
     };
@@ -450,7 +452,7 @@ function Stats({ entries, unit }: { entries: SessionEntry[]; unit: 'kg' | 'lb' }
         label="MEJOR PESO"
         value={formatNumber(kgToUnit(best.point.bestWeightKg, unit))}
         unit={unit}
-        sub={`${formatDayMonth(best.point.date)} · × ${best.bestSet.reps}`}
+        sub={`${formatDayMonth(best.point.date)} · ${best.bestSet.reps} reps`}
         divider
       />
       <StatCell
@@ -480,8 +482,8 @@ function TimeStats({ entries, unit }: { entries: TimeSessionEntry[]; unit: 'kg' 
   const before = entries
     .slice(0, bestIndex)
     .reduce((max, e) => Math.max(max, e.best.durationSeconds), 0);
-  const load = formatTimeSet(best.best, unit).split(' · ')[0];
   const hasLoad = best.best.weightKg !== undefined && best.best.weightKg > 0;
+  const load = hasLoad ? formatWeight(best.best.weightKg ?? 0, unit) : '';
   const sub =
     bestIndex === 0
       ? 'Primera sesión'

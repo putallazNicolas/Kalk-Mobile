@@ -4,9 +4,9 @@ import { colors, radii, space } from '../../theme';
 import { KalkWordmark } from '../brand/KalkWordmark';
 import { Text } from '../Text';
 
-/** A personal record of the last 14 days, for the "· PR 140 × 5 en sentadilla" chip. */
+/** A personal record of the last 14 days, for the "· PR 140 kg × 5 en sentadilla" chip. */
 export interface HeadlinePr {
-  /** "140 × 5" (weight already in the user's unit). */
+  /** "140 kg × 5" (formatSet, in the unit of the person). */
   set: string;
   /** Exercise name, shown in lower case after "en". */
   exercise: string;

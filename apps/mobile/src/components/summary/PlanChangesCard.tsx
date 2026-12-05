@@ -118,7 +118,7 @@ export function PlanChangesCard({
             <View style={styles.sign}>
               <Text variant="numMd">{sign}</Text>
             </View>
-            <Text variant="bodyM" style={styles.lineText}>
+            <Text variant="bodyM" style={styles.lineText} testID="plan-text">
               {text}
             </Text>
           </View>

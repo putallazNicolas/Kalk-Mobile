@@ -1,6 +1,7 @@
-import { formatDurationLabel, type PreviousSet, type WeightUnit } from '@gym/core';
+import type { PreviousSet, WeightUnit } from '@gym/core';
 
-import { formatNumber, formatWeekdayShort, kgToUnit } from './format';
+import { formatWeekdayShort, formatWeight } from './format';
+import { formatSet } from './formatSet';
 
 /** "jue 8" (local time): when the exercise was last done. */
 export function formatLastDate(iso: string): string {
@@ -9,19 +10,16 @@ export function formatLastDate(iso: string): string {
 }
 
 /**
- * How the exercise went last time: "3 × 10 · 30 kg" or "3 × 0:45". Equal sets collapse into
- * "n × value"; otherwise "n series" (design/S7 §2, RecentExerciseRow).
+ * How the exercise went last time: "3 series · 30 kg × 10" or "3 series · 0:45". Equal sets show
+ * the set (with its unit); otherwise "n series · 30 kg" with the heaviest (design/S7 §2).
  */
 export function formatLastSets(sets: PreviousSet[], unit: WeightUnit): string {
   if (sets.length === 0) return '';
-  const values = sets.map((s) =>
-    s.durationSeconds !== undefined ? formatDurationLabel(s.durationSeconds) : String(s.reps ?? ''),
-  );
-  const same = values.every((v) => v === values[0]);
-  const head = same ? `${sets.length} × ${values[0]}` : `${sets.length} series`;
+  const texts = sets.map((s) => formatSet(s, unit));
+  const head = seriesLabel(sets.length);
+  if (texts.every((t) => t === texts[0])) return `${head} · ${texts[0]}`;
   const heaviest = Math.max(...sets.map((s) => s.weightKg ?? 0));
-  if (heaviest <= 0) return head;
-  return `${head} · ${formatNumber(kgToUnit(heaviest, unit))} ${unit}`;
+  return heaviest <= 0 ? head : `${head} · ${formatWeight(heaviest, unit)}`;
 }
 
 /** "3 series" / "1 serie". */

@@ -114,7 +114,7 @@ describe('Resumen with accessories (design/AC3)', () => {
     expect(screen.getAllByLabelText('Récord personal').length).toBeGreaterThan(0);
     // Per-set detail: set 1 with both, set 2 with nothing.
     expect(screen.getByLabelText('Series con accesorios')).toBeTruthy();
-    expect(screen.getByText('100 × 8')).toBeTruthy();
+    expect(screen.getByText('100 kg × 8')).toBeTruthy();
   });
 
   it('with the switch off there is no mark, no combination PR and no per-set detail', async () => {
@@ -136,13 +136,13 @@ describe('Progreso filter by accessory (AC-4b)', () => {
     expect(await screen.findByText('Con straps')).toBeTruthy();
     expect(screen.getByText('Sin straps')).toBeTruthy();
     expect(screen.getByText('Todas')).toBeTruthy();
-    expect(screen.getAllByText('110 × 10').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('110 kg × 10').length).toBeGreaterThan(0);
 
     await fireEvent.press(screen.getByText('Con straps'));
     await wait(50);
     // With straps the first session's best is 100 × 10 and 110 × 10 is gone.
-    expect(screen.queryAllByText('110 × 10')).toHaveLength(0);
-    expect(screen.getAllByText('105 × 10').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('110 kg × 10')).toHaveLength(0);
+    expect(screen.getAllByText('105 kg × 10').length).toBeGreaterThan(0);
 
     await fireEvent.press(screen.getByText('Cinturón'));
     await wait(50);
@@ -152,7 +152,7 @@ describe('Progreso filter by accessory (AC-4b)', () => {
   it('with the switch off there is no filter', async () => {
     const { repos } = await history(false);
     await renderWith(repos, <ProgresoScreen />);
-    expect((await screen.findAllByText('110 × 10')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('110 kg × 10')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Con straps')).toBeNull();
     expect(screen.queryByText('Todas')).toBeNull();
   });
