@@ -41,6 +41,7 @@ import {
   formatWeight,
   kgToUnit,
 } from '../../lib/format';
+import { formatSet } from '../../lib/formatSet';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, motion, radii, space, stroke } from '../../theme';
 
@@ -182,11 +183,7 @@ function PrRowView({ row, index, unit }: { row: PrRow; index: number; unit: Weig
         </View>
       </View>
       <View style={styles.prValues}>
-        {bestSet ? (
-          <Text variant="numD">
-            {formatNumber(kgToUnit(bestSet.weightKg, unit))} × {bestSet.reps}
-          </Text>
-        ) : null}
+        {bestSet ? <Text variant="numD">{formatSet(bestSet, unit)}</Text> : null}
         {delta !== undefined && delta > 0 ? (
           <View style={styles.deltaTag}>
             <Text variant="badge" color="onAccent">
@@ -285,7 +282,7 @@ function SetsWithAccessories({
                           { durationSeconds: s.durationSeconds, weightKg: s.weightKg ?? 0 },
                           unit,
                         )
-                      : `${formatNumber(kgToUnit(s.weightKg ?? 0, unit))} × ${s.reps ?? 0}`}
+                      : formatSet({ weightKg: s.weightKg, reps: s.reps ?? 0 }, unit)}
                   </Text>
                   {s.id === prSetId ? <PrTag /> : null}
                 </View>
@@ -554,7 +551,7 @@ export default function SummaryScreen() {
                       {e.bestTimeSet
                         ? formatTimeSet(e.bestTimeSet, unit)
                         : e.bestSet
-                          ? `${formatNumber(kgToUnit(e.bestSet.weightKg, unit))} × ${e.bestSet.reps}`
+                          ? formatSet(e.bestSet, unit)
                           : e.skipped
                             ? 'Saltado'
                             : '—'}
@@ -654,7 +651,7 @@ const styles = StyleSheet.create({
     borderWidth: stroke.hairline,
     borderColor: colors.border,
   },
-  prValues: { alignItems: 'flex-end', gap: 2 },
+  prValues: { alignItems: 'flex-end', gap: 6 },
   deltaTag: {
     paddingHorizontal: space.xs + 3,
     borderRadius: space.xs + 1,
@@ -698,7 +695,7 @@ const styles = StyleSheet.create({
   },
   setIndex: { width: 24 },
   setMarks: { alignItems: 'flex-end' },
-  colSet: { width: 88, textAlign: 'right' },
+  colSet: { width: 112, textAlign: 'right' },
   colE1rm: { width: 64, textAlign: 'right' },
   notes: { paddingTop: space.xs },
   notesInput: {

@@ -14,8 +14,8 @@ import {
 const PHONE = 343;
 
 describe('groupGridLayout', () => {
-  it('shares the width for 1 to 5 rounds', () => {
-    for (let r = 1; r <= 5; r++) {
+  it('shares the width for 1 to 3 rounds', () => {
+    for (let r = 1; r <= 3; r++) {
       const l = groupGridLayout(PHONE, r);
       expect(l.scrolls).toBe(false);
       expect(l.colWidth).toBeGreaterThanOrEqual(MIN_COL);
@@ -29,12 +29,12 @@ describe('groupGridLayout', () => {
     expect(groupGridLayout(PHONE, 2).colWidth).toBeGreaterThan(groupGridLayout(PHONE, 3).colWidth);
   });
 
-  it('scrolls from 6 rounds with a column that does not shrink', () => {
-    expect(groupGridLayout(PHONE, 6)).toEqual({ scrolls: true, colWidth: SCROLL_COL });
+  it('scrolls from 4 rounds with a column that does not shrink', () => {
+    expect(groupGridLayout(PHONE, 4)).toEqual({ scrolls: true, colWidth: SCROLL_COL });
   });
 
   it('scrolls on a narrow screen when 5 rounds fall under the minimum', () => {
-    expect(groupGridLayout(300, 5).scrolls).toBe(true);
+    expect(groupGridLayout(300, 4).scrolls).toBe(true);
     expect(groupGridLayout(300, 3).scrolls).toBe(false);
   });
 

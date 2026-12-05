@@ -104,7 +104,7 @@ describe('the impact box of the delete dialog', () => {
     expect(impact).toBeDefined();
     expect(impact?.heading).toBe('Tenía 1 récord');
     expect(impact?.lead).toMatch(/ vuelve a su récord anterior:$/);
-    expect(impact?.emphasis).toBe('100 × 5');
+    expect(impact?.emphasis).toBe('100 kg × 5');
     expect(impact?.tail).toBe('(e1RM 116,7 kg).');
   });
 
@@ -113,7 +113,7 @@ describe('the impact box of the delete dialog', () => {
     await fx.train([100, 5]);
     const second = await fx.train([105, 5]);
     const impact = buildImpact(await fx.services.getDeletionImpact(second), 'lb');
-    expect(impact?.emphasis).toBe('220,5 × 5');
+    expect(impact?.emphasis).toBe('220,5 lb × 5');
     expect(impact?.tail).toBe('(e1RM 257,2 lb).');
   });
 
@@ -158,7 +158,7 @@ describe('deleting a finished workout from Hoy', () => {
     const box = screen.getByLabelText('Récords que se ven afectados');
     expect(within(box).getByText('Tenía 1 récord')).toBeTruthy();
     expect(within(box).getByText(/vuelve a su récord anterior:/)).toBeTruthy();
-    expect(within(box).getByText(/100 × 5/)).toBeTruthy();
+    expect(within(box).getByText(/100 kg × 5/)).toBeTruthy();
     // Nothing is deleted until the person confirms.
     expect(await fx.repos.workouts.getById(second)).not.toBeNull();
   });

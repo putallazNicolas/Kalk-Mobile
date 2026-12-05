@@ -2,7 +2,8 @@ import type { DeletionImpactRecord, DomainServices, Repositories, WeightUnit } f
 
 import { confirm, showUndoToast, type ConfirmImpact } from '../components';
 import { attempt } from './errors';
-import { formatNumber, formatWeekdayShort, formatWeight, kgToUnit } from './format';
+import { formatWeekdayShort, formatWeight } from './format';
+import { formatSet } from './formatSet';
 import { bumpHistoryVersion } from './historyVersion';
 
 /**
@@ -29,7 +30,7 @@ export function buildImpact(
   return {
     heading: 'Tenía 1 récord',
     lead: `${only.exerciseName} vuelve a su récord anterior:`,
-    emphasis: `${formatNumber(kgToUnit(weightKg, unit))} × ${reps}`,
+    emphasis: formatSet({ weightKg, reps }, unit),
     tail: `(e1RM ${formatWeight(e1rmKg, unit)}).`,
   };
 }

@@ -16,6 +16,7 @@ import { groupShortName, restLabel, restPlanAfter } from '../lib/groupFlow';
 import { restNotificationText } from '../lib/restNotificationText';
 
 import { numericFieldsWithReturnKey } from './keyboardCheck';
+import { expectNoBareSets } from './noBareSets';
 
 jest.mock(
   'expo-router',
@@ -148,11 +149,13 @@ describe('group in Entrenando', () => {
     }
     await wait(450);
     expect(screen.getByText('SUPERSERIE A · 3 VUELTAS')).toBeTruthy();
-    expect(screen.getByText('Press banca 80 × 8 · Sentadilla búlgara 20 × 10')).toBeTruthy();
+    expect(screen.getByText('Press banca 80 kg × 8 · Sentadilla búlgara 20 kg × 10')).toBeTruthy();
 
     // Tapping the row reopens the table.
+    expectNoBareSets();
     await fireEvent.press(screen.getByLabelText(/^SUPERSERIE A · 3 VUELTAS/));
     expect(screen.getByText(/^SUPERSERIE A · VUELTA\s3\sDE\s3$/)).toBeTruthy();
+    expectNoBareSets();
   });
 
   it('opens a done cell in the panel to correct it', async () => {

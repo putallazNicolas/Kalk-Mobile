@@ -29,7 +29,7 @@ export interface ConfirmImpact {
   /** Small uppercase line next to the PR badge ("Tenía 1 récord"). */
   heading: string;
   lead: string;
-  /** Highlighted figure inside the sentence ("135 × 5"). */
+  /** Highlighted figure inside the sentence ("135 kg × 5"). */
   emphasis?: string;
   tail?: string;
 }

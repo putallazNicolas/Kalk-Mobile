@@ -1,6 +1,5 @@
 import {
   executionOrder,
-  formatDurationLabel,
   type ExecutionStep,
   type PreviousPerformance,
   type RestReason,
@@ -10,7 +9,8 @@ import {
   type WorkoutSet,
 } from '@gym/core';
 
-import { formatNumber, kgToUnit } from './format';
+import { inputToKg, inputToReps } from './format';
+import { formatSet, type SetValues } from './formatSet';
 import { DEFAULT_REST_SECONDS } from './rest';
 import type { NextUp } from './restNotificationText';
 import { bestCompletedSet, bestCompletedTimeSet } from './workoutStats';
@@ -115,44 +115,59 @@ export function groupShortName(names: string[]): string {
   return names.map((n) => n.trim()).join(' + ');
 }
 
-/** m:ss for a time, "—" without one. */
-function clockText(seconds: number | undefined): string {
-  return seconds === undefined ? '—' : formatDurationLabel(seconds);
+/** What the person did last time in a set slot (undefined when that slot was not done). */
+export function previousSetValues(
+  previous: PreviousPerformance | null | undefined,
+  setIndex: number,
+  timed: boolean,
+): SetValues | undefined {
+  const s = previous?.sets.find((p) => p.setIndex === setIndex);
+  if (!s) return undefined;
+  if (timed) {
+    return s.durationSeconds === undefined
+      ? undefined
+      : { durationSeconds: s.durationSeconds, weightKg: s.weightKg };
+  }
+  if (s.reps === undefined && s.weightKg === undefined) return undefined;
+  return { weightKg: s.weightKg, reps: s.reps };
 }
 
-/** What the person did last time in a set slot, as the cell of the grid shows it. */
+/** Last time in a set slot, with its unit ("80 kg × 8", "0:45", "12 reps"). */
 export function previousCell(
   previous: PreviousPerformance | null | undefined,
   setIndex: number,
   unit: WeightUnit,
   timed: boolean,
 ): string | undefined {
-  const s = previous?.sets.find((p) => p.setIndex === setIndex);
-  if (!s) return undefined;
-  if (timed) return s.durationSeconds === undefined ? undefined : clockText(s.durationSeconds);
-  if (s.reps === undefined && s.weightKg === undefined) return undefined;
-  const w = s.weightKg === undefined ? undefined : formatNumber(kgToUnit(s.weightKg, unit));
-  return w === undefined ? String(s.reps) : `${w}×${s.reps ?? '—'}`;
+  const values = previousSetValues(previous, setIndex, timed);
+  return values && formatSet(values, unit);
 }
 
-/** The value of a done cell: m:ss for time, "80×8" (or just the reps) otherwise. */
+/** The numbers of a done cell: what is typed in the panel, else what the set saved. */
+export function doneSetValues(
+  set: WorkoutSet,
+  input: { kg: string; reps: string } | undefined,
+  unit: WeightUnit,
+  timed: boolean,
+): SetValues {
+  if (timed) return { durationSeconds: set.durationSeconds, weightKg: set.weightKg };
+  return {
+    weightKg: input?.kg ? inputToKg(input.kg, unit) : set.weightKg,
+    reps: input?.reps ? inputToReps(input.reps) : set.reps,
+  };
+}
+
+/** The value of a done cell as text with its unit: "80 kg × 8", "0:45", "12 reps". */
 export function doneCell(
   set: WorkoutSet,
   input: { kg: string; reps: string } | undefined,
   unit: WeightUnit,
   timed: boolean,
 ): string {
-  if (timed) return clockText(set.durationSeconds);
-  const kg =
-    input?.kg ||
-    (set.weightKg === undefined || set.weightKg <= 0
-      ? ''
-      : formatNumber(kgToUnit(set.weightKg, unit)));
-  const reps = input?.reps || (set.reps === undefined ? '' : String(set.reps));
-  return kg ? `${kg}×${reps || '—'}` : reps || '—';
+  return formatSet(doneSetValues(set, input, unit, timed), unit);
 }
 
-/** Best set of a member, as "80 × 8" or "0:45" (undefined when it has none). */
+/** Best set of a member, as "80 kg × 8" or "0:45" (undefined when it has none). */
 export function bestText(
   exercise: WorkoutExerciseDetail,
   unit: WeightUnit,
@@ -160,11 +175,9 @@ export function bestText(
 ): string | undefined {
   if (timed) {
     const t = bestCompletedTimeSet(exercise);
-    return t?.durationSeconds === undefined ? undefined : clockText(t.durationSeconds);
+    return t?.durationSeconds === undefined ? undefined : formatSet(t, unit);
   }
   const b = bestCompletedSet(exercise);
   if (!b || b.reps === undefined) return undefined;
-  return b.weightKg === undefined
-    ? String(b.reps)
-    : `${formatNumber(kgToUnit(b.weightKg, unit))} × ${b.reps}`;
+  return formatSet(b, unit);
 }
