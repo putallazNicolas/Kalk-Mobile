@@ -28,7 +28,8 @@ Errores (corregidos):
 
 1. La columna "SERIE" de la tabla del Resumen medía 88 pt y cortaba "187,5 kg × 12" con "…": ahora 112 pt.
 2. En el récord del Resumen, la "g" de "kg" tocaba la etiqueta "+0,3 kg": el espacio entre ambos sube de 2 a 6 pt.
-3. En GroupTable, las celdas con unidad no entraban en 44 pt sin achicar el número: columna mínima de 60 pt (3 vueltas
+3. Los campos KG mostraban el peso guardado con punto ("82.5") junto al "82,5 kg" de ANTERIOR: `weightToInput` ahora usa coma ("82,5"); escribir "82,5" o "82.5" guarda 82,5 (`lib/format.test.ts`). `04` y `06` recapturadas.
+4. En GroupTable, las celdas con unidad no entraban en 44 pt sin achicar el número: columna mínima de 60 pt (3 vueltas
    entran, 4 o más se desplazan) y 72 pt al desplazarse; la unidad es de 11 pt y los números siguen a 17 pt.
 
 Diferencias justificadas (en `docs/DECISIONS.md`):
