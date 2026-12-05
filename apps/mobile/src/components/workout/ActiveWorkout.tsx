@@ -1327,7 +1327,7 @@ export function ActiveWorkout({
           },
         ]}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode={DEV_KEYBOARD_HEIGHT === null ? 'on-drag' : 'none'}
         showsVerticalScrollIndicator={false}
       >
         {workout.exercises.map((e, i) => {

@@ -161,8 +161,6 @@ cortos, máximo 2 rondas de feedback por PR y una línea de consumo al final de 
 
 Subagentes: 0 (tarea hecha por el orquestador).
 
-Teclado en el último ejercicio (`fix/teclado-ultimo-ejercicio`, 2026-12-05): subagentes 0 (hecho por el agente de front).
-
 ## Arreglos: ✓ que borraba una serie, kg vacíos, aviso de descanso y card final (2026-11-25)
 
 Rama `fix/set-swipe`. Qué pasaba y qué cambió está en `docs/DECISIONS.md` (las líneas del 2026-11-25 que
