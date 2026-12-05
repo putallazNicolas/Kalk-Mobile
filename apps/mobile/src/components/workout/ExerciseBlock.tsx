@@ -18,7 +18,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { accessoryNames } from '../../lib/accessoryNames';
-import { formatClock, formatNumber, kgToUnit } from '../../lib/format';
+import { formatClock } from '../../lib/format';
+import { formatSet } from '../../lib/formatSet';
 import { bestCompletedSet, bestCompletedTimeSet } from '../../lib/workoutStats';
 import { colors, hit, motion, radii, space, stroke } from '../../theme';
 import { useHint } from '../../data/useHint';
@@ -104,16 +105,9 @@ function previousText(
   timed = false,
 ) {
   const s = prev?.sets.find((p) => p.setIndex === setIndex);
-  if (timed) {
-    if (s?.durationSeconds === undefined) return undefined;
-    const time = formatDurationLabel(s.durationSeconds);
-    return s.weightKg === undefined || s.weightKg <= 0
-      ? time
-      : `${formatNumber(kgToUnit(s.weightKg, unit))} · ${time}`;
-  }
+  if (timed) return s?.durationSeconds === undefined ? undefined : formatSet(s, unit);
   if (!s || (s.weightKg === undefined && s.reps === undefined)) return undefined;
-  const w = s.weightKg === undefined ? '—' : formatNumber(kgToUnit(s.weightKg, unit));
-  return `${w} × ${s.reps ?? '—'}`;
+  return formatSet(s, unit);
 }
 
 export function ExerciseBlock({
@@ -224,15 +218,12 @@ export function ExerciseBlock({
           </Text>
           {bestTime?.durationSeconds !== undefined ? (
             <Text variant="numS" color="textPrimary" style={styles.bestText}>
-              {bestTime.weightKg !== undefined && bestTime.weightKg > 0
-                ? `${formatNumber(kgToUnit(bestTime.weightKg, unit))} ${unit} · `
-                : ''}
-              {formatDurationLabel(bestTime.durationSeconds)}
+              {formatSet(bestTime, unit)}
             </Text>
           ) : null}
           {best && best.weightKg !== undefined ? (
             <Text variant="numS" color="textPrimary" style={styles.bestText}>
-              {formatNumber(kgToUnit(best.weightKg, unit))} × {best.reps}
+              {formatSet(best, unit)}
             </Text>
           ) : null}
         </Pressable>
@@ -268,7 +259,9 @@ export function ExerciseBlock({
             </Text>
           </Pressable>
           <View style={styles.pill}>
-            <Text variant="displayS">{planned}</Text>
+            <Text variant="displayS" testID="plan-text">
+              {planned}
+            </Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -447,7 +440,7 @@ export function ExerciseBlock({
               {name}
             </Text>
           </View>
-          <Text variant="numMd" color="textSecondary">
+          <Text variant="numMd" color="textSecondary" testID="plan-text">
             {planned}
           </Text>
         </Pressable>
@@ -497,7 +490,7 @@ export function ExerciseBlock({
             </Text>
             {added ? <InfoTag label="Agregado" /> : null}
           </View>
-          <Text variant="numMd" color="textTertiary">
+          <Text variant="numMd" color="textTertiary" testID="plan-text">
             {planned}
           </Text>
         </Pressable>

@@ -24,7 +24,7 @@ import { Text } from './Text';
 interface SetRowProps {
   /** 1-based set number shown in the first column. */
   index: number;
-  /** What was done last time, e.g. "80 × 8". */
+  /** What was done last time, e.g. "80 kg × 8". */
   previousText?: string;
   kg: string;
   reps: string;

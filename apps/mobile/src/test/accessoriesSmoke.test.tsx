@@ -17,6 +17,7 @@ import { ActiveWorkout } from '../components/workout/ActiveWorkout';
 import { DataProvider } from '../data/DataProvider';
 import { needsWeight } from '../lib/weightRule';
 
+import { expectNoBareSets } from './noBareSets';
 import { routeParams } from './routerMock';
 
 jest.mock(
@@ -130,6 +131,7 @@ describe("accessories smoke: the owner's case", () => {
     const done = await sets(repos, workout.id);
     expect(done.map((s) => s.accessoryIds ?? [])).toEqual([[STRAPS], [STRAPS], []]);
     expect(done.every((s) => s.completed)).toBe(true);
+    expectNoBareSets();
     await view.unmount();
     clock += 30 * 60_000;
     await services.finishWorkout(workout.id);
@@ -137,6 +139,7 @@ describe("accessories smoke: the owner's case", () => {
     // 4. Resumen: the best set (60 × 10) carries the STRAPS mark, and the SERIES section shows.
     routeParams.current = { workoutId: workout.id };
     view = await show(repos, <SummaryScreen />);
+    expectNoBareSets();
     expect((await screen.findAllByLabelText('Con Straps')).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Series con accesorios')).toBeTruthy();
     await view.unmount();
@@ -144,17 +147,18 @@ describe("accessories smoke: the owner's case", () => {
     // 5. Progreso of Jalón: "Todas · Con straps · Sin straps", and "Con straps" filters.
     routeParams.current = {};
     view = await show(repos, <ProgresoScreen />);
+    expectNoBareSets();
     expect(await screen.findByText('Con straps')).toBeTruthy();
     expect(screen.getByText('Todas')).toBeTruthy();
     expect(screen.getByText('Sin straps')).toBeTruthy();
-    expect(screen.getAllByText('60 × 10').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('60 kg × 10').length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByText('Sin straps'));
     await wait(50);
-    expect(screen.getAllByText('55 × 10').length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('60 × 10')).toHaveLength(0);
+    expect(screen.getAllByText('55 kg × 10').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('60 kg × 10')).toHaveLength(0);
     await fireEvent.press(screen.getByText('Con straps'));
     await wait(50);
-    expect(screen.getAllByText('60 × 10').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('60 kg × 10').length).toBeGreaterThan(0);
     await view.unmount();
 
     // 6. Switch off in Perfil: nothing about accessories in Entrenando, Resumen or Progreso.
@@ -184,7 +188,7 @@ describe("accessories smoke: the owner's case", () => {
 
     routeParams.current = {};
     await show(repos, <ProgresoScreen />);
-    expect((await screen.findAllByText('60 × 10')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('60 kg × 10')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Todas')).toBeNull();
     expect(screen.queryByText(/straps/i)).toBeNull();
   });

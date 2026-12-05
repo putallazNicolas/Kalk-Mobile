@@ -38,7 +38,15 @@ import {
   roundsViewport,
   scrollOffsetForRound,
 } from '../../lib/groupGrid';
-import { bestText, doneCell, groupShortName, previousCell } from '../../lib/groupFlow';
+import {
+  bestText,
+  doneCell,
+  doneSetValues,
+  groupShortName,
+  previousCell,
+  previousSetValues,
+} from '../../lib/groupFlow';
+import { setParts } from '../../lib/formatSet';
 import { colors, fonts, hit, inputType, radii, space, stroke } from '../../theme';
 import { Icon } from '../icons';
 import { PressableScale } from '../PressableScale';
@@ -190,6 +198,11 @@ export function GroupTable({
     if (!set) return <View key={round} style={[styles.cellSlot, colStyle]} />;
     const state = stateOf(set);
     const timed = m.timed !== undefined;
+    const values = set.completed
+      ? doneSetValues(set, inputs[set.id], unit, timed)
+      : previousSetValues(m.previous, set.setIndex, timed);
+    const parts = values ? setParts(values, unit) : null;
+    // The spoken text keeps the full form: "80 kg × 8".
     const value = set.completed
       ? doneCell(set, inputs[set.id], unit, timed)
       : (previousCell(m.previous, set.setIndex, unit, timed) ?? '');
@@ -216,7 +229,17 @@ export function GroupTable({
             minimumFontScale={0.6}
             style={styles.cellText}
           >
-            {value}
+            {parts?.weight != null ? (
+              <>
+                {parts.weight}
+                <Text variant="cellUnit" color="textTertiary">
+                  {parts.unit}
+                </Text>
+                {`×${parts.value}`}
+              </>
+            ) : (
+              (parts?.value ?? '')
+            )}
           </Text>
         </Pressable>
       </View>

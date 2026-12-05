@@ -1,16 +1,14 @@
-import { formatDurationLabel, type BestTimeSet, type WeightUnit } from '@gym/core';
+import type { BestTimeSet, WeightUnit } from '@gym/core';
 
-import { formatNumber, kgToUnit } from './format';
+import { formatSet } from './formatSet';
 
 /** Longest time a set can hold: 59:59 in the TimeInput, 1 hour for the stopwatch. */
 export const TIME_INPUT_MAX_SECONDS = 59 * 60 + 59;
 export const STOPWATCH_MAX_SECONDS = 3600;
 
-/** "0:52", or "10 kg · 0:40" when the record set carried a load. */
+/** "0:52", or "10 kg × 0:40" when the record set carried a load. */
 export function formatTimeSet(best: BestTimeSet, unit: WeightUnit): string {
-  const time = formatDurationLabel(best.durationSeconds);
-  if (best.weightKg === undefined || best.weightKg <= 0) return time;
-  return `${formatNumber(kgToUnit(best.weightKg, unit))} ${unit} · ${time}`;
+  return formatSet(best, unit);
 }
 
 /** Whole seconds elapsed since `startedAt`, clamped to 1..3600 (what a "Listo" saves). */

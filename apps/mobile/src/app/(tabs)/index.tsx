@@ -45,6 +45,7 @@ import {
   formatWeekdayShort,
   kgToUnit,
 } from '../../lib/format';
+import { formatSet } from '../../lib/formatSet';
 import { deleteFinishedWorkout } from '../../lib/deleteWorkout';
 import { useHistoryVersion } from '../../lib/historyVersion';
 import { RECENT_PR_DAYS, inProgressLine, lastWorkoutLine } from '../../lib/hoyHeadline';
@@ -220,7 +221,7 @@ export default function HoyScreen() {
   } else if (data?.suggested) {
     const pr: HeadlinePr | undefined = data.recentPr
       ? {
-          set: `${formatNumber(kgToUnit(data.recentPr.weightKg, settings.unit), 1)} × ${data.recentPr.reps}`,
+          set: formatSet(data.recentPr, settings.unit),
           exercise: data.recentPr.exerciseName,
         }
       : undefined;

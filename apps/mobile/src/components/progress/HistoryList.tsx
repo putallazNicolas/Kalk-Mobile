@@ -11,7 +11,7 @@ export interface HistoryRow {
   date: string;
   /** "Piernas A · 4 series". */
   detail: string;
-  /** "140 × 5". */
+  /** "140 kg × 5". */
   bestSet: string;
   /** "163". Timed exercises have none. */
   e1rm?: string;

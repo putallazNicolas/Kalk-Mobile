@@ -66,10 +66,10 @@ export function formatVolume(volumeKg: number, unit: WeightUnit): string {
   return `${formatNumber(kgToUnit(volumeKg, unit), 0)} ${unit}`;
 }
 
-/** Plain editable text for a weight stored in kg ("82.5"); empty when undefined. */
+/** Editable text for a weight stored in kg, with the decimal comma ("82,5"); empty when undefined. */
 export function weightToInput(kg: number | undefined, unit: WeightUnit): string {
   if (kg === undefined) return '';
-  return String(Math.round(kgToUnit(kg, unit) * 10) / 10);
+  return String(Math.round(kgToUnit(kg, unit) * 10) / 10).replace('.', ',');
 }
 
 /** Parses user input (accepts "," or ".") into kg; undefined when empty/invalid. */

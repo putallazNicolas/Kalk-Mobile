@@ -83,7 +83,7 @@ describe('QuickAddSheet', () => {
     routeParams.current = { workoutId: active.id };
     await renderSheet(f);
     expect(await screen.findByText('Recientes')).toBeTruthy();
-    expect(screen.getByText(/3 × 10 · 30 kg/)).toBeTruthy();
+    expect(screen.getByText(/3 series · 30 kg × 10/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(`Agregar ${done.name}`));
     await settle();
     const after = await workoutOf(f, active.id);
