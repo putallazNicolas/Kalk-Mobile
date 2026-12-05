@@ -12,10 +12,12 @@ import {
 } from '@gym/core';
 import { useScreenAwake } from '../../lib/useScreenAwake';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AppState,
+  Dimensions,
   Keyboard,
+  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -41,10 +43,19 @@ import {
 } from '../../lib/groupFlow';
 import { restSecondsFor } from '../../lib/rest';
 import { STOPWATCH_MAX_SECONDS, stopwatchSeconds } from '../../lib/timeFormat';
+import { DEV_KEYBOARD_HEIGHT } from '../../lib/devKeyboard';
+import {
+  fieldScrollTarget,
+  listBottomPadding,
+  measureFocusedField,
+} from '../../lib/keyboardScroll';
+import { timeBar } from '../../lib/timeBar';
+import { useKeyboardHeight } from '../../lib/useKeyboardHeight';
 import { useNow } from '../../lib/useNow';
 import { firstPendingId, prSetIds, sessionSummary, workoutTotals } from '../../lib/workoutStats';
 import { colors, radii, space, stroke } from '../../theme';
 import { Button } from '../Button';
+import { DevKeyboard } from '../DevKeyboard';
 import { confirm } from '../ConfirmDialog';
 import { ScreenContainer } from '../ScreenContainer';
 import { ScreenHeader } from '../ScreenHeader';
@@ -1184,8 +1195,39 @@ export function ActiveWorkout({
   // as before.
   const restActive = rest !== null;
   const panelFocus = openGroupId !== undefined ? `${focusSetId}:${rest?.id ?? 0}` : null;
+
+  // The ONE keyboard strategy of Entrenando (SetRow, TimeSetRow, GroupTable panel): the list gets
+  // bottom space for keyboard + our bar + rest bar, and the focused field is scrolled above the
+  // bar on every focus change. `automaticallyAdjustKeyboardInsets` is off: it only clears the
+  // keyboard (not our bar) and would add its own inset on top of this one.
+  const keyboardHeight = useKeyboardHeight();
+  const keyboardOpen =
+    (Platform.OS === 'ios' || DEV_KEYBOARD_HEIGHT !== null) && keyboardHeight > 0;
+  const focusedBar = useSyncExternalStore(timeBar.subscribe, timeBar.get);
+  const focusActive = keyboardOpen && focusedBar !== null;
   useEffect(() => {
-    if (panelFocus === null) return;
+    if (!focusActive) return;
+    // A first pass once the keyboard/layout settle, a second after a fold/unfold animation
+    // ("Siguiente" into the next exercise).
+    const ids = [120, SCROLL_DELAY_MS + 60].map((ms) =>
+      setTimeout(() => {
+        measureFocusedField(scrollRef.current, (m) => {
+          const target = fieldScrollTarget({
+            ...m,
+            windowHeight: Dimensions.get('window').height,
+            keyboardHeight,
+            scrollY: scrollPos.current.y,
+          });
+          if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
+        });
+      }, ms),
+    );
+    return () => ids.forEach(clearTimeout);
+  }, [focusActive, focusedBar, keyboardHeight]);
+
+  useEffect(() => {
+    // The keyboard flow above owns the scroll while a field is being edited.
+    if (panelFocus === null || keyboardOpen) return;
     const id = setTimeout(() => {
       const { cardY, bottom } = panelPos.current;
       const { y, height } = scrollPos.current;
@@ -1199,7 +1241,7 @@ export function ActiveWorkout({
       if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
     }, 80);
     return () => clearTimeout(id);
-    // `restActive` only matters when `panelFocus` (which carries the rest id) changes.
+    // `restActive`/`keyboardOpen` only matter when `panelFocus` (which carries the rest id) changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelFocus]);
 
@@ -1266,6 +1308,7 @@ export function ActiveWorkout({
       </View>
       <ScrollView
         ref={scrollRef}
+        testID="active-scroll"
         onLayout={(e) => {
           scrollPos.current.height = e.nativeEvent.layout.height;
         }}
@@ -1273,10 +1316,15 @@ export function ActiveWorkout({
           scrollPos.current.y = e.nativeEvent.contentOffset.y;
         }}
         scrollEventThrottle={64}
-        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: rest ? REST_BAR_CLEARANCE : space.xxl },
+          {
+            paddingBottom: listBottomPadding({
+              keyboardHeight: keyboardOpen ? keyboardHeight : 0,
+              base: space.xxl,
+              restClearance: rest ? REST_BAR_CLEARANCE : 0,
+            }),
+          },
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -1412,6 +1460,7 @@ export function ActiveWorkout({
           onClose={() => setAccessorySheet(null)}
         />
       ) : null}
+      <DevKeyboard />
       <TimeKeyboardBar />
     </ScreenContainer>
   );

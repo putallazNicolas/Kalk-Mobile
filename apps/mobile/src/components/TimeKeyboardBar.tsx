@@ -8,6 +8,7 @@ import {
   type ViewInstance,
 } from 'react-native';
 
+import { DEV_KEYBOARD_HEIGHT } from '../lib/devKeyboard';
 import { timeBar } from '../lib/timeBar';
 import { colors, hit, radii, space, stroke } from '../theme';
 
@@ -25,14 +26,16 @@ interface KeyboardFrame {
  * last child of a screen root with `flex: 1`. Android and web render nothing.
  */
 export function TimeKeyboardBar() {
-  const enabled = Platform.OS === 'ios';
+  const enabled = Platform.OS === 'ios' || DEV_KEYBOARD_HEIGHT !== null;
   const actions = useSyncExternalStore(timeBar.subscribe, timeBar.get);
-  const [keyboard, setKeyboard] = useState<KeyboardFrame | null>(null);
+  const [keyboard, setKeyboard] = useState<KeyboardFrame | null>(
+    DEV_KEYBOARD_HEIGHT === null ? null : { screenY: 0, height: DEV_KEYBOARD_HEIGHT },
+  );
   const [anchorY, setAnchorY] = useState<number | null>(null);
   const anchorRef = useRef<ViewInstance>(null);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || DEV_KEYBOARD_HEIGHT !== null) return;
     const onFrame = (e: KeyboardEvent) => {
       anchorRef.current?.measureInWindow((_x, y) => setAnchorY(y > 0 ? y : null));
       setKeyboard({ screenY: e.endCoordinates.screenY, height: e.endCoordinates.height });
@@ -48,7 +51,7 @@ export function TimeKeyboardBar() {
   const lift =
     keyboard === null
       ? 0
-      : anchorY === null
+      : DEV_KEYBOARD_HEIGHT !== null || anchorY === null
         ? keyboard.height
         : Math.max(0, anchorY - keyboard.screenY);
 
