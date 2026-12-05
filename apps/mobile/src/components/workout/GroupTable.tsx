@@ -28,6 +28,7 @@ import Animated, {
 
 import { formatClock } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
+import { repsNeedsSmallType } from '../../lib/repsFit';
 import { useKeyboardBar } from '../../lib/useKeyboardBar';
 import {
   GRID_GAP,
@@ -472,6 +473,9 @@ function LoadPanel({
   const [repsFocus, setRepsFocus] = useState(false);
   const head = `${correcting ? 'CORRIGIENDO' : 'AHORA'} · ${member.label} · ${member.name} · V${round}`;
   const where = `${member.label}, vuelta ${round}`;
+  const panelRepsPlaceholder =
+    plannedRepsForSet(exercise.plannedSetReps, index) || exercise.plannedReps;
+  const panelRepsText = input.reps === '' ? panelRepsPlaceholder : input.reps;
   const durations = exercise.plannedSetDurations ?? [];
   const plannedSeconds = durations[index] ?? durations[durations.length - 1];
 
@@ -552,13 +556,11 @@ function LoadPanel({
                   repsEl.current = el;
                   registerRef(`${set.id}:reps`, el);
                 }}
-                style={styles.input}
+                style={[styles.input, repsNeedsSmallType(panelRepsText) && styles.inputSmall]}
                 value={input.reps}
                 onChangeText={(t) => onChangeReps(set.id, t)}
                 keyboardType="number-pad"
-                placeholder={
-                  plannedRepsForSet(exercise.plannedSetReps, index) || exercise.plannedReps
-                }
+                placeholder={panelRepsPlaceholder}
                 placeholderTextColor={colors.textDisabled}
                 selectionColor={colors.accent}
                 selectTextOnFocus
@@ -832,6 +834,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.textPrimary,
   },
+  inputSmall: { ...inputType.numMInputSmall },
   unitLabel: {
     pointerEvents: 'none',
     position: 'absolute',
