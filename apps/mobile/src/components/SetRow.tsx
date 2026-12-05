@@ -13,6 +13,7 @@ import Animated, {
 
 import { deleteAccessibility } from '../lib/deleteAccessibility';
 import { haptics } from '../lib/haptics';
+import { repsNeedsSmallType } from '../lib/repsFit';
 import { useKeyboardBar } from '../lib/useKeyboardBar';
 import { colors, hit, inputType, motion, radii, space, stroke } from '../theme';
 
@@ -207,8 +208,8 @@ export function SetRow({
     onToggleComplete();
   }
 
-  // "8-10" and "10" keep the big size; words such as AMRAP go to 16 so they fit the cell.
-  const isTextPlaceholder = !!repsPlaceholder && !/^[\d\s\-–]+$/.test(repsPlaceholder);
+  // Plain numbers keep the big size; ranges ("10-15") and words (AMRAP) go to 16 so they fit.
+  const smallReps = repsNeedsSmallType(reps === '' ? repsPlaceholder : reps);
   const inputBase = [styles.input, completed && styles.inputCompleted];
   const showAdded = added && !completed;
 
@@ -291,7 +292,7 @@ export function SetRow({
             style={[
               ...inputBase,
               styles.inputReps,
-              isTextPlaceholder && reps === '' && styles.inputRepsText,
+              smallReps && styles.inputRepsText,
               !completed && (repsFocus ? styles.inputActive : styles.inputPending),
               repsFocus && styles.inputFocused,
             ]}
