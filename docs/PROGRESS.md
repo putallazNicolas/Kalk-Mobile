@@ -1,5 +1,30 @@
 # Progreso
 
+## Entrenando: teclado en el último ejercicio, series con unidad y rangos de reps (2026-12-05)
+
+Del iPhone del dueño (rutina "Empuje"). PRs: #80 (toda serie escrita lleva la unidad: "10 kg × 11", un solo
+formateador `lib/formatSet.ts` y un test que falla si queda un "10 × 11" suelto), #81 (el campo en foco queda arriba de
+la barra "Listo / Siguiente" en cualquier ejercicio, una sola estrategia de teclado) y #82 (los rangos "10-15" y "AMRAP"
+a 16 pt dentro del campo REPS). Comparaciones: `docs/verificacion/series-con-unidad/`,
+`docs/verificacion/teclado-ultimo-ejercicio/` y `docs/verificacion/rango-reps/`.
+
+**Para mirar en el iPhone:**
+
+1. **Último ejercicio (4 de 4) → tocá KG de la última serie:** el campo queda arriba de "Listo / Siguiente"; también con
+   la barra de descanso visible y en un entreno libre con un solo ejercicio.
+2. **"Siguiente" desde la última serie de un ejercicio:** pasa al KG de la primera serie del siguiente y se ve.
+3. **ANTERIOR y "mejor":** se leen "10 kg × 11" (o lb si está elegido en Perfil); los kg con decimales, con coma
+   ("82,5").
+4. **Superserie de 3 y de 4 vueltas:** las celdas "80kg×8" entran sin achicar el número; con 4 o más vueltas la planilla
+   se desliza de costado.
+5. **Mariposa (3 × 10-15):** el "10-15" entra en el campo REPS, igual que "AMRAP".
+
+Diferencia conocida: P03, P03b, P04 y P09 son prototipos que solo se dibujan con el runtime del diseño, así que
+`tools/design-compare` los ve vacíos; se compararon contra su HTML y contra SS2.
+
+Subagentes: 2 lanzados, los dos con `model: "sonnet"` (unidades, con una ronda; teclado, con una ronda y reusado para los
+rangos). Ninguno con Opus. Los merges y las revisiones los hizo el orquestador.
+
 ## Accesorios por serie y pista de deslizar (2026-12-02)
 
 Aprobado AC-1a · AC-2a · AC-3c · AC-4b · AC-5a (`design/S9`, `AC1`–`AC5`). PRs: #73 (diseño y contratos de Settings),
