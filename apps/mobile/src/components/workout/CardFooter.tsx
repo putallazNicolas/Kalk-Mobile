@@ -35,7 +35,11 @@ export function CardFooter({ onAddSet, note, onEditNote }: CardFooterProps) {
         accessibilityRole="button"
         accessibilityLabel={text ? `Nota de hoy: ${text}` : 'Nota de hoy'}
         onPress={onEditNote}
-        style={[styles.button, text ? styles.filled : styles.dashed, styles.half]}
+        style={[
+          styles.button,
+          text ? styles.filled : styles.dashed,
+          text ? styles.wide : styles.half,
+        ]}
       >
         {text ? (
           <Text variant="bodyMSemi" numberOfLines={1} ellipsizeMode="tail" style={styles.noteText}>
@@ -71,5 +75,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   half: { flex: 1, minWidth: 0 },
+  wide: { flex: 1.4, minWidth: 0 },
   noteText: { flex: 1, minWidth: 0, fontStyle: 'italic' },
 });

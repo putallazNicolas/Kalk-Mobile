@@ -525,8 +525,8 @@ function LoadPanel({
                 member.exercise.note ? styles.todayFilled : styles.todayEmpty,
               ]}
             >
-              <Icon name="note" size={15} color={member.exercise.note ? 'accent' : 'textBody'} />
-              <Text variant="buttonS" color={member.exercise.note ? 'accent' : 'textBody'}>
+              <Icon name="note" size={15} color={member.exercise.note ? 'accent' : 'textPrimary'} />
+              <Text variant="buttonS" color={member.exercise.note ? 'accent' : 'textPrimary'}>
                 Hoy
               </Text>
             </Pressable>
@@ -887,11 +887,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md - 2,
     borderRadius: radii.md,
   },
-  todayEmpty: {
-    borderWidth: stroke.regular,
-    borderStyle: 'dashed',
-    borderColor: colors.borderStrong,
-  },
+  todayEmpty: { borderWidth: stroke.hairline, borderColor: colors.borderStrong },
   todayFilled: { backgroundColor: colors.accentMuted },
   inputSmall: { ...inputType.numMInputSmall },
   unitLabel: {

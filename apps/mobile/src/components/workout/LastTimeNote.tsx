@@ -20,7 +20,13 @@ export function LastTimeNote({ note }: { note: string }) {
       <Text variant="tagSmall" color="textTertiary">
         La última vez
       </Text>
-      <Text variant="bodyS" numberOfLines={1} ellipsizeMode="tail" style={styles.text}>
+      <Text
+        variant="caption"
+        color="textBody"
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={styles.text}
+      >
         {note}
       </Text>
     </View>
