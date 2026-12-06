@@ -119,9 +119,9 @@ describe('Edit planned exercise sheet', () => {
       expect(await stored()).toEqual(['AMRAP', 'AMRAP', 'AMRAP']);
     });
 
-    it('does not appear for other fields (notes)', async () => {
+    it('does not appear for other fields (fixed note)', async () => {
       await setup();
-      await fireEvent(screen.getByLabelText('Notas del ejercicio'), 'focus');
+      await fireEvent(screen.getByLabelText('Nota fija del ejercicio'), 'focus');
       await showKeyboard();
       expect(screen.queryByLabelText('Atajos del teclado de reps')).toBeNull();
     });

@@ -145,7 +145,9 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
   const [plan, setPlanState] = useState<Plan>(() => planOf(planned, timed));
   const planRef = useRef(plan);
   const [notice, setNotice] = useState('');
-  const [notes, setNotes] = useState(planned.notes ?? '');
+  // The fixed note of the exercise (Exercise.notes, design/S10 N-2a); PlannedExercise.notes is gone.
+  const [notes, setNotes] = useState(exercise?.notes ?? '');
+  const savedNotes = useRef(exercise?.notes ?? '');
   /** The per-set values to bring back when returning to "Por serie" (design/S4). Not persisted. */
   const backup = useRef<string[] | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -238,7 +240,9 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
   function saveNotes() {
     const value = notes.trim();
     setNotes(value);
-    if (value !== (planned.notes ?? '')) saver.save({ notes: value ? value : null });
+    if (!exercise || value === savedNotes.current) return;
+    savedNotes.current = value;
+    void repos.exercises.setNotes(exercise.id, value || null);
   }
 
   async function remove() {
@@ -522,17 +526,17 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
         {exercise ? <AccessoriesRow exerciseId={exercise.id} exerciseName={exercise.name} /> : null}
 
         <View style={styles.notesBlock}>
-          <Text variant="label">Notas · opcional</Text>
+          <Text variant="label">Nota fija del ejercicio</Text>
           <View style={styles.notes}>
             <Icon name="pencil" size={16} color="textTertiary" />
             <TextInput
               value={notes}
               onChangeText={setNotes}
               onBlur={saveNotes}
-              placeholder="Cues de técnica, agarre, tempo…"
+              placeholder="Asiento, agarre, polea…"
               placeholderTextColor={colors.textDisabled}
               selectionColor={colors.accent}
-              accessibilityLabel="Notas del ejercicio"
+              accessibilityLabel="Nota fija del ejercicio"
               style={styles.notesInput}
             />
           </View>

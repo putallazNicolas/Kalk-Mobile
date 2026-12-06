@@ -235,6 +235,10 @@ function FormBody({
           notes: notes.trim() || null,
         });
       }
+      // The fixed note belongs to the user, also on a catalog exercise.
+      if (catalog && (notes.trim() || null) !== (exercise.notes?.trim() || null)) {
+        result = await repos.exercises.setNotes(exercise.id, notes.trim() || null);
+      }
       if (typeChanged || loadChanged) {
         result = await services.changeTrackingType(exercise.id, { trackingType, usesLoad: load });
       }
@@ -469,7 +473,7 @@ function FormBody({
                   </View>
 
                   <View style={styles.field}>
-                    <Text variant="label">Notas y cues de técnica</Text>
+                    <Text variant="label">Nota fija</Text>
                     <Pressable
                       accessible={false}
                       style={[styles.notesBox, notesFocused && styles.ringFocus]}
@@ -482,14 +486,14 @@ function FormBody({
                         placeholder="Ej.: pausa de 2 s abajo, rodillas afuera"
                         placeholderTextColor={colors.textDisabled}
                         selectionColor={colors.accent}
-                        accessibilityLabel="Notas y cues de técnica"
+                        accessibilityLabel="Nota fija"
                         multiline
                         textAlignVertical="top"
                         style={styles.notesInput}
                       />
                     </Pressable>
                     <Text variant="caption" color="textTertiary">
-                      Se muestran debajo del nombre cuando entrenás este ejercicio.
+                      Se ve en Entrenando cada vez que hagas este ejercicio.
                     </Text>
                   </View>
                 </Animated.View>

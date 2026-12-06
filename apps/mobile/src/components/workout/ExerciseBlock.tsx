@@ -27,6 +27,7 @@ import type { WorkoutAccessories } from '../../data/useWorkoutAccessories';
 import { AccessoryStrip } from '../accessories/AccessoryStrip';
 import { Icon } from '../icons';
 import { InfoTag } from '../InfoTag';
+import { PinnedNote } from '../PinnedNote';
 import { SetRow } from '../SetRow';
 import { SwipeHint } from '../SwipeHint';
 import { SwipeToDelete } from '../SwipeToDelete';
@@ -61,8 +62,10 @@ interface ExerciseBlockProps {
   inputs: Record<string, SetInput>;
   /** Completed sets whose e1RM beats the historical best (gold PR badge). */
   prSets: Set<string>;
-  /** Exercise cues (Exercise.notes), shown in the open card. */
-  cues?: string;
+  /** The fixed note (Exercise.notes), shown in the open card as the PinnedNote. */
+  pinnedNote?: string;
+  /** Tap on the PinnedNote: opens the NoteComposer. */
+  onEditNote?: () => void;
   /** Present for a "time" exercise: its sets use the TimeSetRow; `usesLoad` shows the KG column. */
   timed?: { usesLoad: boolean };
   /** The set whose stopwatch is running (any exercise): the others of this exercise are locked. */
@@ -121,7 +124,8 @@ export function ExerciseBlock({
   unit,
   inputs,
   prSets,
-  cues,
+  pinnedNote,
+  onEditNote,
   timed,
   running = null,
   onStartSet,
@@ -236,7 +240,7 @@ export function ExerciseBlock({
         : exercise.restSeconds === 0
           ? 'Sin descanso'
           : `Descanso ${formatClock(exercise.restSeconds)}`;
-    const caption = [restLabel, exercise.notes].filter(Boolean).join(' · ');
+    const caption = restLabel;
     content = (
       <Animated.View key="open" entering={enter} exiting={exit}>
         <View style={styles.cardHeader}>
@@ -273,16 +277,17 @@ export function ExerciseBlock({
           </Pressable>
         </View>
         {caption ? (
-          <Text variant="caption" style={cues ? styles.captionWithCues : styles.caption}>
+          <Text variant="caption" style={styles.caption}>
             {caption}
           </Text>
         ) : null}
-        {cues ? (
-          <Text variant="caption" color="textSecondary" style={styles.caption}>
-            {cues}
-          </Text>
-        ) : null}
-        {caption || cues ? null : <View style={styles.captionGap} />}
+        {onEditNote ? (
+          <View style={styles.pinned}>
+            <PinnedNote note={pinnedNote} name={name} onPress={onEditNote} />
+          </View>
+        ) : caption ? null : (
+          <View style={styles.captionGap} />
+        )}
         <View style={styles.colHeader}>
           <Text variant="label" color="textTertiary" style={styles.colIndex}>
             #
@@ -580,7 +585,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   caption: { paddingHorizontal: space.sm - 2, paddingBottom: space.md },
-  captionWithCues: { paddingHorizontal: space.sm - 2, paddingBottom: space.xs },
+  pinned: { paddingHorizontal: space.sm - 2, paddingTop: space.xs, paddingBottom: space.sm },
   captionGap: { height: space.md },
   colHeader: {
     flexDirection: 'row',

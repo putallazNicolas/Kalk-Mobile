@@ -60,6 +60,7 @@ import { confirm } from '../ConfirmDialog';
 import { ScreenContainer } from '../ScreenContainer';
 import { ScreenHeader } from '../ScreenHeader';
 import { Text } from '../Text';
+import { NoteComposer } from '../NoteComposer';
 import { TimeKeyboardBar } from '../TimeKeyboardBar';
 import { UNDO_TOAST_MS } from '../Toast';
 import { hideUndoToast, showUndoToast } from '../UndoToast';
@@ -83,8 +84,8 @@ import { ProgressSegments, WorkoutStats } from './WorkoutProgress';
 interface ActiveWorkoutProps {
   initial: WorkoutDetail;
   names: Record<string, string>;
-  /** Exercise cues (Exercise.notes) by exercise id; only exercises that have them. */
-  cues?: Record<string, string>;
+  /** Fixed notes (Exercise.notes) by exercise id; only exercises that have one. */
+  notes?: Record<string, string>;
   previous: Record<string, PreviousPerformance | null>;
   /** Historical best e1RM (kg) per exercise id, from finished workouts (for the live PR badge). */
   bests: Record<string, number>;
@@ -175,7 +176,7 @@ function patchSetIn(w: WorkoutDetail, setId: string, patch: Partial<WorkoutSet>)
 export function ActiveWorkout({
   initial,
   names,
-  cues,
+  notes,
   previous,
   bests,
   routineName,
@@ -206,6 +207,9 @@ export function ActiveWorkout({
   const [inputs, setInputsState] = useState(seed.inputs);
   const [expandedId, setExpandedState] = useState<string | null>(seed.expanded);
   const [rest, setRest] = useState<ActiveRest | null>(null);
+  // Fixed notes (Exercise.notes) and the NoteComposer that is open, if any (design/S10).
+  const [fixedNotes, setFixedNotes] = useState<Record<string, string>>(notes ?? {});
+  const [noteFor, setNoteFor] = useState<{ exerciseId: string; name: string } | null>(null);
   const restNotice = useRestNotification(rest, restNotifications, (next) => {
     void attempt(() => repos.settings.update({ restNotifications: next }));
   });
@@ -1062,6 +1066,7 @@ export function ActiveWorkout({
         name: names[e.exerciseId] ?? 'Ejercicio',
         timed: timed[e.exerciseId],
         previous: previous[e.exerciseId],
+        pinnedNote: fixedNotes[e.exerciseId],
       }));
     const steps = allSteps.filter((st) => st.groupId === groupId);
     const rounds = steps[0]?.rounds ?? 0;
@@ -1111,6 +1116,7 @@ export function ActiveWorkout({
           registerRef={registerRef}
           onBlockLayout={layoutY}
           accessories={accessories}
+          onEditNote={(m) => setNoteFor({ exerciseId: m.exercise.exerciseId, name: m.name })}
         />
       );
     else if (done)
@@ -1159,7 +1165,10 @@ export function ActiveWorkout({
         previous={previous[e.exerciseId]}
         unit={unit}
         inputs={inputs}
-        cues={cues?.[e.exerciseId]}
+        pinnedNote={fixedNotes[e.exerciseId]}
+        onEditNote={() =>
+          setNoteFor({ exerciseId: e.exerciseId, name: names[e.exerciseId] ?? 'Ejercicio' })
+        }
         timed={timed[e.exerciseId]}
         running={running}
         onStartSet={startSet}
@@ -1193,6 +1202,34 @@ export function ActiveWorkout({
   // A group's load panel must not hide under the floating rest bar: after every step (the focus
   // moves, a rest starts) scroll it into view, only when it is hidden. Ungrouped exercises scroll
   // as before.
+  async function saveFixedNote(exerciseId: string, text: string | null) {
+    const before = fixedNotes[exerciseId];
+    if ((before ?? null) === text) return;
+    setFixedNotes((cur) => {
+      const next = { ...cur };
+      if (text === null) delete next[exerciseId];
+      else next[exerciseId] = text;
+      return next;
+    });
+    try {
+      await repos.exercises.setNotes(exerciseId, text);
+    } catch {
+      // Back to what was stored: the person sees the note did not take.
+      setFixedNotes((cur) => {
+        const next = { ...cur };
+        if (before === undefined) delete next[exerciseId];
+        else next[exerciseId] = before;
+        return next;
+      });
+    }
+  }
+
+  function closeNote() {
+    setNoteFor(null);
+    // A rest that ended while writing is over: do not bring its bar back just to dismiss it.
+    setRest((r) => (r && r.endsAt <= Date.now() ? null : r));
+  }
+
   const restActive = rest !== null;
   const panelFocus = openGroupId !== undefined ? `${focusSetId}:${rest?.id ?? 0}` : null;
 
@@ -1363,7 +1400,7 @@ export function ActiveWorkout({
       {restNotice.promptVisible ? (
         <RestNotificationPrompt onEnable={restNotice.enable} onDismiss={restNotice.dismissPrompt} />
       ) : null}
-      {rest ? (
+      {rest && !noteFor ? (
         <RestTimerBar
           endsAt={rest.endsAt}
           totalSeconds={rest.total}
@@ -1458,6 +1495,17 @@ export function ActiveWorkout({
           exerciseName={accessorySheet.name}
           onSaved={() => accessories.reload(accessorySheet.id)}
           onClose={() => setAccessorySheet(null)}
+        />
+      ) : null}
+      {noteFor ? (
+        <NoteComposer
+          visible
+          kind="fixed"
+          exerciseName={noteFor.name}
+          value={fixedNotes[noteFor.exerciseId] ?? ''}
+          restEndsAt={rest?.endsAt}
+          onSave={(text) => void saveFixedNote(noteFor.exerciseId, text)}
+          onClose={closeNote}
         />
       ) : null}
       <DevKeyboard />

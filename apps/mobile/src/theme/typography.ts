@@ -160,6 +160,8 @@ const numMInput = toInput(type.numM);
 /** Non-numeric reps placeholder ("AMRAP") in the Entrenando set row: 16 so it fits the cell. */
 const numMInputSmall = { ...numMInput, fontSize: 16 };
 const bodyInput = toInput(type.body);
+/** Multiline field of the NoteComposer (design/S10), 17. */
+const noteInput = { fontFamily: fonts.body, fontSize: 17 };
 const bodySInput = toInput(type.bodyS);
 /** Reps inputs of the edit sheet (44 for "same", 26 / 18 inside a per-set row). */
 const repsBigInput = { fontFamily: fonts.display, fontSize: 44, ...tnum };
@@ -171,6 +173,7 @@ export const inputType = {
   numMInput,
   numMInputSmall,
   bodyInput,
+  noteInput,
   bodySInput,
   repsBigInput,
   repsSetInput,

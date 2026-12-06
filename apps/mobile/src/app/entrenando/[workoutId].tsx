@@ -31,7 +31,7 @@ export default function WorkoutScreen() {
         .filter((e) => e.trackingType === 'time')
         .map((e) => [e.id, { usesLoad: e.usesLoad === true }]),
     );
-    const cues = Object.fromEntries(
+    const fixedNotes = Object.fromEntries(
       exercises.filter((e) => e.notes?.trim()).map((e) => [e.id, e.notes as string]),
     );
     const prevEntries = await Promise.all(
@@ -54,7 +54,7 @@ export default function WorkoutScreen() {
       names,
       weighted,
       timed,
-      cues,
+      fixedNotes,
       previous: Object.fromEntries(prevEntries),
       bests: Object.fromEntries(bestEntries),
       routineName: routine?.name,
@@ -87,7 +87,7 @@ export default function WorkoutScreen() {
       initial={data.workout}
       openAddOnStart={addFirst === '1'}
       names={data.names}
-      cues={data.cues}
+      notes={data.fixedNotes}
       previous={data.previous}
       bests={data.bests}
       routineName={data.routineName}
