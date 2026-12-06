@@ -18,7 +18,7 @@ cp apps/api/.dev.vars.example apps/api/.dev.vars   # local secrets (never commit
   `npx wrangler d1 migrations apply DB --local`. Then `curl localhost:8787/health`.
 - `npm test`: Vitest in `workerd` (`@cloudflare/vitest-plugin`); migrations are applied to a fresh local D1.
 - `npm run typecheck`: `tsc`.
-- `npm run types`: regenerate `worker-configuration.d.ts` after editing `wrangler.jsonc`.
+- `npm run types`: regenerate `worker-configuration.d.ts` (not committed; `typecheck` and `test` run it first).
 
 ## Migrations
 
