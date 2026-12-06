@@ -144,9 +144,9 @@ describe('"+ Serie"', () => {
 });
 
 describe('removing a set', () => {
-  async function removeFirstSet() {
+  async function removeFirstSet(removalDelayMs = REMOVAL_MS) {
     const f = await fixture();
-    const initial = await openWorkout(f);
+    const initial = await openWorkout(f, undefined, removalDelayMs);
     const sets = initial.exercises[0]!.sets.length;
     expect(setCount()).toBe(sets);
     await fireEvent(screen.getByLabelText('Serie 1'), 'accessibilityAction', removeAction);
@@ -164,14 +164,17 @@ describe('removing a set', () => {
   });
 
   it('"Deshacer" brings it back and writes nothing', async () => {
-    const { f, initial, sets } = await removeFirstSet();
+    // A wider window than REMOVAL_MS: on a slow CI runner 150 ms could expire before the press.
+    const undoWindowMs = 1_000;
+    const { f, initial, sets } = await removeFirstSet(undoWindowMs);
     await fireEvent.press(await screen.findByLabelText('Deshacer'));
     expect(setCount()).toBe(sets);
 
-    await wait(REMOVAL_MS * 3);
+    // Past the window: an uncancelled removal would have been written by now.
+    await wait(undoWindowMs * 1.5);
     expect((await workoutOf(f, initial.id)).exercises[0]!.sets).toHaveLength(sets);
     expect(setCount()).toBe(sets);
-  });
+  }, 15_000);
 
   it('a second removal writes the first one', async () => {
     const { f, initial, sets } = await removeFirstSet();
