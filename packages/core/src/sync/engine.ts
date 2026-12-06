@@ -295,10 +295,12 @@ export class SyncEngine {
     }
     const run = (async () => {
       try {
+        let ok = true;
         do {
           this.runAgain = false;
-          await this.runOnce();
-        } while (this.runAgain);
+          ok = await this.runOnce();
+          // After a failure the backoff timer decides when to try again, not the next request.
+        } while (this.runAgain && ok);
       } finally {
         this.running = null;
       }
@@ -359,17 +361,18 @@ export class SyncEngine {
     }, this.tickMs);
   }
 
-  private async runOnce(): Promise<void> {
+  /** Resolves false when the run failed (a retry is already scheduled when it makes sense). */
+  private async runOnce(): Promise<boolean> {
     try {
       const state = await this.store.getState();
       if (state.accountId === '') {
         await this.refresh();
-        return;
+        return true;
       }
       if (!(await this.network.isOnline())) {
         this.online = false;
         await this.refresh();
-        return;
+        return true;
       }
       this.online = true;
       await this.refresh();
@@ -386,8 +389,10 @@ export class SyncEngine {
       this.lastError = undefined;
       this.reachable = true;
       await this.refresh();
+      return true;
     } catch (error) {
       await this.handleFailure(error);
+      return false;
     }
   }
 
