@@ -1,5 +1,6 @@
 import { createSqlJsDriver } from '../testing/sqlJsDriver';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations } from './migrations';
+import { withoutV8Columns } from '../testing/v8Columns';
 import { createSqliteRepositories } from './index';
 
 /**
@@ -214,8 +215,12 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
     expect((await repos.settings.get()).unit).toBe('lb');
 
     // row counts and untouched tables are identical to before
-    expect(await driver.all('SELECT * FROM routines ORDER BY id')).toEqual(before.routines);
-    expect(await driver.all('SELECT * FROM routine_days ORDER BY id')).toEqual(before.days);
+    expect(withoutV8Columns(await driver.all('SELECT * FROM routines ORDER BY id'))).toEqual(
+      before.routines,
+    );
+    expect(withoutV8Columns(await driver.all('SELECT * FROM routine_days ORDER BY id'))).toEqual(
+      before.days,
+    );
     // (v3 renames dayNameSnapshot and adds columns: compare the v2 columns only)
     const asV2Workout = ({ name, ...row }: Record<string, unknown>) => ({
       ...row,

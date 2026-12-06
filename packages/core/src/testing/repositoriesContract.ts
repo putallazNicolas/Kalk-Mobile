@@ -14,6 +14,7 @@ import {
   type NewWorkoutExerciseInput,
   type NewWorkoutInput,
 } from '../contracts';
+import type { WeeksSnapshot } from '../weeks';
 
 export interface RepositoriesFactoryOptions {
   seed: boolean;
@@ -335,6 +336,58 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         expect(detail?.days).toEqual([]);
         expect(await r.routines.getById('nope')).toBeNull();
         await expect(r.routines.create({ name: '' })).rejects.toBeInstanceOf(ValidationError);
+      });
+
+      it('V2 weeks: a routine has one week, its days point to it, authorId is the owner', async () => {
+        const r = await make();
+        const routine = await r.routines.create({ name: 'R' });
+        expect(routine.authorId).toBe(LOCAL_USER_ID);
+        const day = await r.routines.addDay(routine.id, { name: 'D1' });
+        const day2 = await r.routines.addDay(routine.id, { name: 'D2' });
+        const weeksOf = async (routineId: string) =>
+          ((await r.backup.snapshot()) as WeeksSnapshot).routineWeeks?.filter(
+            (w) => w.routineId === routineId,
+          ) ?? [];
+        const [week, ...others] = await weeksOf(routine.id);
+        expect(others).toEqual([]);
+        expect(week).toMatchObject({ routineId: routine.id, order: 0 });
+        expect(day.weekId).toBe(week?.id);
+        expect(day2.weekId).toBe(week?.id);
+        const detail = await r.routines.getById(routine.id);
+        expect(detail?.authorId).toBe(LOCAL_USER_ID);
+        expect(detail?.days.map((d) => d.weekId)).toEqual([week?.id, week?.id]);
+        expect((await r.routines.getDay(day.id))?.weekId).toBe(week?.id);
+        expect((await r.routines.list())[0]?.authorId).toBe(LOCAL_USER_ID);
+
+        const copy = await r.routines.duplicate(routine.id);
+        const [copyWeek, ...copyOthers] = await weeksOf(copy.id);
+        expect(copyOthers).toEqual([]);
+        expect(copyWeek?.id).not.toBe(week?.id);
+        const copyDetail = await r.routines.getById(copy.id);
+        expect(copyDetail?.authorId).toBe(LOCAL_USER_ID);
+        expect(copyDetail?.days.map((d) => d.weekId)).toEqual([copyWeek?.id, copyWeek?.id]);
+
+        await r.routines.delete(routine.id);
+        expect(await weeksOf(routine.id)).toEqual([]);
+        expect(await weeksOf(copy.id)).toHaveLength(1);
+      });
+
+      it('V2 weeks survive a backup round trip and restore completes a snapshot without them', async () => {
+        const a = await make();
+        const routine = await a.routines.create({ name: 'R' });
+        await a.routines.addDay(routine.id, { name: 'D' });
+        const snapshot = (await a.backup.snapshot()) as WeeksSnapshot;
+        const b = await make();
+        await b.backup.restore(snapshot);
+        expect((await b.backup.snapshot()) as WeeksSnapshot).toEqual(snapshot);
+
+        const old: WeeksSnapshot = { ...snapshot, routineWeeks: undefined };
+        delete old.routineWeeks;
+        old.routineDays = snapshot.routineDays.map((d) => ({ ...d, weekId: undefined }));
+        await b.backup.restore(old);
+        const restored = (await b.backup.snapshot()) as WeeksSnapshot;
+        expect(restored.routineWeeks).toHaveLength(1);
+        expect(restored.routineDays.map((d) => d.weekId)).toEqual([restored.routineWeeks?.[0]?.id]);
       });
 
       it('list: active first, then updatedAt desc; archived excluded unless asked', async () => {
@@ -2778,6 +2831,7 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         expect(empty).toEqual({
           exercises: [],
           routines: [],
+          routineWeeks: [],
           routineDays: [],
           plannedExercises: [],
           plannedGroups: [],

@@ -2,13 +2,34 @@
 
 const KG_PER_LB = 0.45359237;
 
-/** Generates a UUID v4. Math.random based: ids are opaque, not secrets. */
-export function newId(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+let lastIdMs = 0;
+let idSequence = 0;
+
+const hex = (value: number, digits: number): string => value.toString(16).padStart(digits, '0');
+const randomHex = (digits: number): string =>
+  Array.from({ length: digits }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+
+/**
+ * Generates a UUID v7 (RFC 9562): 48-bit Unix ms timestamp, so ids sort by creation time (good for
+ * SQLite index locality and sync). Ids created in the same millisecond keep a strictly increasing
+ * order through a 12-bit counter (the clock never goes backwards here). Math.random based: ids are
+ * opaque, not secrets. Older v4 ids stay as they are.
+ */
+export function newId(now: number = Date.now()): string {
+  let ms = Math.max(now, lastIdMs);
+  if (ms === lastIdMs) {
+    idSequence += 1;
+    if (idSequence > 0xfff) {
+      ms += 1;
+      idSequence = 0;
+    }
+  } else {
+    idSequence = Math.floor(Math.random() * 0x400);
+  }
+  lastIdMs = ms;
+  const time = hex(ms, 12);
+  const variant = hex(0x8 | Math.floor(Math.random() * 4), 1);
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${hex(idSequence, 3)}-${variant}${randomHex(3)}-${randomHex(12)}`;
 }
 
 /** Current time as an ISO 8601 UTC string. */

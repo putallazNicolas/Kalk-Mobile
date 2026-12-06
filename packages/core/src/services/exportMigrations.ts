@@ -175,6 +175,15 @@ export function migrateExportV6ToV7(payload: Row): Row {
   return { ...payload, data };
 }
 
+/**
+ * v7 -> v8: weeks and authors. `routineWeeks` starts empty (the importer makes one week per
+ * routine and points every day at it) and `authorId` is filled by the importer with the owner.
+ */
+export function migrateExportV7ToV8(payload: Row): Row {
+  const data = isRow(payload.data) ? payload.data : {};
+  return { ...payload, data: { routineWeeks: [], ...data } };
+}
+
 /** A step upgrading a payload from version N to N + 1. Receives and returns the whole envelope. */
 export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<string, unknown>;
 
@@ -190,6 +199,7 @@ export const EXPORT_MIGRATIONS: Record<number, ExportMigrationStep> = {
   4: migrateExportV4ToV5,
   5: migrateExportV5ToV6,
   6: migrateExportV6ToV7,
+  7: migrateExportV7ToV8,
 };
 
 /**

@@ -1,6 +1,7 @@
 import type { BackupRepo, DataSnapshot } from '../contracts';
 import type { SqliteContext } from './context';
 import { inTransaction } from './driver';
+import { completeWeeks, type WeeksSnapshot } from '../weeks';
 import { readSettings, writeSettings } from './settings';
 import {
   ACCESSORIES,
@@ -10,6 +11,7 @@ import {
   PLANNED_GROUPS,
   ROUTINES,
   ROUTINE_DAYS,
+  ROUTINE_WEEKS,
   WORKOUTS,
   WORKOUT_EXERCISES,
   WORKOUT_GROUPS,
@@ -25,6 +27,7 @@ const INSERT_ORDER = [
   ['exercises', EXERCISES],
   ['accessories', ACCESSORIES],
   ['routines', ROUTINES],
+  ['routineWeeks', ROUTINE_WEEKS],
   ['routineDays', ROUTINE_DAYS],
   ['plannedExercises', PLANNED_EXERCISES],
   ['plannedGroups', PLANNED_GROUPS],
@@ -47,14 +50,15 @@ export function createBackupRepo({ db }: SqliteContext): BackupRepo {
       return snapshot as unknown as DataSnapshot;
     },
 
-    async restore(snapshot) {
+    async restore(raw) {
+      const snapshot: WeeksSnapshot = { ...raw, ...completeWeeks(raw) };
       await inTransaction(db, async () => {
         for (const [, spec] of [...INSERT_ORDER].reverse()) {
           await db.run(`DELETE FROM ${spec.table}`);
         }
         await db.run('DELETE FROM settings');
         for (const [key, spec] of INSERT_ORDER) {
-          for (const row of snapshot[key] as object[]) {
+          for (const row of (snapshot[key] ?? []) as object[]) {
             await insertRow(db, spec as TableSpec<object>, row);
           }
         }

@@ -27,6 +27,7 @@ import type {
   RepsMode,
   Routine,
   RoutineDay,
+  RoutineWeek,
   Settings,
   SettingsPatch,
   TrackingType,
@@ -449,6 +450,11 @@ export interface DataSnapshot {
   accessories: Accessory[];
   workoutSetAccessories: WorkoutSetAccessory[];
   exerciseAccessories: ExerciseAccessory[];
+  /**
+   * v8 (V2): Program → Week → Day. Optional so older snapshots still type-check; restoring one
+   * without weeks creates one week per routine.
+   */
+  routineWeeks?: RoutineWeek[];
   settings: Settings;
 }
 

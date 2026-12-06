@@ -2,6 +2,7 @@ import { EXERCISE_SEED, seedExerciseId } from '../seed';
 import { createDomainServices } from '../services';
 import { createSqlJsDriver } from '../testing/sqlJsDriver';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations } from './migrations';
+import { withoutV8Columns } from '../testing/v8Columns';
 import { createSqliteRepositories } from './index';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -132,10 +133,10 @@ const snapshotTables = async (driver: Driver): Promise<Record<(typeof TABLES)[nu
 
 describe('sqlite migration v3 -> v4 with real v3 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
+    expect(LATEST_SCHEMA_VERSION).toBe(8);
     const driver = await buildV3Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(7);
+    expect(await version(driver)).toBe(8);
     const before = await driver.all('SELECT * FROM exercises ORDER BY id');
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await driver.all('SELECT * FROM exercises ORDER BY id')).toEqual(before);
@@ -150,8 +151,8 @@ describe('sqlite migration v3 -> v4 with real v3 data', () => {
     await createSqliteRepositories(driver, { seed: false, now: clock });
     const after = await snapshotTables(driver);
 
-    expect(after.routines).toEqual(before.routines);
-    expect(after.routine_days).toEqual(before.routine_days);
+    expect(withoutV8Columns(after.routines)).toEqual(before.routines);
+    expect(withoutV8Columns(after.routine_days)).toEqual(before.routine_days);
     expect(after.workouts).toEqual(
       before.workouts.map((row) => ({
         ...row,
