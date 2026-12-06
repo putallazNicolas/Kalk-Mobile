@@ -5,6 +5,7 @@ import {
 } from '@expo-google-fonts/barlow-condensed';
 import {
   Barlow_400Regular,
+  Barlow_400Regular_Italic,
   Barlow_500Medium,
   Barlow_600SemiBold,
   Barlow_700Bold,
@@ -71,6 +72,7 @@ export default function RootLayout() {
     BarlowCondensed_700Bold,
     BarlowCondensed_800ExtraBold,
     Barlow_400Regular,
+    Barlow_400Regular_Italic,
     Barlow_500Medium,
     Barlow_600SemiBold,
     Barlow_700Bold,
