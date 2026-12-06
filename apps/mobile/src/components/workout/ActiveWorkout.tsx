@@ -209,7 +209,13 @@ export function ActiveWorkout({
   const [rest, setRest] = useState<ActiveRest | null>(null);
   // Fixed notes (Exercise.notes) and the NoteComposer that is open, if any (design/S10).
   const [fixedNotes, setFixedNotes] = useState<Record<string, string>>(notes ?? {});
-  const [noteFor, setNoteFor] = useState<{ exerciseId: string; name: string } | null>(null);
+  const [noteFor, setNoteFor] = useState<{
+    exerciseId: string;
+    name: string;
+    kind: 'fixed' | 'today';
+    /** The WorkoutExercise whose today's note is being written. */
+    weId?: string;
+  } | null>(null);
   const restNotice = useRestNotification(rest, restNotifications, (next) => {
     void attempt(() => repos.settings.update({ restNotifications: next }));
   });
@@ -1116,7 +1122,17 @@ export function ActiveWorkout({
           registerRef={registerRef}
           onBlockLayout={layoutY}
           accessories={accessories}
-          onEditNote={(m) => setNoteFor({ exerciseId: m.exercise.exerciseId, name: m.name })}
+          onEditNote={(m) =>
+            setNoteFor({ exerciseId: m.exercise.exerciseId, name: m.name, kind: 'fixed' })
+          }
+          onEditTodayNote={(m) =>
+            setNoteFor({
+              exerciseId: m.exercise.exerciseId,
+              name: m.name,
+              kind: 'today',
+              weId: m.exercise.id,
+            })
+          }
         />
       );
     else if (done)
@@ -1166,8 +1182,21 @@ export function ActiveWorkout({
         unit={unit}
         inputs={inputs}
         pinnedNote={fixedNotes[e.exerciseId]}
+        todayNote={e.note}
         onEditNote={() =>
-          setNoteFor({ exerciseId: e.exerciseId, name: names[e.exerciseId] ?? 'Ejercicio' })
+          setNoteFor({
+            exerciseId: e.exerciseId,
+            name: names[e.exerciseId] ?? 'Ejercicio',
+            kind: 'fixed',
+          })
+        }
+        onEditTodayNote={() =>
+          setNoteFor({
+            exerciseId: e.exerciseId,
+            name: names[e.exerciseId] ?? 'Ejercicio',
+            kind: 'today',
+            weId: e.id,
+          })
         }
         timed={timed[e.exerciseId]}
         running={running}
@@ -1222,6 +1251,18 @@ export function ActiveWorkout({
         return next;
       });
     }
+  }
+
+  /** Today's note (WorkoutExercise.note): shown at once, saved in tap order, undone if it fails. */
+  async function saveTodayNote(weId: string, text: string | null) {
+    const ex = workoutRef.current.exercises.find((x) => x.id === weId);
+    if (!ex || (ex.note ?? null) === text) return;
+    const before = ex.note;
+    patchExercise(weId, (e) => ({ ...e, note: text ?? undefined }));
+    const saved = await enqueue(() =>
+      attempt(() => repos.workouts.updateWorkoutExercise(weId, { note: text })),
+    );
+    if (!saved) patchExercise(weId, (e) => ({ ...e, note: before }));
   }
 
   function closeNote() {
@@ -1500,11 +1541,19 @@ export function ActiveWorkout({
       {noteFor ? (
         <NoteComposer
           visible
-          kind="fixed"
+          kind={noteFor.kind}
           exerciseName={noteFor.name}
-          value={fixedNotes[noteFor.exerciseId] ?? ''}
+          value={
+            noteFor.kind === 'fixed'
+              ? (fixedNotes[noteFor.exerciseId] ?? '')
+              : (workout.exercises.find((x) => x.id === noteFor.weId)?.note ?? '')
+          }
           restEndsAt={rest?.endsAt}
-          onSave={(text) => void saveFixedNote(noteFor.exerciseId, text)}
+          onSave={(text) =>
+            noteFor.kind === 'fixed'
+              ? void saveFixedNote(noteFor.exerciseId, text)
+              : void saveTodayNote(noteFor.weId!, text)
+          }
           onClose={closeNote}
         />
       ) : null}

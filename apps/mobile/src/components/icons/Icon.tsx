@@ -117,7 +117,16 @@ const ICONS = {
     </>
   ),
   pencil: <Path d="M4 20h4L19 9l-4-4L4 16z" />,
+  /** Speech balloon: today's note (design/S10). */
   note: <Path d="M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z" />,
+  /** Clock going back: "La última vez" (design/S10 LastTimeNote). */
+  history: (
+    <>
+      <Path d="M4 12a8 8 0 1 0 2.4-5.7" />
+      <Path d="M4 4.5v3.5h3.5" />
+      <Path d="M12 8v4l2.5 2" />
+    </>
+  ),
   pin: <Path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10zM12 13.5V21" />,
   reorder: (
     <>
