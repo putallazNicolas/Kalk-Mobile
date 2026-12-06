@@ -235,6 +235,8 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           ...(s.reps !== undefined ? { reps: s.reps } : {}),
           ...(s.durationSeconds !== undefined ? { durationSeconds: s.durationSeconds } : {}),
         })),
+        // Only this session's note: an older one is never looked up.
+        ...(entry.workoutExercise.note !== undefined ? { note: entry.workoutExercise.note } : {}),
       };
     }
     return null;
@@ -503,7 +505,6 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
               }
             : {}),
           restSeconds: planned.restSeconds,
-          notes: planned.notes,
           sets: withAccessories(
             await prefilledSets(planned.exerciseId, plannedSetReps.length),
             tracking ? await accessoriesForSets(planned.exerciseId, plannedSetReps.length) : [],
@@ -876,6 +877,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
               }
             : {}),
           durationSecondsTotal: timedSecondsOf(we.sets),
+          ...(we.note !== undefined ? { note: we.note } : {}),
           ...(we.groupId !== undefined
             ? { groupId: we.groupId, groupLabel: labelOf.get(we.id) ?? '' }
             : {}),
@@ -947,6 +949,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           volumeKg: volumeOf(done),
           ...(bestTimeSet ? { bestTimeSet } : {}),
           sets: done,
+          ...(entry.workoutExercise.note !== undefined ? { note: entry.workoutExercise.note } : {}),
         });
       }
       return points;

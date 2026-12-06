@@ -74,7 +74,7 @@ describe.each(BACKENDS)('domain services on %s', (_name, build) => {
             exerciseId: exercises[name]!,
             plannedSets: [{ reps: '8-10' }, { reps: '8-10' }, { reps: '8-10' }],
             restSeconds: 90,
-            notes: 'n',
+            notes: 'ignored',
           },
         ]);
       }
@@ -125,9 +125,11 @@ describe.each(BACKENDS)('domain services on %s', (_name, build) => {
         plannedReps: '3 × 8-10',
         plannedSetReps: ['8-10', '8-10', '8-10'],
         restSeconds: 90,
-        notes: 'n',
         skipped: false,
       });
+      // v7: the planned note is neither stored nor copied into the workout
+      expect(w.exercises[0]?.notes).toBeUndefined();
+      expect(w.exercises[0]?.note).toBeUndefined();
       for (const e of w.exercises) {
         expect(e.sets).toHaveLength(3);
         for (const s of e.sets) {

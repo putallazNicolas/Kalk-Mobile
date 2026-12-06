@@ -10,6 +10,7 @@ import {
   compareExercises,
   matchesExerciseFilter,
   patchCustomExercise,
+  withFixedNote,
 } from '../rules';
 import { newId } from '../utils';
 import type { SqliteContext } from './context';
@@ -76,6 +77,12 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
       if (next.trackingType !== current.trackingType && (await isUsed(id))) {
         throw new ValidationError('use changeTrackingType to change an exercise with history');
       }
+      await updateRow(db, EXERCISES, next);
+      return next;
+    },
+
+    async setNotes(id, notes) {
+      const next = withFixedNote(await get(id), notes, now());
       await updateRow(db, EXERCISES, next);
       return next;
     },

@@ -29,6 +29,7 @@ import {
   compact,
   createGroupOps,
   insertionPointOutsideGroups,
+  withTodayNote,
   resolveGroups,
   sortAccessoryIds,
 } from '../rules';
@@ -296,6 +297,12 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
 
     async updateWorkoutExercise(id, patch) {
       const we = getWorkoutExercise(id);
+      if (patch.note !== undefined) {
+        // Validated before mutating; the field stays truly absent when cleared.
+        const next = withTodayNote(we, patch.note);
+        if (next.note === undefined) delete we.note;
+        else we.note = next.note;
+      }
       if (patch.skipped !== undefined) we.skipped = patch.skipped;
       return cloneWorkoutExercise(we);
     },

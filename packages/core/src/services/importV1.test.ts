@@ -112,13 +112,18 @@ describe.each(BACKENDS)('importing a v1 file on %s', (_name, build) => {
     expect(p2).toMatchObject({
       repsMode: 'same',
       plannedSets: [{ reps: 'AMRAP' }, { reps: 'AMRAP' }],
-      notes: 'n',
     });
+    // v7: the planned note moved to the exercise's fixed note
+    expect('notes' in p2!).toBe(false);
     expect('restSeconds' in p2!).toBe(false);
     const day = (await repos.routines.getById('r1'))!.days[0]!.exercises;
     expect(day[2]?.restSeconds).toBe(15); // 5 -> 15, never 0 ("Sin descanso")
     expect(day[3]?.restSeconds).toBe(0); // 0 stays 0
-    expect(await repos.exercises.getById('e1')).toMatchObject({ updatedAt: ts, createdAt: ts });
+    expect(await repos.exercises.getById('e1')).toMatchObject({
+      updatedAt: ts,
+      createdAt: ts,
+      notes: 'n',
+    });
     const w = (await repos.workouts.getById('w1'))!;
     expect(w.exercises[0]).toMatchObject({
       plannedSets: 3,

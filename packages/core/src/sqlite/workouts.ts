@@ -27,6 +27,7 @@ import {
   compact,
   createGroupOps,
   insertionPointOutsideGroups,
+  withTodayNote,
   resolveGroups,
 } from '../rules';
 import { newId } from '../utils';
@@ -327,7 +328,8 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     },
 
     async updateWorkoutExercise(id, patch) {
-      const we = await getWorkoutExercise(id);
+      const current = await getWorkoutExercise(id);
+      const we = patch.note === undefined ? current : withTodayNote(current, patch.note);
       if (patch.skipped !== undefined) we.skipped = patch.skipped;
       await updateRow(db, WORKOUT_EXERCISES, we);
       return we;

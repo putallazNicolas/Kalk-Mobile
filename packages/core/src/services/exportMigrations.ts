@@ -1,4 +1,5 @@
 import { EXPORT_FORMAT, EXPORT_VERSION, ValidationError } from '../contracts';
+import { mergeFixedNotes } from '../mergeFixedNotes';
 import { legacyPlan, legacyRestSeconds, legacySetReps } from '../legacy';
 import { seedMovementPattern } from '../seed';
 
@@ -119,6 +120,61 @@ export function migrateExportV5ToV6(payload: Row): Row {
   return { ...payload, data };
 }
 
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+const numberOf = (value: unknown): number => (typeof value === 'number' ? value : 0);
+
+/**
+ * v6 -> v7, the same rule as the SQLite migration: every non-empty planned note is merged into the
+ * fixed note of its exercise (mergeFixedNotes, routine -> day -> exercise order) and the planned
+ * notes are emptied. Malformed rows are passed through for the validator to report.
+ */
+export function migrateExportV6ToV7(payload: Row): Row {
+  let data = isRow(payload.data) ? payload.data : {};
+  const rows = (table: string): Row[] =>
+    Array.isArray(data[table]) ? (data[table] as unknown[]).filter(isRow) : [];
+  const routineRank = new Map(
+    [...rows('routines')]
+      .sort(
+        (a, b) =>
+          textOf(a.createdAt).localeCompare(textOf(b.createdAt)) ||
+          textOf(a.id).localeCompare(textOf(b.id)),
+      )
+      .map((r, i) => [r.id, i] as const),
+  );
+  const days = new Map(rows('routineDays').map((d) => [d.id, d] as const));
+  const rank = (p: Row): [number, number, number] => {
+    const day = days.get(p.dayId);
+    return [
+      day ? (routineRank.get(day.routineId) ?? Infinity) : Infinity,
+      day ? numberOf(day.order) : 0,
+      numberOf(p.order),
+    ];
+  };
+  const withNotes = rows('plannedExercises')
+    .filter((p) => typeof p.notes === 'string')
+    .sort((a, b) => {
+      const [ra, rb] = [rank(a), rank(b)];
+      return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2];
+    });
+  const byExercise = new Map<unknown, string[]>();
+  for (const p of withNotes) {
+    byExercise.set(p.exerciseId, [...(byExercise.get(p.exerciseId) ?? []), p.notes as string]);
+  }
+  data = mapRows(data, 'exercises', (row) => {
+    const texts = byExercise.get(row.id);
+    if (!texts) return row;
+    const { notes: current, ...rest } = row;
+    const merged = mergeFixedNotes(typeof current === 'string' ? current : undefined, texts);
+    return merged === undefined ? rest : { ...rest, notes: merged };
+  });
+  data = mapRows(data, 'plannedExercises', (row) => {
+    const rest = { ...row };
+    delete rest.notes;
+    return rest;
+  });
+  return { ...payload, data };
+}
+
 /** A step upgrading a payload from version N to N + 1. Receives and returns the whole envelope. */
 export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<string, unknown>;
 
@@ -133,6 +189,7 @@ export const EXPORT_MIGRATIONS: Record<number, ExportMigrationStep> = {
   3: migrateExportV3ToV4,
   4: migrateExportV4ToV5,
   5: migrateExportV5ToV6,
+  6: migrateExportV6ToV7,
 };
 
 /**
