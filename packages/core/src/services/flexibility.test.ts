@@ -707,7 +707,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       await ctx.repos.workouts.softDelete(gone);
 
       const payload = await ctx.services.exportAllData();
-      expect(payload.version).toBe(7);
+      expect(payload.version).toBe(8);
       expect(payload.data.workouts.map((w) => w.id)).toEqual([keep]);
       expect(new Set(payload.data.workoutExercises.map((e) => e.workoutId))).toEqual(
         new Set([keep]),

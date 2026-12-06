@@ -220,8 +220,11 @@ export interface AccessoryFilter {
  * v1–v6 file merges every non-empty PlannedExercise.notes into its Exercise.notes with
  * mergeFixedNotes (same rule as the SQLite v7 migration) and empties it.
  * importAllData still accepts v1–v6 files and converts them.
+ * v8 (V2 · etapa 1): routineWeeks (one per routine), RoutineDay.weekId, Routine.authorId. Older files
+ * import with one week per routine and authorId = ownerId. Sync metadata (outbox, sync_state) is
+ * per device and never exported.
  */
-export const EXPORT_VERSION = 7;
+export const EXPORT_VERSION = 8;
 
 /**
  * v7 merge of old Armar día notes into the fixed note (design/S10 N-2a; the owner's rule wins over

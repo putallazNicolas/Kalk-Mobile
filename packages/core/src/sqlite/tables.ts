@@ -6,6 +6,7 @@ import type {
   PlannedGroup,
   Routine,
   RoutineDay,
+  RoutineWeek,
   Workout,
   WorkoutExercise,
   WorkoutGroup,
@@ -48,12 +49,27 @@ export const EXERCISES: TableSpec<Exercise> = {
 };
 export const ROUTINES: TableSpec<Routine> = {
   table: 'routines',
-  cols: ['id', 'name', 'isActive', 'archived', 'createdAt', 'updatedAt', 'ownerId', 'createdBy'],
+  cols: [
+    'id',
+    'name',
+    'isActive',
+    'archived',
+    'createdAt',
+    'updatedAt',
+    'ownerId',
+    'createdBy',
+    'authorId',
+  ],
   bools: ['isActive', 'archived'],
+};
+export const ROUTINE_WEEKS: TableSpec<RoutineWeek> = {
+  table: 'routine_weeks',
+  cols: ['id', 'routineId', 'order', 'name'],
+  bools: [],
 };
 export const ROUTINE_DAYS: TableSpec<RoutineDay> = {
   table: 'routine_days',
-  cols: ['id', 'routineId', 'name', 'order'],
+  cols: ['id', 'routineId', 'weekId', 'name', 'order'],
   bools: [],
 };
 export const PLANNED_EXERCISES: TableSpec<PlannedExercise> = {
@@ -225,6 +241,29 @@ export async function insertRow<T>(
   const marks = spec.cols.map(() => '?').join(', ');
   const verb = options.orIgnore ? 'INSERT OR IGNORE' : 'INSERT';
   await db.run(`${verb} INTO ${spec.table} (${cols}) VALUES (${marks})`, toParams(spec, entity));
+}
+
+/**
+ * Inserts the row or, when one with the same key exists, overwrites every other column in place
+ * (an UPSERT, never INSERT OR REPLACE: that would delete the row first and cascade to its children).
+ */
+export async function upsertRow<T>(
+  db: SqlDriver,
+  spec: TableSpec<T>,
+  entity: T,
+  keyCols: readonly string[],
+): Promise<void> {
+  const cols = spec.cols.map(q).join(', ');
+  const marks = spec.cols.map(() => '?').join(', ');
+  const rest = spec.cols.filter((c) => !keyCols.includes(c));
+  const action =
+    rest.length === 0
+      ? 'DO NOTHING'
+      : `DO UPDATE SET ${rest.map((c) => `${q(c)} = excluded.${q(c)}`).join(', ')}`;
+  await db.run(
+    `INSERT INTO ${spec.table} (${cols}) VALUES (${marks}) ON CONFLICT(${keyCols.map(q).join(', ')}) ${action}`,
+    toParams(spec, entity),
+  );
 }
 
 /** Overwrites every column of the row with the entity's values (absent optional -> NULL). */
