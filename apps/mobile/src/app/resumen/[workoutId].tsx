@@ -25,6 +25,7 @@ import {
   TextField,
 } from '../../components';
 import { GroupBadge } from '../../components/GroupBadge';
+import { ResultNote } from '../../components/ResultNote';
 import { PlanChangesCard } from '../../components/summary/PlanChangesCard';
 import { RecordLights } from '../../components/summary/RecordLights';
 import { useRepositories, useServices } from '../../data/DataProvider';
@@ -250,13 +251,19 @@ function SetsWithAccessories({
   show: boolean;
   unit: WeightUnit;
 }) {
-  if (!show || !detail) return null;
+  if (!detail) return null;
   const exercises = detail.exercises
     .map((e) => ({ e, sets: e.sets.filter((s) => s.completed) }))
     .filter((x) => x.sets.length > 0);
-  if (!exercises.some((x) => x.sets.some((s) => (s.accessoryIds?.length ?? 0) > 0))) return null;
+  const hasAccessories =
+    show && exercises.some((x) => x.sets.some((s) => (s.accessoryIds?.length ?? 0) > 0));
+  const hasNotes = exercises.some((x) => (x.e.note?.trim() ?? '') !== '');
+  if (!hasAccessories && !hasNotes) return null;
   return (
-    <View style={styles.best} accessibilityLabel="Series con accesorios">
+    <View
+      style={styles.best}
+      accessibilityLabel={hasAccessories ? 'Series con accesorios' : 'Series'}
+    >
       <Text variant="label" style={styles.sectionLabel}>
         Series
       </Text>
@@ -287,10 +294,11 @@ function SetsWithAccessories({
                   {s.id === prSetId ? <PrTag /> : null}
                 </View>
                 <View style={styles.setMarks}>
-                  <AccessoryMark names={namesOf(s.accessoryIds)} />
+                  <AccessoryMark names={show ? namesOf(s.accessoryIds) : []} />
                 </View>
               </View>
             ))}
+            <ResultNote note={e.note} name={exerciseNames.get(e.id) ?? 'Ejercicio'} variant="box" />
           </View>
         );
       })}
@@ -518,7 +526,7 @@ export default function SummaryScreen() {
                 group !== undefined && group.workoutExerciseIds[0] === e.workoutExerciseId;
               const last = i === data.exercises.length - 1;
               return (
-                <View key={e.workoutExerciseId}>
+                <View key={e.workoutExerciseId} style={!last && styles.tableRowBorder}>
                   {first ? (
                     <View style={styles.groupHead}>
                       <Text variant="label" color="accent" numberOfLines={1}>
@@ -526,7 +534,7 @@ export default function SummaryScreen() {
                       </Text>
                     </View>
                   ) : null}
-                  <View style={[styles.tableRow, !last && styles.tableRowBorder]}>
+                  <View style={styles.tableRow}>
                     <View style={[styles.flex, styles.nameColumn]}>
                       <View style={styles.nameCell}>
                         {group && e.groupLabel ? <GroupBadge label={e.groupLabel} /> : null}
@@ -560,6 +568,11 @@ export default function SummaryScreen() {
                       {e.bestSet ? formatNumber(kgToUnit(e.bestSet.e1rmKg, unit), 0) : '—'}
                     </Text>
                   </View>
+                  {e.note ? (
+                    <View style={styles.tableNote}>
+                      <ResultNote note={e.note} name={e.exerciseName} variant="inline" />
+                    </View>
+                  ) : null}
                 </View>
               );
             })}
@@ -673,6 +686,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.md + 2,
   },
+  tableNote: { paddingHorizontal: space.md + 2, paddingBottom: space.md - 2, marginTop: -space.xs },
   groupHead: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xs },
   tableRowBorder: { borderBottomWidth: stroke.hairline, borderBottomColor: colors.divider },
   nameColumn: { gap: 3, paddingVertical: space.xs + 2 },

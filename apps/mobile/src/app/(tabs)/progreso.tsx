@@ -50,6 +50,8 @@ import {
   type SessionEntry,
   type TimeSessionEntry,
 } from '../../lib/progress';
+import { NoteComposer } from '../../components/NoteComposer';
+import { PinnedNote } from '../../components/PinnedNote';
 import { formatSet } from '../../lib/formatSet';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, hit, radii, space, stroke } from '../../theme';
@@ -66,6 +68,9 @@ export default function ProgresoScreen() {
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   const [pickedRange, setPickedRange] = useState<RangeKey | undefined>(undefined);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Fixed notes edited here (Exercise.notes), over what the list loaded; null = cleared.
+  const [editedNotes, setEditedNotes] = useState<Record<string, string | null>>({});
+  const [noteOpen, setNoteOpen] = useState(false);
 
   const base = useFocusAsync(async () => {
     const [exercises, weekly, active] = await Promise.all([
@@ -123,6 +128,18 @@ export default function ProgresoScreen() {
     [selected?.id, base.data, filter?.accessoryId, filter?.with],
   );
 
+  async function saveFixedNote(id: string, text: string | null, stored: string | undefined) {
+    const before: string | null = id in editedNotes ? (editedNotes[id] ?? null) : (stored ?? null);
+    if ((before ?? null) === text) return;
+    setEditedNotes((cur) => ({ ...cur, [id]: text }));
+    try {
+      await repos.exercises.setNotes(id, text);
+    } catch {
+      // Back to what was stored: the person sees the note did not take.
+      setEditedNotes((cur) => ({ ...cur, [id]: before }));
+    }
+  }
+
   const isTime = selected?.trackingType === 'time';
   const entries = useMemo(
     () => (isTime ? [] : analyzeSessions(progress.data ?? [])),
@@ -178,6 +195,14 @@ export default function ProgresoScreen() {
             </View>
             <Icon name="chevronDown" size={22} color="accent" strokeWidth={2.4} />
           </PressableScale>
+        ) : null}
+
+        {selected ? (
+          <PinnedNote
+            note={(selected.id in editedNotes ? editedNotes[selected.id] : selected.notes) ?? ''}
+            name={selected.name}
+            onPress={() => setNoteOpen(true)}
+          />
         ) : null}
 
         {filterAccessory ? (
@@ -293,7 +318,7 @@ export default function ProgresoScreen() {
                 Mejor tiempo
               </Text>
             </View>
-            <HistoryList rows={timeHistoryRows(visibleTime, data.dayNames, unit)} />
+            <HistoryList rows={timeHistoryRows(visibleTime, data.dayNames, unit, selected?.name)} />
           </>
         ) : null}
         {!isTime && visible.length > 0 ? (
@@ -304,10 +329,21 @@ export default function ProgresoScreen() {
                 Mejor serie · e1RM
               </Text>
             </View>
-            <HistoryList rows={historyRows(visible, data.dayNames, unit)} />
+            <HistoryList rows={historyRows(visible, data.dayNames, unit, selected?.name)} />
           </>
         ) : null}
       </ScrollView>
+
+      {noteOpen && selected ? (
+        <NoteComposer
+          visible
+          kind="fixed"
+          exerciseName={selected.name}
+          value={(selected.id in editedNotes ? editedNotes[selected.id] : selected.notes) ?? ''}
+          onSave={(text) => void saveFixedNote(selected.id, text, selected.notes)}
+          onClose={() => setNoteOpen(false)}
+        />
+      ) : null}
 
       <ExercisePicker
         visible={pickerOpen}
@@ -386,6 +422,7 @@ function timeHistoryRows(
   entries: TimeSessionEntry[],
   dayNames: Map<string, string>,
   unit: 'kg' | 'lb',
+  exerciseName?: string,
 ): HistoryRow[] {
   return [...entries].reverse().map((e) => {
     const day = dayNames.get(e.point.workoutId);
@@ -394,6 +431,8 @@ function timeHistoryRows(
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
       detail: day ? `${day} · ${sets}` : sets,
+      note: e.point.note,
+      exerciseName,
       bestSet: formatTimeSet(e.best, unit),
       tag: e.pr ? 'PR' : undefined,
     };
@@ -404,6 +443,7 @@ function historyRows(
   entries: SessionEntry[],
   dayNames: Map<string, string>,
   unit: 'kg' | 'lb',
+  exerciseName?: string,
 ): HistoryRow[] {
   return [...entries].reverse().map((e) => {
     const day = dayNames.get(e.point.workoutId);
@@ -412,6 +452,8 @@ function historyRows(
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
       detail: day ? `${day} · ${sets}` : sets,
+      note: e.point.note,
+      exerciseName,
       bestSet: formatSet(e.bestSet, unit),
       e1rm: formatNumber(kgToUnit(e.point.bestE1rmKg, unit)),
       tag: e.prE1rm ? 'PR' : e.prWeight ? 'PR PESO' : undefined,

@@ -117,6 +117,7 @@ const ICONS = {
     </>
   ),
   pencil: <Path d="M4 20h4L19 9l-4-4L4 16z" />,
+  note: <Path d="M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z" />,
   pin: <Path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10zM12 13.5V21" />,
   reorder: (
     <>
