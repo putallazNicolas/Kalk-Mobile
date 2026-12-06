@@ -34,6 +34,8 @@ import { SwipeToDelete } from '../SwipeToDelete';
 import { TimeSetRow } from '../TimeSetRow';
 import { Text } from '../Text';
 import { AddSetButton } from './AddSetButton';
+import { CardFooter } from './CardFooter';
+import { LastTimeNote } from './LastTimeNote';
 
 const LONG_PRESS_MS = 400;
 const LOCKED_OPACITY = 0.6;
@@ -66,6 +68,10 @@ interface ExerciseBlockProps {
   pinnedNote?: string;
   /** Tap on the PinnedNote: opens the NoteComposer. */
   onEditNote?: () => void;
+  /** Today's note of this exercise in this workout (WorkoutExercise.note). */
+  todayNote?: string;
+  /** "Nota de hoy" (card footer) and the note line of a done row: opens the NoteComposer. */
+  onEditTodayNote?: () => void;
   /** Present for a "time" exercise: its sets use the TimeSetRow; `usesLoad` shows the KG column. */
   timed?: { usesLoad: boolean };
   /** The set whose stopwatch is running (any exercise): the others of this exercise are locked. */
@@ -126,6 +132,8 @@ export function ExerciseBlock({
   prSets,
   pinnedNote,
   onEditNote,
+  todayNote,
+  onEditTodayNote,
   timed,
   running = null,
   onStartSet,
@@ -231,6 +239,24 @@ export function ExerciseBlock({
             </Text>
           ) : null}
         </Pressable>
+        {todayNote?.trim() && onEditTodayNote ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Nota de hoy: ${todayNote.trim()}`}
+            onPress={onEditTodayNote}
+            style={styles.doneNote}
+          >
+            <Icon name="note" size={14} color="textSecondary" />
+            <Text
+              variant="bodyS"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={styles.doneNoteText}
+            >
+              {todayNote.trim()}
+            </Text>
+          </Pressable>
+        ) : null}
       </Animated.View>
     );
   } else if (mode === 'expanded') {
@@ -288,6 +314,7 @@ export function ExerciseBlock({
         ) : caption ? null : (
           <View style={styles.captionGap} />
         )}
+        {previous?.note ? <LastTimeNote note={previous.note} /> : null}
         <View style={styles.colHeader}>
           <Text variant="label" color="textTertiary" style={styles.colIndex}>
             #
@@ -422,7 +449,11 @@ export function ExerciseBlock({
             onDismiss={setHint.dismiss}
           />
         ) : null}
-        <AddSetButton onPress={onAddSet} />
+        {onEditTodayNote ? (
+          <CardFooter onAddSet={onAddSet} note={todayNote} onEditNote={onEditTodayNote} />
+        ) : (
+          <AddSetButton onPress={onAddSet} />
+        )}
       </Animated.View>
     );
   } else if (mode === 'next') {
@@ -544,6 +575,14 @@ const styles = StyleSheet.create({
   },
   cardLater: { borderRadius: radii.lg, borderColor: colors.divider },
   flex: { flex: 1 },
+  doneNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm - 2,
+    paddingHorizontal: space.md + 2,
+    paddingBottom: space.md - 2,
+  },
+  doneNoteText: { flex: 1, minWidth: 0, fontStyle: 'italic' },
   doneRow: {
     minHeight: hit.cta,
     flexDirection: 'row',

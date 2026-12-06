@@ -126,6 +126,8 @@ interface GroupTableProps {
   accessories?: WorkoutAccessories;
   /** Opens the NoteComposer for the member whose note is shown in the load panel. */
   onEditNote?: (member: GroupMember) => void;
+  /** Opens today's note of the member whose panel is up. */
+  onEditTodayNote?: (member: GroupMember) => void;
 }
 
 type CellState = 'done' | 'current' | 'pending';
@@ -159,6 +161,7 @@ export function GroupTable({
   onBlockLayout,
   accessories,
   onEditNote,
+  onEditTodayNote,
 }: GroupTableProps) {
   const [editId, setEditId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -378,6 +381,7 @@ export function GroupTable({
             }}
             onUndo={() => onToggleComplete(panelSet.id)}
             onEditNote={onEditNote ? () => onEditNote(panelMember) : undefined}
+            onEditTodayNote={onEditTodayNote ? () => onEditTodayNote(panelMember) : undefined}
             footer={
               accessories ? (
                 <AccessoryStrip
@@ -426,6 +430,8 @@ interface LoadPanelProps {
   onUndo: () => void;
   /** Opens the NoteComposer for this member's fixed note. */
   onEditNote?: () => void;
+  /** Opens this member's today's note (the "Hoy" button). */
+  onEditTodayNote?: () => void;
   /** Under the inputs (the AccessoryStrip). */
   footer?: ReactNode;
 }
@@ -450,6 +456,7 @@ function LoadPanel({
   onCheck,
   onUndo,
   onEditNote,
+  onEditTodayNote,
   footer,
 }: LoadPanelProps) {
   const reduced = useReducedMotion();
@@ -500,7 +507,31 @@ function LoadPanel({
         </Text>
       </View>
       {onEditNote ? (
-        <PinnedNote note={member.pinnedNote} name={member.name} onPress={onEditNote} />
+        <View style={styles.noteRow}>
+          <View style={styles.flex}>
+            <PinnedNote note={member.pinnedNote} name={member.name} onPress={onEditNote} />
+          </View>
+          {onEditTodayNote ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                member.exercise.note
+                  ? `Nota de hoy de ${member.name}: ${member.exercise.note}`
+                  : `Nota de hoy de ${member.name}`
+              }
+              onPress={onEditTodayNote}
+              style={[
+                styles.todayBtn,
+                member.exercise.note ? styles.todayFilled : styles.todayEmpty,
+              ]}
+            >
+              <Icon name="note" size={15} color={member.exercise.note ? 'accent' : 'textPrimary'} />
+              <Text variant="buttonS" color={member.exercise.note ? 'accent' : 'textPrimary'}>
+                Hoy
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
       {timed ? (
         <TimeSetRow
@@ -847,6 +878,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.textPrimary,
   },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  todayBtn: {
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+    paddingHorizontal: space.md - 2,
+    borderRadius: radii.md,
+  },
+  todayEmpty: { borderWidth: stroke.hairline, borderColor: colors.borderStrong },
+  todayFilled: { backgroundColor: colors.accentMuted },
   inputSmall: { ...inputType.numMInputSmall },
   unitLabel: {
     pointerEvents: 'none',

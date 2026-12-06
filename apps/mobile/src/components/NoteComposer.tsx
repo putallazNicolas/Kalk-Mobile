@@ -167,7 +167,7 @@ function ComposerBody({
       >
         <View {...(pan?.panHandlers ?? {})} style={styles.header}>
           <View style={styles.titleRow}>
-            {kind === 'fixed' ? <Icon name="pin" size={16} color="textPrimary" /> : null}
+            <Icon name={kind === 'fixed' ? 'pin' : 'note'} size={16} color="textPrimary" />
             <Text variant="label" color="textBody" numberOfLines={1} style={styles.title}>
               {title}
             </Text>
@@ -183,7 +183,7 @@ function ComposerBody({
           placeholder={kind === 'fixed' ? 'Asiento, agarre, polea…' : 'Cómo te fue hoy…'}
           placeholderTextColor={colors.textDisabled}
           selectionColor={colors.accent}
-          accessibilityLabel={kind === 'fixed' ? 'Nota fija' : 'Nota de hoy'}
+          accessibilityLabel={kind === 'fixed' ? 'Nota fija' : 'Texto de la nota de hoy'}
           style={styles.field}
           textAlignVertical="top"
         />
