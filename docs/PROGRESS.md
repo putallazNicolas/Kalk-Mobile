@@ -5,7 +5,7 @@
 Plan técnico: `docs/V2-PLAN.md`. PRs: #89 (plan), #90 (contratos), #91 (Worker base: Hono + D1 + tests en workerd),
 #92 (guía de Cloudflare y workflow de deploy, apagado), #93 (datos locales v8: semanas, `authorId`, cola de cambios con
 triggers, HLC, UUID v7), #94 (login con código de 6 dígitos, refresh y borrar cuenta), #95 (sync en el servidor:
-push/pull, gana la última edición por fila) y el del motor (`SyncEngine` en `@gym/core`, probado contra el Worker real).
+push/pull, gana la última edición por fila) y #96 (motor: `SyncEngine` en `@gym/core`, probado contra el Worker real).
 
 **Qué quedó hecho.** El servidor completo corre local y en CI: pide y verifica el código, mantiene la sesión
 (1 h + refresh de 180 días), borra la cuenta, y sube y baja cambios. En el teléfono, cada cambio queda anotado en una
