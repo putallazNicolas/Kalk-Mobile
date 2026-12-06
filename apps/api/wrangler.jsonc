@@ -19,6 +19,8 @@
     // Comma-separated emails that get the code in the response when EMAIL_MODE is "reveal".
     "TEST_EMAILS": "",
   },
+  // Cloudflare Email Service binding, used only when EMAIL_MODE is "send".
+  "send_email": [{ "name": "EMAIL" }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -38,6 +40,7 @@
         "EMAIL_FROM": "Kalk <login@example.invalid>",
         "TEST_EMAILS": "<OWNER_EMAIL>",
       },
+      "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
         {
           "binding": "DB",
@@ -56,6 +59,7 @@
         "EMAIL_FROM": "Kalk <login@<YOUR_DOMAIN>>",
         "TEST_EMAILS": "",
       },
+      "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
         {
           "binding": "DB",
