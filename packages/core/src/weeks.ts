@@ -1,11 +1,8 @@
 import type { DataSnapshot, RoutineWeek } from './contracts';
 import { newId } from './utils';
 
-/**
- * A snapshot with the V2 weeks. `DataSnapshot` (contracts) has no `routineWeeks` yet: until the
- * orchestrator adds it (optional), core carries it as an extra property of the same object.
- */
-export type WeeksSnapshot = DataSnapshot & { routineWeeks?: RoutineWeek[] };
+/** A snapshot with the V2 weeks (kept as an alias: `DataSnapshot.routineWeeks` is in contracts v8). */
+export type WeeksSnapshot = DataSnapshot;
 
 /**
  * Makes weeks consistent: every routine has at least one week and every day has a `weekId` of its

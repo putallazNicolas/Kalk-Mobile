@@ -252,7 +252,7 @@ describe('sqlite migration v5 -> v6 with real v5 data', () => {
     });
     const services = createDomainServices(repos, { now: clock });
     const payload = await services.exportAllData();
-    expect(payload.version).toBe(7);
+    expect(payload.version).toBe(8);
     expect(payload.data.accessories).toHaveLength(6);
     expect(payload.data.workoutSetAccessories).toEqual([]);
     expect(payload.data.exerciseAccessories).toEqual([]);

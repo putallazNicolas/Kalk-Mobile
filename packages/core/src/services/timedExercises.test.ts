@@ -735,7 +735,7 @@ describe.each(BACKENDS)('timed exercises on %s', (_name, build) => {
       await ctx.session(walk, [{ weightKg: 10, durationSeconds: 45 }]);
       const file = viaJson(await ctx.services.exportAllData());
       expect(file.version).toBe(EXPORT_VERSION);
-      expect(file.version).toBe(7);
+      expect(file.version).toBe(8);
 
       const target = await build(() => new Date(2026, 10, 3));
       const result = await createDomainServices(target).importAllData(file);

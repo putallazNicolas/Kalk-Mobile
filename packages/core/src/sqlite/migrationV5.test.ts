@@ -196,7 +196,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
     });
     const services = createDomainServices(repos, { now: clock });
     const payload = await services.exportAllData();
-    expect(payload.version).toBe(7);
+    expect(payload.version).toBe(8);
     expect(payload.data.plannedGroups).toEqual([]);
     expect(payload.data.workoutGroups).toEqual([]);
     expect(payload.data.workouts.map((w) => w.id).sort()).toEqual(['w1', 'w2']);
