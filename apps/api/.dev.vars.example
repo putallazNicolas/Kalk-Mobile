@@ -1,0 +1,3 @@
+# Copy to .dev.vars (gitignored) for wrangler dev. Never commit real secrets.
+# Generate a real one with: openssl rand -hex 32
+AUTH_SECRET=change-me-local-only
