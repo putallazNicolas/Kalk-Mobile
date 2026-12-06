@@ -28,6 +28,7 @@ import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { useNow } from '../lib/useNow';
 import { colors, hit, inputType, radii, space, stroke } from '../theme';
 
+import { Icon } from './icons';
 import { Text } from './Text';
 
 export type NoteKind = 'fixed' | 'today';
@@ -165,9 +166,12 @@ function ComposerBody({
         ]}
       >
         <View {...(pan?.panHandlers ?? {})} style={styles.header}>
-          <Text variant="label" color="textBody" numberOfLines={1} style={styles.title}>
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            {kind === 'fixed' ? <Icon name="pin" size={16} color="textPrimary" /> : null}
+            <Text variant="label" color="textBody" numberOfLines={1} style={styles.title}>
+              {title}
+            </Text>
+          </View>
           {restEndsAt ? <RestChip endsAt={restEndsAt} /> : null}
         </View>
         <TextInput
@@ -281,6 +285,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     minHeight: 28,
   },
+  titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1, minWidth: 0 },
   restChip: {
     height: 28,

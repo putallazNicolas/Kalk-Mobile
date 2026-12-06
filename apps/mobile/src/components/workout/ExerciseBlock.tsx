@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   caption: { paddingHorizontal: space.sm - 2, paddingBottom: space.md },
-  pinned: { paddingHorizontal: space.sm - 2, paddingBottom: space.sm },
+  pinned: { paddingHorizontal: space.sm - 2, paddingTop: space.xs, paddingBottom: space.sm },
   captionGap: { height: space.md },
   colHeader: {
     flexDirection: 'row',
