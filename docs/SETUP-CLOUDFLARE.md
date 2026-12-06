@@ -16,10 +16,11 @@ recién para mandar emails de verdad; mientras tanto podés probar con el **modo
 ## 2 · Crear la base de datos (D1)
 
 1. En el panel: **Storage & Databases → D1 SQL Database → Create database**.
-2. Nombre: `kalk-prod` (y si querés el entorno de pruebas, otra: `kalk-test`). Ubicación: dejá la automática.
+2. Creá dos: `kalk-test` (el entorno de pruebas, el que usás primero) y `kalk-prod` (producción). Ubicación: dejá la
+   automática.
 3. Abrí cada base y copiá su **Database ID**.
-4. Pasale los ids al orquestador (o editalos vos): van en `apps/api/wrangler.jsonc`, donde dice `<D1_DATABASE_ID>`, uno en
-   `env.production` y otro en `env.test`. No son secretos.
+4. Pasale los dos ids y tu email al orquestador (o editalos vos) en `apps/api/wrangler.jsonc`: `<D1_DATABASE_ID_TEST>`,
+   `<D1_DATABASE_ID_PROD>` y `<OWNER_EMAIL>` (el email que recibe el código en modo prueba). No son secretos.
 
 ## 3 · Crear un token de API con los permisos justos
 
@@ -35,22 +36,16 @@ recién para mandar emails de verdad; mientras tanto podés probar con el **modo
 
 En el repo: **Settings → Secrets and variables → Actions → New repository secret**:
 
-| Nombre                  | Valor                    |
-| ----------------------- | ------------------------ |
-| `CLOUDFLARE_API_TOKEN`  | el token del paso 3      |
-| `CLOUDFLARE_ACCOUNT_ID` | el Account ID del paso 1 |
+| Nombre                  | Valor                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | el token del paso 3                                                                                                                                                                                                 |
+| `CLOUDFLARE_ACCOUNT_ID` | el Account ID del paso 1                                                                                                                                                                                            |
+| `AUTH_SECRET`           | una clave larga al azar: generá una contraseña de 40 caracteres con el generador de contraseñas del iPhone o de tu gestor de contraseñas, y pegala acá. Firma los códigos y las sesiones; no la tenés que recordar. |
 
-Y el secreto del servidor (firma los códigos y las sesiones), una vez por entorno, desde una terminal con Node:
-
-```sh
-cd apps/api
-npx wrangler login
-openssl rand -base64 32 | npx wrangler secret put AUTH_SECRET --env production
-openssl rand -base64 32 | npx wrangler secret put AUTH_SECRET --env test
-```
-
-Con los dos secretos de GitHub cargados, el workflow **Deploy API** se activa solo: en cada merge a `main` aplica las
-migraciones de la base y publica el Worker. Si faltan, el workflow corre y termina sin hacer nada.
+Con los tres cargados (y los ids del paso 2 en el repo), el workflow **Deploy API** se activa solo: en cada merge a `main`
+aplica las migraciones de la base y publica el servidor en el entorno de **pruebas**. Producción se publica a mano:
+**Actions → Deploy API → Run workflow → production**. Si falta algo, el workflow termina en verde sin hacer nada y lo
+dice en el resumen.
 
 ## 5 · El dominio y los emails
 
