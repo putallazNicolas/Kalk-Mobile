@@ -4,6 +4,8 @@ import { authRoutes, type AppEnv, type Deps } from './auth';
 export type { AppEnv, Deps } from './auth';
 
 const EMAIL_MODES: readonly string[] = ['log', 'reveal', 'send'];
+/** Where the login code may be handed back in the response (the deployed test env and local dev). */
+const REVEAL_ENVIRONMENTS: readonly string[] = ['test', 'development'];
 
 /**
  * Config problems that must stop every request, not just login: "reveal" hands the login code to
@@ -11,8 +13,9 @@ const EMAIL_MODES: readonly string[] = ['log', 'reveal', 'send'];
  */
 export function configError(env: Env): string | null {
   if (!EMAIL_MODES.includes(env.EMAIL_MODE)) return 'invalid EMAIL_MODE';
-  if (env.ENVIRONMENT === 'production' && env.EMAIL_MODE === 'reveal') {
-    return 'EMAIL_MODE "reveal" is not allowed in production';
+  // Allowlist, not denylist: "reveal" only where it is meant to be (a typo like "prod" must not open it).
+  if (env.EMAIL_MODE === 'reveal' && !REVEAL_ENVIRONMENTS.includes(env.ENVIRONMENT)) {
+    return `EMAIL_MODE "reveal" is only allowed in ${REVEAL_ENVIRONMENTS.join(' and ')}`;
   }
   if (!env.AUTH_SECRET) return 'AUTH_SECRET is not set';
   return null;

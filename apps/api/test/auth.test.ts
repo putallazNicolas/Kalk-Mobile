@@ -439,6 +439,19 @@ describe('reveal mode and the production guard', () => {
     expect(h.sent).toHaveLength(0);
   });
 
+  it('allows "reveal" only in test and development (a misspelled environment is refused too)', async () => {
+    const h = makeHarness();
+    for (const ENVIRONMENT of ['prod', 'Production', 'staging', '']) {
+      const res = await h.request('/health', { method: 'GET' }, { ...reveal, ENVIRONMENT });
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: 'config_error' });
+    }
+    for (const ENVIRONMENT of ['test', 'development']) {
+      const res = await h.request('/health', { method: 'GET' }, { ...reveal, ENVIRONMENT });
+      expect(res.status).toBe(200);
+    }
+  });
+
   it('allows production with "send" and refuses an unknown mode or a missing secret', async () => {
     const h = makeHarness();
     expect(
