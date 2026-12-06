@@ -1,0 +1,532 @@
+import {
+  FREE_WORKOUTS_WITHOUT_ACCOUNT,
+  SYNC_PULL_MAX_LIMIT,
+  SYNC_PUSH_MAX_CHANGES,
+  type AuthRefreshRequest,
+  type AuthSession,
+  type SyncPullResponse,
+  type SyncPushRequest,
+  type SyncPushResponse,
+  type SyncSnapshot,
+  type SyncStatus,
+} from '../contracts';
+import type { SyncStore } from '../sqlite/syncStore';
+
+/**
+ * Client sync engine (docs/V2-PLAN.md §8). Platform-agnostic: everything it touches is injected
+ * (HTTP, tokens, network, clock, local store), so it runs the same on iOS, Android and in tests.
+ * It never blocks or awaits inside a local write: the hooks return at once and the work runs in
+ * the background, one run at a time.
+ */
+
+// ---------------------------------------------------------------------------
+// Injected pieces
+// ---------------------------------------------------------------------------
+
+/** What the engine needs from `createSyncStore` (see sqlite/syncStore.ts). */
+export type SyncEngineStore = Pick<
+  SyncStore,
+  | 'getState'
+  | 'updateState'
+  | 'pendingCount'
+  | 'readPending'
+  | 'markSent'
+  | 'applyRemote'
+  | 'assignAccount'
+>;
+
+/** The minimal slice of `fetch` the engine uses (React Native's global `fetch` fits). */
+export type FetchLike = (
+  url: string,
+  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string },
+) => Promise<{ status: number; json(): Promise<unknown> }>;
+
+export interface SyncTransport {
+  /** e.g. "https://api.example.com" (no trailing slash needed). */
+  baseUrl: string;
+  fetch: FetchLike;
+}
+
+/** Where the phone keeps the session (expo-secure-store in the app). */
+export interface TokenStore {
+  load(): Promise<AuthSession | null>;
+  save(session: AuthSession): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface SyncNetwork {
+  isOnline(): boolean | Promise<boolean>;
+  /** Called with the new state whenever connectivity changes. Returns the unsubscribe. */
+  subscribe(listener: (online: boolean) => void): () => void;
+}
+
+export interface SyncClock {
+  nowMs(): number;
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+// This package compiles without DOM or Node typings: timers come from the runtime's globals.
+const timers = globalThis as unknown as {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+};
+
+export const systemClock: SyncClock = {
+  nowMs: () => Date.now(),
+  setTimeout: (fn, ms) => timers.setTimeout(fn, ms),
+  clearTimeout: (handle) => timers.clearTimeout(handle),
+};
+
+export interface SyncEngineOptions {
+  store: SyncEngineStore;
+  transport: SyncTransport;
+  tokens: TokenStore;
+  network: SyncNetwork;
+  clock?: SyncClock;
+  /** Changes per push request (default and maximum SYNC_PUSH_MAX_CHANGES). */
+  batchSize?: number;
+  /** Rows per pull request (default and maximum SYNC_PULL_MAX_LIMIT). */
+  pullLimit?: number;
+  /** Periodic check while the app is open (default 60 s). */
+  tickMs?: number;
+  /** Retry delays after a failure, in ms; the last one repeats (default 1 s ... 60 s). */
+  backoffMs?: number[];
+  /** Consecutive failures before the state becomes `error` (default 3). */
+  errorAfterFailures?: number;
+}
+
+export interface LogoutResult {
+  /** False when changes are still pending and `force` was not set: nothing was done. */
+  loggedOut: boolean;
+  pending: number;
+}
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+/** Tokens rejected and the refresh failed: the user has to log in again. Data is untouched. */
+export class SyncAuthError extends Error {}
+/** The request did not reach the server or the server failed (retry with backoff). */
+export class SyncNetworkError extends Error {}
+/** The server refused the request for good (4xx other than 401). */
+export class SyncHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(`http ${status}${code ? ` ${code}` : ''}`);
+  }
+}
+
+const REFRESH_MARGIN_MS = 30_000;
+const DEFAULT_BACKOFF = [1_000, 2_000, 5_000, 15_000, 60_000];
+
+// ---------------------------------------------------------------------------
+// Engine
+// ---------------------------------------------------------------------------
+
+export class SyncEngine {
+  private readonly store: SyncEngineStore;
+  private readonly transport: SyncTransport;
+  private readonly tokens: TokenStore;
+  private readonly network: SyncNetwork;
+  private readonly clock: SyncClock;
+  private readonly batchSize: number;
+  private readonly pullLimit: number;
+  private readonly tickMs: number;
+  private readonly backoff: number[];
+  private readonly errorAfter: number;
+
+  private listeners = new Set<(snapshot: SyncSnapshot) => void>();
+  private snapshot: SyncSnapshot = {
+    status: 'todoSubido',
+    pending: 0,
+    hasAccount: false,
+    registroRequerido: false,
+  };
+  private online = true;
+  private reachable = true;
+  private started = false;
+  private unsubscribeNetwork: (() => void) | undefined;
+  private tickHandle: unknown;
+  private retryHandle: unknown;
+  private running: Promise<void> | null = null;
+  private runAgain = false;
+  private failures = 0;
+  private lastError: string | undefined;
+  private serverTimeMs: number | undefined;
+  private firstUpload: { sent: number; total: number } | undefined;
+  private refreshing: Promise<AuthSession> | null = null;
+  /** Serializes the counter updates (read-modify-write) of `onWorkoutFinished`. */
+  private counterChain: Promise<unknown> = Promise.resolve();
+
+  constructor(options: SyncEngineOptions) {
+    this.store = options.store;
+    this.transport = options.transport;
+    this.tokens = options.tokens;
+    this.network = options.network;
+    this.clock = options.clock ?? systemClock;
+    this.batchSize = Math.min(options.batchSize ?? SYNC_PUSH_MAX_CHANGES, SYNC_PUSH_MAX_CHANGES);
+    this.pullLimit = Math.min(options.pullLimit ?? SYNC_PULL_MAX_LIMIT, SYNC_PULL_MAX_LIMIT);
+    this.tickMs = options.tickMs ?? 60_000;
+    this.backoff = options.backoffMs ?? DEFAULT_BACKOFF;
+    this.errorAfter = options.errorAfterFailures ?? 3;
+  }
+
+  // -- observable state -------------------------------------------------------
+
+  getSnapshot(): SyncSnapshot {
+    return this.snapshot;
+  }
+
+  subscribe(listener: (snapshot: SyncSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Recomputes the snapshot from the store and the engine's own state. */
+  async refresh(): Promise<SyncSnapshot> {
+    this.online = await this.network.isOnline();
+    const [state, pending] = await Promise.all([this.store.getState(), this.store.pendingCount()]);
+    const hasAccount = state.accountId !== '';
+    let status: SyncStatus = 'todoSubido';
+    if (this.lastError !== undefined && this.failures >= this.errorAfter) status = 'error';
+    else if (this.lastError === 'auth') status = 'error';
+    else if (pending > 0 && (!this.online || !this.reachable)) status = 'sinSeñal';
+    else if (pending > 0) status = 'pendiente';
+    const next: SyncSnapshot = {
+      status,
+      pending,
+      hasAccount,
+      registroRequerido:
+        !hasAccount && state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT && this.online,
+      ...(state.lastBackupAt === undefined ? {} : { lastBackupAt: state.lastBackupAt }),
+      ...(this.firstUpload === undefined ? {} : { firstUpload: { ...this.firstUpload } }),
+      ...(this.lastError === undefined ? {} : { lastError: this.lastError }),
+    };
+    if (JSON.stringify(next) !== JSON.stringify(this.snapshot)) {
+      this.snapshot = next;
+      for (const listener of this.listeners) listener(next);
+    }
+    return this.snapshot;
+  }
+
+  // -- lifecycle --------------------------------------------------------------
+
+  /** Starts listening to the network and the periodic tick, then syncs if there is work. */
+  async start(): Promise<void> {
+    if (this.started) return;
+    this.started = true;
+    this.online = await this.network.isOnline();
+    this.unsubscribeNetwork = this.network.subscribe((online) => {
+      this.online = online;
+      if (online) this.reachable = true;
+      void this.refresh().catch(() => undefined);
+      if (online) this.requestSync();
+    });
+    const state = await this.store.getState();
+    const pending = await this.store.pendingCount();
+    // A first upload that was interrupted (app closed) continues from the outbox.
+    if (state.accountId !== '' && state.lastBackupAt === undefined && pending > 0) {
+      this.firstUpload = { sent: 0, total: pending };
+    }
+    await this.refresh();
+    this.scheduleTick();
+    this.requestSync();
+  }
+
+  stop(): void {
+    this.started = false;
+    this.unsubscribeNetwork?.();
+    this.unsubscribeNetwork = undefined;
+    if (this.tickHandle !== undefined) this.clock.clearTimeout(this.tickHandle);
+    if (this.retryHandle !== undefined) this.clock.clearTimeout(this.retryHandle);
+    this.tickHandle = undefined;
+    this.retryHandle = undefined;
+  }
+
+  // -- triggers (never awaited by the caller's write) --------------------------
+
+  onForeground(): void {
+    this.requestSync();
+  }
+
+  onOnline(): void {
+    this.online = true;
+    this.reachable = true;
+    this.requestSync();
+  }
+
+  /** Call after a workout is finished: counts it while there is no account, then syncs. */
+  onWorkoutFinished(): void {
+    this.counterChain = this.counterChain
+      .then(async () => {
+        const state = await this.store.getState();
+        if (state.accountId === '') {
+          await this.store.updateState({
+            workoutsWithoutAccount: state.workoutsWithoutAccount + 1,
+          });
+        }
+        await this.refresh();
+      })
+      .catch(() => undefined);
+    this.requestSync();
+  }
+
+  /** Fire-and-forget: starts a run (or marks one more pass if running). */
+  requestSync(): void {
+    void this.syncNow().catch(() => undefined);
+  }
+
+  /**
+   * Runs a sync and resolves when it ends. Single-flight: while one is running, callers share it
+   * (and one more pass is made at the end, so a change made meanwhile is not left behind).
+   */
+  syncNow(): Promise<void> {
+    if (this.running) {
+      this.runAgain = true;
+      return this.running;
+    }
+    if (this.retryHandle !== undefined) {
+      this.clock.clearTimeout(this.retryHandle);
+      this.retryHandle = undefined;
+    }
+    const run = (async () => {
+      try {
+        let ok = true;
+        do {
+          this.runAgain = false;
+          ok = await this.runOnce();
+          // After a failure the backoff timer decides when to try again, not the next request.
+        } while (this.runAgain && ok);
+      } finally {
+        this.running = null;
+      }
+    })();
+    this.running = run;
+    return run;
+  }
+
+  // -- account ---------------------------------------------------------------
+
+  /**
+   * First login (the session comes from /auth/verify): keeps the tokens, gives the local rows to
+   * the account, pulls what the account already has (another phone) and pushes everything in
+   * batches. Progress is the outbox itself, so an interrupted upload resumes by itself.
+   */
+  async login(session: AuthSession): Promise<void> {
+    await this.tokens.save(session);
+    await this.store.assignAccount(session.user.id);
+    this.lastError = undefined;
+    this.failures = 0;
+    this.reachable = true;
+    this.firstUpload = { sent: 0, total: await this.store.pendingCount() };
+    await this.refresh();
+    await this.syncNow();
+  }
+
+  /**
+   * Ends the session. With changes still pending and no `force`, nothing happens and the pending
+   * count comes back so the app can warn. Local data always stays.
+   */
+  async logout(options: { force?: boolean } = {}): Promise<LogoutResult> {
+    const pending = await this.store.pendingCount();
+    if (pending > 0 && !options.force) return { loggedOut: false, pending };
+    await this.tokens.clear();
+    // No account any more: the next login starts from the beginning of the new account.
+    await this.store.updateState({ accountId: '', since: 0 });
+    this.lastError = undefined;
+    this.failures = 0;
+    this.firstUpload = undefined;
+    await this.refresh();
+    return { loggedOut: true, pending };
+  }
+
+  // -- internals ---------------------------------------------------------------
+
+  private scheduleTick(): void {
+    if (!this.started) return;
+    this.tickHandle = this.clock.setTimeout(() => {
+      void (async () => {
+        try {
+          const snapshot = await this.refresh();
+          if (snapshot.pending > 0) this.requestSync();
+        } catch {
+          // ignored: the next tick tries again
+        }
+        this.scheduleTick();
+      })();
+    }, this.tickMs);
+  }
+
+  /** Resolves false when the run failed (a retry is already scheduled when it makes sense). */
+  private async runOnce(): Promise<boolean> {
+    try {
+      const state = await this.store.getState();
+      if (state.accountId === '') {
+        await this.refresh();
+        return true;
+      }
+      if (!(await this.network.isOnline())) {
+        this.online = false;
+        await this.refresh();
+        return true;
+      }
+      this.online = true;
+      await this.refresh();
+      // A new account (or phone) starts by pulling what is already there.
+      if (state.since === 0) await this.pull();
+      await this.push();
+      await this.pull();
+      const pending = await this.store.pendingCount();
+      if (pending === 0) {
+        await this.store.updateState({ lastBackupAt: new Date(this.clock.nowMs()).toISOString() });
+        this.firstUpload = undefined;
+      }
+      this.failures = 0;
+      this.lastError = undefined;
+      this.reachable = true;
+      await this.refresh();
+      return true;
+    } catch (error) {
+      await this.handleFailure(error);
+      return false;
+    }
+  }
+
+  private async handleFailure(error: unknown): Promise<void> {
+    if (error instanceof SyncAuthError) {
+      this.lastError = 'auth';
+      await this.refresh().catch(() => undefined);
+      return; // needs a new login; nothing to retry
+    }
+    this.failures += 1;
+    if (error instanceof SyncHttpError && error.status < 500 && error.status !== 429) {
+      this.lastError = error.message;
+      this.failures = Math.max(this.failures, this.errorAfter);
+      await this.refresh().catch(() => undefined);
+      return; // the server refused it for good
+    }
+    if (error instanceof SyncNetworkError) this.reachable = false;
+    this.lastError = error instanceof Error ? error.message : 'sync failed';
+    await this.refresh().catch(() => undefined);
+    if (!this.started) return;
+    const delay = this.backoff[Math.min(this.failures - 1, this.backoff.length - 1)] ?? 60_000;
+    this.retryHandle = this.clock.setTimeout(() => {
+      this.retryHandle = undefined;
+      this.requestSync();
+    }, delay);
+  }
+
+  private async push(): Promise<void> {
+    for (;;) {
+      const changes = await this.store.readPending(this.batchSize, this.serverTimeMs);
+      if (changes.length === 0) return;
+      const state = await this.store.getState();
+      const body: SyncPushRequest = { deviceId: state.deviceId, changes };
+      const response = await this.request<SyncPushResponse>('POST', '/sync/push', body);
+      this.noteServerTime(response.serverTime);
+      const answered = new Set(response.results.map((r) => `${r.entity}:${r.id}`));
+      const done = changes.filter((c) => answered.has(`${c.entity}:${c.id}`));
+      await this.store.markSent(done);
+      if (this.firstUpload) {
+        this.firstUpload = { ...this.firstUpload, sent: this.firstUpload.sent + done.length };
+        await this.refresh();
+      }
+      if (done.length === 0) return; // the server answered nothing: do not loop forever
+    }
+  }
+
+  private async pull(): Promise<void> {
+    for (;;) {
+      const { since } = await this.store.getState();
+      const response = await this.request<SyncPullResponse>(
+        'GET',
+        `/sync/pull?since=${since}&limit=${this.pullLimit}`,
+      );
+      this.noteServerTime(response.serverTime);
+      await this.store.applyRemote(response.changes);
+      await this.store.updateState({ since: response.nextSince });
+      if (!response.hasMore) return;
+    }
+  }
+
+  private noteServerTime(serverTime: string): void {
+    const ms = Date.parse(serverTime);
+    if (!Number.isNaN(ms)) this.serverTimeMs = ms;
+  }
+
+  // -- HTTP with tokens -----------------------------------------------------------
+
+  private async send(
+    method: 'GET' | 'POST',
+    path: string,
+    body: unknown,
+    accessToken?: string,
+  ): Promise<{ status: number; json: unknown }> {
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (accessToken !== undefined) headers.authorization = `Bearer ${accessToken}`;
+    let res: Awaited<ReturnType<FetchLike>>;
+    try {
+      res = await this.transport.fetch(this.transport.baseUrl.replace(/\/+$/, '') + path, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    } catch (error) {
+      throw new SyncNetworkError(error instanceof Error ? error.message : 'network error');
+    }
+    let json: unknown = null;
+    try {
+      json = await res.json();
+    } catch {
+      // empty or invalid body
+    }
+    return { status: res.status, json };
+  }
+
+  private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    let session = await this.tokens.load();
+    if (!session) throw new SyncAuthError('no session');
+    if (Date.parse(session.accessExpiresAt) - this.clock.nowMs() < REFRESH_MARGIN_MS) {
+      session = await this.refreshSession(session);
+    }
+    let res = await this.send(method, path, body, session.accessToken);
+    if (res.status === 401) {
+      session = await this.refreshSession(session);
+      res = await this.send(method, path, body, session.accessToken);
+      if (res.status === 401) throw new SyncAuthError('unauthorized');
+    }
+    if (res.status >= 200 && res.status < 300) return res.json as T;
+    const code =
+      typeof res.json === 'object' && res.json !== null && 'error' in res.json
+        ? String((res.json as { error: unknown }).error)
+        : undefined;
+    if (res.status >= 500 || res.status === 429) throw new SyncNetworkError(`http ${res.status}`);
+    throw new SyncHttpError(res.status, code);
+  }
+
+  /** One refresh at a time; the rotated refresh token is saved before anything else uses it. */
+  private refreshSession(current: AuthSession): Promise<AuthSession> {
+    if (this.refreshing) return this.refreshing;
+    const attempt = (async () => {
+      const latest = (await this.tokens.load()) ?? current;
+      const request: AuthRefreshRequest = { refreshToken: latest.refreshToken };
+      const res = await this.send('POST', '/auth/refresh', request);
+      if (res.status >= 500 || res.status === 429) throw new SyncNetworkError(`http ${res.status}`);
+      if (res.status !== 200) throw new SyncAuthError('refresh refused');
+      const session = res.json as AuthSession;
+      await this.tokens.save(session);
+      return session;
+    })();
+    this.refreshing = attempt;
+    const clear = () => {
+      this.refreshing = null;
+    };
+    attempt.then(clear, clear);
+    return attempt;
+  }
+}

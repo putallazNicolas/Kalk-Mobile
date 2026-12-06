@@ -13,7 +13,7 @@ module.exports = {
           ignoreDeprecations: '6.0',
           isolatedModules: true,
           esModuleInterop: true,
-          types: ['jest'],
+          types: ['jest', 'node'],
         },
       },
     ],

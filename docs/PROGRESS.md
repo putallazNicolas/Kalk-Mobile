@@ -1,5 +1,48 @@
 # Progreso
 
+## V2 · etapa 1: servidor, login por código y sincronización (2026-12-06)
+
+Plan técnico: `docs/V2-PLAN.md`. PRs: #89 (plan), #90 (contratos), #91 (Worker base: Hono + D1 + tests en workerd),
+#92 (guía de Cloudflare y workflow de deploy, apagado), #93 (datos locales v8: semanas, `authorId`, cola de cambios con
+triggers, HLC, UUID v7), #94 (login con código de 6 dígitos, refresh y borrar cuenta), #95 (sync en el servidor:
+push/pull, gana la última edición por fila) y #96 (motor: `SyncEngine` en `@gym/core`, probado contra el Worker real).
+
+**Qué quedó hecho.** El servidor completo corre local y en CI: pide y verifica el código, mantiene la sesión
+(1 h + refresh de 180 días), borra la cuenta, y sube y baja cambios. En el teléfono, cada cambio queda anotado en una
+cola dentro de SQLite y el motor la sube cuando hay señal, en tandas de 500, retomando si se corta o se cierra la app.
+El primer login sube todo. Con 3 entrenos sin cuenta se pide registrarse, nunca sin señal. **La app no cambió para el
+usuario**: el motor existe pero todavía no está conectado (no hay pantallas de cuenta). No hubo deploy.
+
+**Para confirmar** (están construidas así; cambiarlas es posible):
+
+1. **Herramientas del servidor:** Hono, login propio (en vez de una librería como Better Auth) y SQL escrito a mano sin
+   ORM. Menos piezas, todo gratis dentro de Cloudflare.
+2. **Conflictos:** si el mismo dato se edita en dos teléfonos sin señal, queda la edición más nueva de esa fila (por
+   ejemplo, la serie entera), no una mezcla. Un teléfono con la hora muy adelantada no puede ganar siempre.
+3. **Contador sin cuenta:** arranca con los entrenos que ya hay en el teléfono. Si ya tenés más de 3, se te pide la
+   cuenta apenas haya señal (podés seguir entrenando igual).
+4. **Modo de prueba:** el código de login se muestra en la respuesta solo en el entorno de pruebas y en desarrollo, y
+   solo para los emails de `TEST_EMAILS`. En producción es imposible (hay test).
+5. **Cerrar sesión con cambios sin subir:** avisa cuántos faltan y no cierra salvo que se confirme. Los datos del
+   teléfono nunca se borran al cerrar sesión.
+6. **Borrar cuenta:** borra todo en el servidor al instante. Repetir el pedido con la sesión vieja da "no autorizado"
+   (la sesión murió con la cuenta).
+
+**Lo que tenés que hacer vos:** seguir [`docs/SETUP-CLOUDFLARE.md`](SETUP-CLOUDFLARE.md): cuenta gratis de Cloudflare,
+las dos bases (`kalk-test`, `kalk-prod`), un token con permisos mínimos y tres secretos en GitHub. Con eso, cada merge
+a `main` despliega solo al entorno de pruebas (el workflow `Deploy API` hoy se saltea, en verde, porque faltan).
+Dominio y email se pueden dejar para después: el entorno de pruebas anda sin ellos.
+
+**Etapa 2:** pantallas de cuenta (S11: email, código, estado del respaldo, pedido de registro, borrar cuenta), conectar
+el motor a la app (`expo-secure-store`, `expo-network`, sincronizar al volver a la app y al terminar un entreno),
+primer deploy a pruebas y beta con los amigos y el profe (iPhone y Android), dominio y envío de emails, política de
+privacidad. Después: login con Apple y Live Activity. Pendiente aparte: PR de dependencias (ESLint 10); TypeScript 7
+espera a `typescript-eslint`.
+
+Subagentes: 2 lanzados en esta tarea, los dos con `model: "sonnet"`: API (reusado para login y sync) y datos locales
+(reusado para el motor). Ninguno con Opus. El plan, los contratos, la guía de Cloudflare, el workflow de deploy, el
+candado del modo de prueba, las revisiones y los merges los hizo el orquestador.
+
 ## Notas por ejercicio: la fija y la de hoy (2026-12-06)
 
 Aprobado N-1a · N-2a · N-3a · N-4a · N-5a (`design/S10`, `N1`–`N4`). PRs: #84 (datos v7: `WorkoutExercise.note`,
