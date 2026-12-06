@@ -1,0 +1,69 @@
+// Kalk API Worker. Placeholders in <ANGLE_BRACKETS> are filled by the owner following
+// docs/SETUP-CLOUDFLARE.md (coming later). Never commit real secrets: they live in .dev.vars (local)
+// or `wrangler secret put` (deployed).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kalk-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "<CLOUDFLARE_ACCOUNT_ID>",
+  "observability": { "enabled": true },
+
+  // Local development (wrangler dev) and the unit tests.
+  "vars": {
+    "ENVIRONMENT": "development",
+    // log: the login code goes to the Worker log. reveal: only the deployed test environment. send: real email.
+    "EMAIL_MODE": "log",
+    "EMAIL_FROM": "Kalk <login@example.invalid>",
+    // Comma-separated emails that get the code in the response when EMAIL_MODE is "reveal".
+    "TEST_EMAILS": "",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kalk-dev",
+      "database_id": "<D1_DATABASE_ID_DEV>",
+      "migrations_dir": "migrations",
+    },
+  ],
+
+  "env": {
+    // The deployed test environment (no domain yet).
+    "test": {
+      "name": "kalk-api-test",
+      "vars": {
+        "ENVIRONMENT": "test",
+        "EMAIL_MODE": "reveal",
+        "EMAIL_FROM": "Kalk <login@example.invalid>",
+        "TEST_EMAILS": "<OWNER_EMAIL>",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "kalk-test",
+          "database_id": "<D1_DATABASE_ID_TEST>",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "kalk-api-production",
+      "vars": {
+        "ENVIRONMENT": "production",
+        // Never "reveal" here: the Worker refuses to start with that combination.
+        "EMAIL_MODE": "send",
+        "EMAIL_FROM": "Kalk <login@<YOUR_DOMAIN>>",
+        "TEST_EMAILS": "",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "kalk-prod",
+          "database_id": "<D1_DATABASE_ID_PROD>",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}

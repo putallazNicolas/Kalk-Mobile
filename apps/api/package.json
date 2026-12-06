@@ -1,0 +1,21 @@
+{
+  "name": "@gym/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kalk API: Cloudflare Worker (Hono + D1) for login and sync.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "hono": "^4.13.23"
+  }
+}

@@ -36,7 +36,11 @@
     }
   },
   "allowScripts": {
-    "@parcel/watcher": false
+    "@parcel/watcher": false,
+    "esbuild@0.28.1": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20260815.1": true,
+    "workerd@1.20261201.1": true
   },
   "engines": {
     "node": ">=26.13.0"

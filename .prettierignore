@@ -6,3 +6,5 @@ package-lock.json
 apps/mobile/assets
 design/*.dc.html
 design/canvas.json
+apps/api/worker-configuration.d.ts
+apps/api/worker-configuration.d.ts
