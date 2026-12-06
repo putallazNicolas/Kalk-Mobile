@@ -1,5 +1,29 @@
 # Progreso
 
+## Notas por ejercicio: la fija y la de hoy (2026-12-06)
+
+Aprobado N-1a · N-2a · N-3a · N-4a · N-5a (`design/S10`, `N1`–`N4`). PRs: #84 (datos v7: `WorkoutExercise.note`,
+`setNotes` también en el catálogo, migración v7 que pasa las notas de Armar día a la nota fija, export v7), #85 (nota fija
+con `PinnedNote` y la hoja `NoteComposer`), #86 (Resumen, detalle del entreno y Progreso) y #87 (nota de hoy en
+Entrenando: botón al lado de "+ Serie", "La última vez", card colapsada y panel de superserie). Comparaciones:
+`docs/verificacion/nota-fija/`, `docs/verificacion/nota-de-hoy/` y `docs/verificacion/notas-resultados/`.
+
+**Para probar en el iPhone:**
+
+1. **Mariposa → tocá la línea con el pin → escribí "asiento 4" (o tocá "Asiento") → Listo.** En el próximo entreno con
+   Mariposa, la nota aparece arriba de las series.
+2. **"Nota de hoy" → "Pesada" → Listo.** Se ve en el Resumen debajo de Mariposa y, en el próximo entreno, como "LA
+   ÚLTIMA VEZ".
+3. **Armar día:** la nota que tenías en un ejercicio planificado ahora está en su nota fija (y en Crear/Editar ejercicio
+   dice "Nota fija").
+4. **La hoja con el teclado real**, en el último ejercicio y en el panel de una superserie: no queda tapada; mientras
+   escribís, la barra de descanso se oculta y el tiempo sigue en el encabezado de la hoja (si termina, vibra).
+5. **Deslizar la hoja hacia abajo o tocar afuera** guarda la nota.
+
+Subagentes: 3 lanzados en esta tarea, todos con `model: "sonnet"`: datos (uno nuevo); nota fija y nota de hoy (el de
+teclado, reusado dos veces); resultados (el de unidades, reusado). Ninguno con Opus. Los contratos v7, la copia del
+diseño, las revisiones y los merges los hizo el orquestador.
+
 ## Entrenando: teclado en el último ejercicio, series con unidad y rangos de reps (2026-12-05)
 
 Del iPhone del dueño (rutina "Empuje"). PRs: #80 (toda serie escrita lleva la unidad: "10 kg × 11", un solo
