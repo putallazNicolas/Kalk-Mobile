@@ -4,6 +4,7 @@ import { ACCESSORY_SEED, EXERCISE_SEED, seedAccessoryId, seedExerciseId } from '
 import { mergeFixedNotes } from '../mergeFixedNotes';
 import { convertPlannedSets } from '../trackingConversion';
 import type { SqlDriver } from './driver';
+import { MIGRATION_V8_STEPS } from './migrationV8';
 
 /**
  * v6 (S9 §5): the 6 catalog accessories (hidden until the user ticks them) and the movement of
@@ -443,6 +444,7 @@ export const MIGRATIONS: Migration[] = [
     version: 7,
     up: [`ALTER TABLE workout_exercises ADD COLUMN "note" TEXT`, mergePlannedNotesV7],
   },
+  { version: 8, up: MIGRATION_V8_STEPS },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0;

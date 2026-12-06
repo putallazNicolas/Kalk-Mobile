@@ -9,6 +9,7 @@ import {
   type RoutineDay,
   type RoutineDayDetail,
   type RoutineDetail,
+  type RoutineWeek,
   type RoutineRepo,
 } from '../contracts';
 import {
@@ -41,6 +42,20 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
     const found = state.plannedExercises.get(id);
     if (!found) throw new NotFoundError('PlannedExercise', id);
     return found;
+  };
+
+  const weeksOf = (routineId: ID): RoutineWeek[] =>
+    [...state.routineWeeks.values()]
+      .filter((w) => w.routineId === routineId)
+      .sort((a, b) => a.order - b.order);
+
+  /** The routine's first week, created if a routine somehow has none (V2: one week per routine). */
+  const firstWeek = (routineId: ID): RoutineWeek => {
+    const [found] = weeksOf(routineId);
+    if (found) return found;
+    const week: RoutineWeek = { id: newId(), routineId, order: 0 };
+    state.routineWeeks.set(week.id, week);
+    return week;
   };
 
   const touch = (routineId: ID): void => {
@@ -187,8 +202,10 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
         updatedAt: ts,
         ownerId: LOCAL_USER_ID,
         createdBy: LOCAL_USER_ID,
+        authorId: LOCAL_USER_ID,
       };
       state.routines.set(routine.id, routine);
+      firstWeek(routine.id);
       return { ...routine };
     },
 
@@ -225,10 +242,23 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
         archived: false,
         createdAt: ts,
         updatedAt: ts,
+        authorId: source.ownerId,
       };
       state.routines.set(copy.id, copy);
+      const weekIds = new Map<ID, ID>();
+      for (const week of weeksOf(id)) {
+        const weekCopy: RoutineWeek = { ...week, id: newId(), routineId: copy.id };
+        weekIds.set(week.id, weekCopy.id);
+        state.routineWeeks.set(weekCopy.id, weekCopy);
+      }
+      const fallbackWeek = firstWeek(copy.id).id;
       for (const day of daysOf(id)) {
-        const dayCopy: RoutineDay = { ...day, id: newId(), routineId: copy.id };
+        const dayCopy: RoutineDay = {
+          ...day,
+          id: newId(),
+          routineId: copy.id,
+          weekId: (day.weekId === undefined ? undefined : weekIds.get(day.weekId)) ?? fallbackWeek,
+        };
         state.routineDays.set(dayCopy.id, dayCopy);
         const view = resolved(day.id);
         const groupIds = new Map<ID, ID>();
@@ -261,6 +291,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
     async delete(id) {
       getRoutine(id);
       for (const day of daysOf(id)) deleteDayCascade(day.id);
+      for (const week of weeksOf(id)) state.routineWeeks.delete(week.id);
       state.routines.delete(id);
       for (const w of state.workouts.values()) {
         if (w.routineId === id) delete w.routineId;
@@ -277,6 +308,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
       const day: RoutineDay = {
         id: newId(),
         routineId,
+        weekId: firstWeek(routineId).id,
         name: assertRoutineName(input.name),
         order: daysOf(routineId).length,
       };

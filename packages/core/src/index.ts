@@ -16,6 +16,8 @@ export { mergeFixedNotes } from './mergeFixedNotes';
 export { groupKind, groupLabels, groupLetter, type GroupLabelInfo } from './groups';
 export { executionOrder } from './executionOrder';
 export * from './seed';
+export { compareHlc, formatHlc, nextHlc, parseHlc, type ParsedHlc } from './sync/hlc';
+export { completeWeeks, type WeeksSnapshot } from './weeks';
 export * from './memory';
 export * from './services';
 

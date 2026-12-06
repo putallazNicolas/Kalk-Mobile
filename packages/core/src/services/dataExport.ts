@@ -35,6 +35,7 @@ import {
   type WorkoutSetAccessory,
 } from '../contracts';
 import { buildSeedExercises } from '../memory';
+import { completeWeeks, type WeeksSnapshot } from '../weeks';
 import { assertRestSeconds, normalizePlan } from '../plan';
 import { accessoryNameKey, assertSetRepsList, normalizeNotes, normalizeSecondary } from '../rules';
 import { ACCESSORY_SEED, buildSeedAccessories, seedMovementPattern } from '../seed';
@@ -519,7 +520,7 @@ export function validateSnapshot(rawData: unknown, options: ValidateOptions): Da
 export function validateSnapshotWithSkipped(
   rawData: unknown,
   options: ValidateOptions,
-): { snapshot: DataSnapshot; skipped: string[] } {
+): { snapshot: WeeksSnapshot; skipped: string[] } {
   const skipped: string[] = [];
   if (typeof rawData !== 'object' || rawData === null || Array.isArray(rawData)) {
     throw new ValidationError('data: must be an object');
@@ -573,6 +574,8 @@ export function validateSnapshotWithSkipped(
     updatedAt: r.iso('updatedAt'),
     ownerId: r.string('ownerId'),
     createdBy: r.string('createdBy'),
+    // v8: files before it have none, so the author is the owner.
+    authorId: r.optString('authorId') ?? r.string('ownerId'),
   }));
   routines.forEach((routine, i) => {
     if (routine.isActive && routine.archived) {
@@ -584,10 +587,22 @@ export function validateSnapshotWithSkipped(
   }
   const routineIds = new Set(routines.map((r) => r.id));
 
+  const routineWeeks = readTable({ routineWeeks: [], ...data }, 'routineWeeks', (r, i) => {
+    const week = {
+      id: r.string('id'),
+      routineId: r.string('routineId'),
+      order: r.int('order', 0),
+      name: r.optString('name'),
+    };
+    requireRef(routineIds, week.routineId, `routineWeeks[${i}]`, 'routineId', 'routine');
+    return week;
+  });
+
   const routineDays = readTable(data, 'routineDays', (r, i) => {
     const day = {
       id: r.string('id'),
       routineId: r.string('routineId'),
+      weekId: r.optString('weekId'),
       name: r.string('name'),
       order: r.int('order', 0),
     };
@@ -835,11 +850,14 @@ export function validateSnapshotWithSkipped(
     }
   });
 
+  // v8: older files have no weeks (one is made per routine); days always get a week of their routine.
+  const weeks = completeWeeks({ routines, routineDays, routineWeeks } as WeeksSnapshot);
   return {
     snapshot: {
       exercises,
       routines,
-      routineDays,
+      routineWeeks: weeks.routineWeeks,
+      routineDays: weeks.routineDays,
       plannedExercises: plannedGrouped.items,
       plannedGroups: plannedGrouped.groups,
       workouts,
@@ -859,7 +877,7 @@ export function validateSnapshotWithSkipped(
 export function parseImportPayload(
   payload: unknown,
   options: ValidateOptions,
-): { snapshot: DataSnapshot; skipped: string[] } {
+): { snapshot: WeeksSnapshot; skipped: string[] } {
   const migrated = migrateExportPayload(payload);
   return validateSnapshotWithSkipped(migrated.data, options);
 }
