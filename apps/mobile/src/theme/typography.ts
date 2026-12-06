@@ -4,6 +4,7 @@ export const fonts = {
   displayBold: 'BarlowCondensed_700Bold',
   displayMedium: 'BarlowCondensed_500Medium',
   bodyRegular: 'Barlow_400Regular',
+  bodyItalic: 'Barlow_400Regular_Italic',
   body: 'Barlow_500Medium',
   bodySemi: 'Barlow_600SemiBold',
   bodyBold: 'Barlow_700Bold',
@@ -110,6 +111,10 @@ export const type = {
   bodyM: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20 },
   bodyMSemi: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20 },
   bodyS: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 20 },
+  /** Today's note under a result (design/N3): italic 13 in the Resumen table and the history. */
+  noteInline: { fontFamily: fonts.bodyItalic, fontSize: 13, lineHeight: 18 },
+  /** Today's note in the workout detail box (design/N3): italic 14. */
+  noteBox: { fontFamily: fonts.bodyItalic, fontSize: 14, lineHeight: 20 },
   caption: { fontFamily: fonts.bodyRegular, fontSize: 13, lineHeight: 18 },
   /** "Deslizá…" hints (design/S9 SwipeHint): 12.5 under the sets, 12 next to a section title. */
   hint: { fontFamily: fonts.bodyRegular, fontSize: 12.5, lineHeight: 17 },
