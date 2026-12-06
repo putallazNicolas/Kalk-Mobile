@@ -1,11 +1,22 @@
 import { epley, kgToLb, lbToKg, newId, normalizeText, nowIso } from './index';
 
 describe('utils', () => {
-  it('newId returns unique UUID v4 strings', () => {
-    const re = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    const ids = new Set(Array.from({ length: 500 }, () => newId()));
-    expect(ids.size).toBe(500);
-    for (const id of ids) expect(id).toMatch(re);
+  it('newId returns unique UUID v7 strings that sort by creation order', () => {
+    const re = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const list = Array.from({ length: 5000 }, () => newId());
+    expect(new Set(list).size).toBe(5000);
+    for (const id of list) expect(id).toMatch(re);
+    expect([...list].sort()).toEqual(list);
+  });
+
+  it('newId encodes the timestamp and stays monotonic when the clock repeats or goes back', () => {
+    const t = Date.UTC(2030, 0, 1);
+    const a = newId(t);
+    const b = newId(t);
+    const c = newId(t - 5000);
+    expect(parseInt(a.replace('-', '').slice(0, 12), 16)).toBe(t);
+    expect(a < b).toBe(true);
+    expect(b < c).toBe(true);
   });
 
   it('nowIso returns an ISO string, honoring an injected clock', () => {

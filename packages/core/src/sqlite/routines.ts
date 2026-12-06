@@ -9,6 +9,7 @@ import {
   type RoutineDay,
   type RoutineDayDetail,
   type RoutineDetail,
+  type RoutineWeek,
   type RoutineRepo,
 } from '../contracts';
 import {
@@ -31,6 +32,7 @@ import {
   PLANNED_GROUPS,
   ROUTINES,
   ROUTINE_DAYS,
+  ROUTINE_WEEKS,
   fromRow,
   insertRow,
   selectAll,
@@ -53,6 +55,18 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
     const found = await selectById(db, PLANNED_EXERCISES, id);
     if (!found) throw new NotFoundError('PlannedExercise', id);
     return found;
+  };
+
+  const weeksOf = (routineId: ID) =>
+    selectAll(db, ROUTINE_WEEKS, '"routineId" = ?', [routineId], '"order", rowid');
+
+  /** The routine's first week, created if a routine somehow has none (V2: one week per routine). */
+  const firstWeek = async (routineId: ID): Promise<RoutineWeek> => {
+    const [found] = await weeksOf(routineId);
+    if (found) return found;
+    const week: RoutineWeek = { id: newId(), routineId, order: 0 };
+    await insertRow(db, ROUTINE_WEEKS, week);
+    return week;
   };
 
   const touch = async (routineId: ID): Promise<void> => {
@@ -183,8 +197,12 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
         updatedAt: ts,
         ownerId: LOCAL_USER_ID,
         createdBy: LOCAL_USER_ID,
+        authorId: LOCAL_USER_ID,
       };
-      await insertRow(db, ROUTINES, routine);
+      await inTransaction(db, async () => {
+        await insertRow(db, ROUTINES, routine);
+        await insertRow(db, ROUTINE_WEEKS, { id: newId(), routineId: routine.id, order: 0 });
+      });
       return routine;
     },
 
@@ -221,13 +239,27 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
         archived: false,
         createdAt: ts,
         updatedAt: ts,
+        authorId: source.ownerId,
       };
       const days = await daysOf(id);
       const views = await Promise.all(days.map((d) => resolved(d.id)));
       await inTransaction(db, async () => {
         await insertRow(db, ROUTINES, copy);
+        const weekIds = new Map<ID, ID>();
+        for (const week of await weeksOf(id)) {
+          const weekCopy: RoutineWeek = { ...week, id: newId(), routineId: copy.id };
+          weekIds.set(week.id, weekCopy.id);
+          await insertRow(db, ROUTINE_WEEKS, weekCopy);
+        }
+        const fallbackWeek = (await firstWeek(copy.id)).id;
         for (const [i, day] of days.entries()) {
-          const dayCopy: RoutineDay = { ...day, id: newId(), routineId: copy.id };
+          const dayCopy: RoutineDay = {
+            ...day,
+            id: newId(),
+            routineId: copy.id,
+            weekId:
+              (day.weekId === undefined ? undefined : weekIds.get(day.weekId)) ?? fallbackWeek,
+          };
           await insertRow(db, ROUTINE_DAYS, dayCopy);
           const groupIds = new Map<ID, ID>();
           for (const group of views[i]?.groups ?? []) {
@@ -276,6 +308,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
         const day: RoutineDay = {
           id: newId(),
           routineId,
+          weekId: (await firstWeek(routineId)).id,
           name,
           order: (await daysOf(routineId)).length,
         };

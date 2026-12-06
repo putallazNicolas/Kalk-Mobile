@@ -1,4 +1,5 @@
 import type { BackupRepo, DataSnapshot } from '../contracts';
+import { completeWeeks, type WeeksSnapshot } from '../weeks';
 import { createEmptyState, fullSettings, accessoryLinkKey, type MemoryContext } from './state';
 
 import {
@@ -20,9 +21,10 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
   return {
     async snapshot(): Promise<DataSnapshot> {
       const { state } = ctx;
-      return {
+      const snapshot: WeeksSnapshot = {
         exercises: copyAll(state.exercises.values(), cloneExercise),
         routines: copyAll(state.routines.values()),
+        routineWeeks: copyAll(state.routineWeeks.values()),
         routineDays: copyAll(state.routineDays.values()),
         plannedExercises: copyAll(state.plannedExercises.values(), clonePlannedExercise),
         plannedGroups: copyAll(state.plannedGroups.values()),
@@ -35,13 +37,16 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
         exerciseAccessories: copyAll(state.exerciseAccessories.values()),
         settings: fullSettings(state.settings),
       };
+      return snapshot;
     },
 
-    async restore(snapshot) {
+    async restore(raw) {
+      const snapshot: WeeksSnapshot = { ...raw, ...completeWeeks(raw) };
       // Build the complete new state first so a malformed snapshot cannot leave a half-restore.
       const next = createEmptyState();
       next.exercises = toMap(snapshot.exercises, cloneExercise);
       next.routines = toMap(snapshot.routines);
+      next.routineWeeks = toMap(snapshot.routineWeeks ?? []);
       next.routineDays = toMap(snapshot.routineDays);
       next.plannedExercises = toMap(snapshot.plannedExercises, clonePlannedExercise);
       next.plannedGroups = toMap(snapshot.plannedGroups);

@@ -7,6 +7,7 @@ import {
   type PlannedGroup,
   type Routine,
   type RoutineDay,
+  type RoutineWeek,
   type Settings,
   type Workout,
   type WorkoutExercise,
@@ -20,6 +21,7 @@ import { settingsWithDefaults } from '../rules';
 export interface MemoryState {
   exercises: Map<ID, Exercise>;
   routines: Map<ID, Routine>;
+  routineWeeks: Map<ID, RoutineWeek>;
   routineDays: Map<ID, RoutineDay>;
   plannedExercises: Map<ID, PlannedExercise>;
   plannedGroups: Map<ID, PlannedGroup>;
@@ -49,6 +51,7 @@ export function createEmptyState(): MemoryState {
   return {
     exercises: new Map(),
     routines: new Map(),
+    routineWeeks: new Map(),
     routineDays: new Map(),
     plannedExercises: new Map(),
     plannedGroups: new Map(),
