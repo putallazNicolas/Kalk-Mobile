@@ -28,6 +28,7 @@ import Animated, {
 
 import { formatClock } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
+import { PinnedNote } from '../PinnedNote';
 import { repsNeedsSmallType } from '../../lib/repsFit';
 import { useKeyboardBar } from '../../lib/useKeyboardBar';
 import {
@@ -71,6 +72,8 @@ export interface GroupMember {
   name: string;
   timed?: { usesLoad: boolean };
   previous: PreviousPerformance | null | undefined;
+  /** The fixed note of the exercise (Exercise.notes). */
+  pinnedNote?: string;
 }
 
 /** "SUPERSERIE A" / "CIRCUITO B". */
@@ -121,6 +124,8 @@ interface GroupTableProps {
   onBlockLayout: (y: number) => void;
   /** Accessories (design/S9): the chips go in the load panel; undefined while the switch is off. */
   accessories?: WorkoutAccessories;
+  /** Opens the NoteComposer for the member whose note is shown in the load panel. */
+  onEditNote?: (member: GroupMember) => void;
 }
 
 type CellState = 'done' | 'current' | 'pending';
@@ -153,6 +158,7 @@ export function GroupTable({
   registerRef,
   onBlockLayout,
   accessories,
+  onEditNote,
 }: GroupTableProps) {
   const [editId, setEditId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -371,6 +377,7 @@ export function GroupTable({
               onToggleComplete(panelSet.id);
             }}
             onUndo={() => onToggleComplete(panelSet.id)}
+            onEditNote={onEditNote ? () => onEditNote(panelMember) : undefined}
             footer={
               accessories ? (
                 <AccessoryStrip
@@ -417,6 +424,8 @@ interface LoadPanelProps {
   registerRef: (key: string, el: TextInputInstance | null) => void;
   onCheck: () => void;
   onUndo: () => void;
+  /** Opens the NoteComposer for this member's fixed note. */
+  onEditNote?: () => void;
   /** Under the inputs (the AccessoryStrip). */
   footer?: ReactNode;
 }
@@ -440,6 +449,7 @@ function LoadPanel({
   registerRef,
   onCheck,
   onUndo,
+  onEditNote,
   footer,
 }: LoadPanelProps) {
   const reduced = useReducedMotion();
@@ -489,6 +499,9 @@ function LoadPanel({
           {previous ? `ant. ${previous}` : 'ant. —'}
         </Text>
       </View>
+      {onEditNote ? (
+        <PinnedNote note={member.pinnedNote} name={member.name} onPress={onEditNote} />
+      ) : null}
       {timed ? (
         <TimeSetRow
           index={round}

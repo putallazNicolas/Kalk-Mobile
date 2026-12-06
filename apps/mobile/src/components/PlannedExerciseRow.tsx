@@ -49,7 +49,6 @@ export function PlannedExerciseRow({
   const unset = planned.restSeconds === undefined;
   const rest = restLabel(planned.restSeconds ?? DEFAULT_REST_SECONDS);
   const spokenRest = unset ? `descanso por defecto ${rest}` : `descanso ${rest}`;
-  const note = planned.notes?.trim();
 
   return (
     <View style={styles.row}>
@@ -108,11 +107,6 @@ export function PlannedExerciseRow({
                 </Text>
               </>
             )}
-            {note ? (
-              <Text variant="caption" numberOfLines={1} style={styles.note}>
-                {groupLabel ? note : `· ${note}`}
-              </Text>
-            ) : null}
           </View>
         </View>
       </PressableScale>
