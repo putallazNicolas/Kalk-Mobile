@@ -81,7 +81,6 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
         exerciseId: a,
         plannedSets: [{ reps: '8-10' }, { reps: '8-10' }, { reps: '8-10' }],
         restSeconds: 90,
-        notes: 'n',
       },
       {
         exerciseId: b,
@@ -490,7 +489,6 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
         repsMode: 'same',
         plannedSets: [{ reps: '8-10' }, { reps: '8-10' }],
         restSeconds: 90,
-        notes: 'n',
       });
       // the added exercise: as many sets as it ended with, the most repeated reps
       expect(x).toMatchObject({
@@ -709,7 +707,7 @@ describe.each(BACKENDS)('flexibility services on %s', (_name, build) => {
       await ctx.repos.workouts.softDelete(gone);
 
       const payload = await ctx.services.exportAllData();
-      expect(payload.version).toBe(6);
+      expect(payload.version).toBe(7);
       expect(payload.data.workouts.map((w) => w.id)).toEqual([keep]);
       expect(new Set(payload.data.workoutExercises.map((e) => e.workoutId))).toEqual(
         new Set([keep]),

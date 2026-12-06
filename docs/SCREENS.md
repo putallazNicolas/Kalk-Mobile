@@ -186,6 +186,28 @@ Aprobado el 2 dic: **AC-1a · AC-2a · AC-3c · AC-4b · AC-5a**. S9 manda; de A
   vuelve con `springSoft`, mostrando el rojo. Cada pista se va para siempre con el primer deslizamiento real o la ✕
   (`Settings.hintsSeen`). Con Reduce Motion: solo el texto.
 
+### Notas por ejercicio: la fija y la de hoy (`design/S10`, `N1`–`N4`; se suma a lo de arriba, que no cambia)
+
+Aprobado el 5 dic: **N-1a · N-2a · N-3a · N-4a · N-5a**. S10 manda. Quedan 3 notas, cada una con su ícono: **fija** (pin,
+una por ejercicio, `Exercise.notes`), **de hoy** (globo, una por ejercicio en cada entreno, `WorkoutExercise.note`) y
+**del entreno** (la general del Resumen, S6, sin cambios). La nota de Armar día desaparece y su texto pasó a la fija.
+
+- **`PinnedNote`**: línea de 40 pt en `raised`, radio 10, entre el subtítulo de la card y el encabezado de las series;
+  pin de 16 pt, Barlow 700 15 pt en una línea y un lápiz de 15 pt. Vacía: borde punteado y "Nota fija: asiento, agarre,
+  polea…". Tocarla abre `NoteComposer`. También en Armar día, Progreso y el detalle del ejercicio.
+- **`LastTimeNote`**: debajo de la fija, solo si la última sesión de ese ejercicio tiene nota de hoy: reloj, "LA ÚLTIMA
+  VEZ" 10,5 pt y el texto en itálica 13 pt, una línea.
+- **`CardFooter`**: "+ Serie" y "Nota de hoy" mitad y mitad, con borde punteado; con nota, el segundo se rellena en
+  `raised` y muestra el texto en itálica. La card colapsada (`ExerciseDoneRow`) suma la nota de hoy si hay.
+- **`NoteComposer`**: una hoja para las dos notas, siempre arriba del teclado (misma estrategia de teclado que
+  Entrenando); encabezado con tipo, ejercicio y el descanso que sigue corriendo; campo multilínea (3 líneas visibles,
+  280 caracteres) con foco; "Borrar" y "Listo". Atajos arriba del teclado: fija "Asiento", "Agarre", "Polea", "Barra",
+  "Respaldo" (escriben "Asiento: "…); de hoy "Pesada", "Liviana", "Molestia", "Buena técnica". Tocar fuera o deslizar
+  hacia abajo guarda. Con la hoja abierta, la barra de descanso se oculta; el descanso y su aviso siguen.
+- **`GroupTable`**: en el panel, debajo de "AHORA · …", la fija del que toca y un botón "Hoy" de 32 pt.
+- **Después** (`N3`): Resumen con la nota de hoy debajo de cada ejercicio y la general al final; detalle del entreno;
+  historial de Progreso con la nota de cada sesión; detalle del ejercicio con la fija.
+
 ## 4.3 Resumen post-entreno
 
 - Duración, series completadas, volumen total y cantidad de ejercicios.

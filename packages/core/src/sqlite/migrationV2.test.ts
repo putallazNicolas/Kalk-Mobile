@@ -147,8 +147,8 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
       repsMode: 'same',
       plannedSets: same(4, '8-10'),
       restSeconds: 105, // 100 -> nearest multiple of 15
-      notes: 'pausa abajo',
-    });
+    }); // v7: the planned note moved to the exercise's fixed note
+    expect(await repos.exercises.getById('seed-squat')).toMatchObject({ notes: 'pausa abajo' });
     expect(p2).toEqual({
       id: 'p2',
       dayId: 'd1',
@@ -164,11 +164,11 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
       id: 'p4',
       plannedSets: same(2, '8-10'),
       restSeconds: 600,
-      notes: 'x',
     });
     expect(p5).toMatchObject({ id: 'p5', plannedSets: same(1, '6'), order: 2 });
     expect('restSeconds' in p5!).toBe(false); // unset stays unset
     expect('notes' in p5!).toBe(false);
+    expect('notes' in p4!).toBe(false);
 
     // workouts and sets untouched; plannedSetReps filled
     const w1 = (await repos.workouts.getById('w1'))!;
@@ -200,6 +200,7 @@ describe('sqlite migration v1 -> v2 with real old-format data', () => {
       muscleGroup: 'biceps',
       trackingType: 'reps',
       movementPattern: 'isolation', // v6
+      notes: 'x', // v7: from the planned note of p4
       isCustom: true,
       createdAt: '2026-02-01T09:00:00.000Z',
       updatedAt: '2026-02-01T09:00:00.000Z',

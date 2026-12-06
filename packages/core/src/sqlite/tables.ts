@@ -137,6 +137,7 @@ export const WORKOUT_EXERCISES: TableSpec<WorkoutExercise> = {
     'plannedSetDurations',
     'restSeconds',
     'notes',
+    'note',
     'skipped',
   ],
   bools: ['skipped'],

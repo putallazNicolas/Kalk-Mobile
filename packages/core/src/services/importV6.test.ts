@@ -79,7 +79,7 @@ describe.each(BACKENDS)('export / import v6 from %s', (_fromName, buildFrom) => 
       const { services, mine, gone, custom } = await populate(source, clock());
       const file = viaJson(await services.exportAllData());
       expect(file.version).toBe(EXPORT_VERSION);
-      expect(file.version).toBe(6);
+      expect(file.version).toBe(7);
       expect(file.data.accessories).toHaveLength(8);
       expect(file.data.workoutSetAccessories).toHaveLength(5);
       expect(
@@ -402,9 +402,9 @@ describe.each(BACKENDS)('import v6 files on %s', (_name, build) => {
       expect((await target.exercises.getById('seed-pull-up'))?.movementPattern).toBe('pull');
     });
 
-    it('a file newer than v6 is rejected', async () => {
+    it('a file newer than v7 is rejected', async () => {
       const { file, targetServices } = await exported();
-      await expect(targetServices.importAllData({ ...file, version: 7 })).rejects.toBeInstanceOf(
+      await expect(targetServices.importAllData({ ...file, version: 8 })).rejects.toBeInstanceOf(
         ValidationError,
       );
     });

@@ -11,6 +11,7 @@ import {
   compareExercises,
   matchesExerciseFilter,
   patchCustomExercise,
+  withFixedNote,
 } from '../rules';
 import { newId } from '../utils';
 import type { MemoryContext } from './state';
@@ -74,6 +75,12 @@ export function createExerciseRepo({ state, now }: MemoryContext): ExerciseRepo 
       if (next.trackingType !== current.trackingType && isUsed(id)) {
         throw new ValidationError('use changeTrackingType to change an exercise with history');
       }
+      state.exercises.set(id, next);
+      return cloneExercise(next);
+    },
+
+    async setNotes(id, notes) {
+      const next = withFixedNote(get(id), notes, now());
       state.exercises.set(id, next);
       return cloneExercise(next);
     },

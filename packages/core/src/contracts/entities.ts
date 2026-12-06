@@ -53,6 +53,13 @@ export type Equipment = (typeof EQUIPMENT)[number];
 
 /** Max length of user-typed names (routine, day). Names are trimmed and can't be empty. */
 export const NAME_MAX_LENGTH = 40;
+/** Today's note (WorkoutExercise.note): what the NoteComposer accepts (design/S10). */
+export const TODAY_NOTE_MAX_LENGTH = 280;
+/**
+ * The fixed note (Exercise.notes). The composer types up to TODAY_NOTE_MAX_LENGTH, but a note
+ * merged from several old planned notes (v7) can be longer, and must stay editable.
+ */
+export const FIXED_NOTE_MAX_LENGTH = 1000;
 /** Max length of a custom exercise name. */
 export const EXERCISE_NAME_MAX_LENGTH = 60;
 
@@ -95,7 +102,11 @@ export interface Exercise extends Owned {
   /** Other muscle groups it works (never includes `muscleGroup`). */
   secondaryMuscleGroups?: MuscleGroup[];
   equipment?: Equipment;
-  /** Technique cues, shown in Entrenando. */
+  /**
+   * The fixed note ("nota fija", design/S10 N-1a): the user's own text, one per exercise, shown
+   * every time it is trained (PinnedNote) and in Armar día, Progreso and the exercise detail. Also
+   * on catalog exercises (ExerciseRepo.setNotes). v7: the old planned notes were merged into it.
+   */
   notes?: string;
   /** true for exercises created by the user; false for the seeded catalog. */
   isCustom: boolean;
@@ -225,6 +236,11 @@ export interface PlannedExercise {
    * 0 = "Sin descanso" (no rest timer). Undefined = not set (the app uses its default).
    */
   restSeconds?: number;
+  /**
+   * Deprecated (v7, design/S10 N-2a): the Armar día note no longer exists. The v7 migration and the
+   * import of older files merge its text into Exercise.notes and leave it empty; repositories never
+   * write it again. Kept so old data and files still parse.
+   */
   notes?: string;
 }
 
@@ -350,8 +366,14 @@ export interface WorkoutExercise {
   plannedSetDurations?: number[];
   /** Snapshot of PlannedExercise.restSeconds (drives the rest timer; 0 = no timer). */
   restSeconds?: number;
-  /** Snapshot of PlannedExercise.notes. */
+  /** Legacy snapshot of PlannedExercise.notes (workouts before v7). Never written from v7 on. */
   notes?: string;
+  /**
+   * v7: today's note for this exercise in this workout ("nota de hoy", design/S10 N-3a): one per
+   * exercise per workout; in a group, each member has its own. Trimmed, 1..TODAY_NOTE_MAX_LENGTH
+   * chars; undefined = none.
+   */
+  note?: string;
   /** Set via the "saltar ejercicio" menu action. */
   skipped: boolean;
 }

@@ -185,6 +185,7 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
         plannedExerciseId: null,
         plannedSetDurations: null, // v4
         groupId: null, // v5
+        note: null, // v7
       })),
     );
     const sets = await driver.all<Record<string, unknown>>(
@@ -351,7 +352,7 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
   it('exports every old workout as a v3 file', async () => {
     const repos = await createSqliteRepositories(await buildV2Database(), { seed: false });
     const payload = await createDomainServices(repos, { now: clock }).exportAllData();
-    expect(payload.version).toBe(6);
+    expect(payload.version).toBe(7);
     expect(payload.data.workouts.map((w) => [w.id, w.kind, w.name])).toEqual([
       ['w1', 'routine', 'Piernas'],
       ['w2', 'routine', 'Empuje'],

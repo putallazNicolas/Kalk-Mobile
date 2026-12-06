@@ -116,10 +116,10 @@ const snapshotTables = async (driver: Driver) => {
 
 describe('sqlite migration v5 -> v6 with real v5 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(6);
+    expect(LATEST_SCHEMA_VERSION).toBe(7);
     const driver = await buildV5Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(6);
+    expect(await version(driver)).toBe(7);
     const before = await snapshotTables(driver);
     const accessories = await driver.all('SELECT * FROM accessory ORDER BY "order"');
     await createSqliteRepositories(driver, { seed: false, now: clock });
@@ -173,8 +173,12 @@ describe('sqlite migration v5 -> v6 with real v5 data', () => {
     expect(after.routines).toEqual(before.routines);
     expect(after.routine_days).toEqual(before.routine_days);
     expect(after.planned_groups).toEqual(before.planned_groups);
-    expect(after.planned_exercises).toEqual(before.planned_exercises);
-    expect(after.workout_exercises).toEqual(before.workout_exercises);
+    expect(after.planned_exercises).toEqual(
+      before.planned_exercises.map((r) => ({ ...r, notes: null })),
+    ); // v7
+    expect(after.workout_exercises).toEqual(
+      before.workout_exercises.map((r) => ({ ...r, note: null })),
+    ); // v7
     expect(after.workout_sets).toEqual(before.workout_sets);
     expect(after.settings).toEqual(before.settings);
     expect(after.workouts).toEqual(
@@ -184,6 +188,7 @@ describe('sqlite migration v5 -> v6 with real v5 data', () => {
       before.exercises.map((r) => ({
         ...r,
         accessoriesChosen: null,
+        notes: r.id === 'seed-squat' ? 'nota' : r.notes, // v7: merged from the planned note
         movementPattern:
           { 'seed-squat': 'squat', 'seed-bench-press': 'push_upper' }[r.id as string] ??
           'isolation',
@@ -246,7 +251,7 @@ describe('sqlite migration v5 -> v6 with real v5 data', () => {
     });
     const services = createDomainServices(repos, { now: clock });
     const payload = await services.exportAllData();
-    expect(payload.version).toBe(6);
+    expect(payload.version).toBe(7);
     expect(payload.data.accessories).toHaveLength(6);
     expect(payload.data.workoutSetAccessories).toEqual([]);
     expect(payload.data.exerciseAccessories).toEqual([]);

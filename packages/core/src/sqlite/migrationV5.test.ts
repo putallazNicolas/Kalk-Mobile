@@ -107,10 +107,10 @@ const snapshotTables = async (driver: Driver) => {
 
 describe('sqlite migration v4 -> v5 with real v4 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(6);
+    expect(LATEST_SCHEMA_VERSION).toBe(7);
     const driver = await buildV4Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(6);
+    expect(await version(driver)).toBe(7);
     const before = await snapshotTables(driver);
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await snapshotTables(driver)).toEqual(before);
@@ -134,6 +134,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
         ...row,
         movementPattern: 'isolation',
         accessoriesChosen: null,
+        notes: row.id === 'e1' ? 'nota' : row.notes, // v7: merged from the planned note
       })), // v6
     );
     expect(after.routines).toEqual(before.routines);
@@ -141,7 +142,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
     expect(after.workout_sets).toEqual(before.workout_sets);
     expect(after.settings).toEqual(before.settings);
     expect(after.planned_exercises).toEqual(
-      before.planned_exercises.map((row) => ({ ...row, groupId: null })),
+      before.planned_exercises.map((row) => ({ ...row, groupId: null, notes: null })),
     );
     expect(after.workouts).toEqual(
       before.workouts.map((row) => ({
@@ -151,7 +152,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
       })),
     );
     expect(after.workout_exercises).toEqual(
-      before.workout_exercises.map((row) => ({ ...row, groupId: null })),
+      before.workout_exercises.map((row) => ({ ...row, groupId: null, note: null })),
     );
   });
 
@@ -194,7 +195,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
     });
     const services = createDomainServices(repos, { now: clock });
     const payload = await services.exportAllData();
-    expect(payload.version).toBe(6);
+    expect(payload.version).toBe(7);
     expect(payload.data.plannedGroups).toEqual([]);
     expect(payload.data.workoutGroups).toEqual([]);
     expect(payload.data.workouts.map((w) => w.id).sort()).toEqual(['w1', 'w2']);

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas de notas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;color:#F4F4F2;font-size:12.5px}
+</style>
+</helmet>
+<div style="width:1100px;height:3700px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S10 · NOTA FIJA Y NOTA DE HOY · PARA EL DESARROLLADOR · APROBADO 5 DIC</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas de notas</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en N1 a N3, prototipo en N4. Se apoya en S1 a S9.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 5 DIC 2026</span><b style="color:#F4F4F2">N-1a · N-2a · N-3a · N-4a · N-5a</b> («todo lo recomendado»). Es lo que se implementa. La alternativa de N2 (solo la nota del Resumen) queda descartada.</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">1 · DECISIONES (ELEGIDAS EL 5 DIC)</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">N-1</b><b>Nota fija vs cues</b><span style="color:#C9C9CC">(a) una sola: las cues de <code>Exercise.notes</code> pasan a ser la nota fija · (b) dos notas: cues de técnica y nota de máquina</span><span><b style="color:#FF5B1F">(a)</b> Dos cajas para lo mismo confunden.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">N-2</b><b>Nota de Armar día</b><span style="color:#C9C9CC">(a) se va y su texto se suma a la nota fija · (b) queda como «nota de esta rutina»</span><span><b style="color:#FF5B1F">(a)</b> Evita una tercera nota por ejercicio.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">N-3</b><b>Nota de hoy</b><span style="color:#C9C9CC">(a) por ejercicio, y la del Resumen queda para lo general · (b) solo la del Resumen</span><span><b style="color:#FF5B1F">(a)</b> Permite «La última vez» en ese ejercicio.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">N-4</b><b>Dónde se escribe</b><span style="color:#C9C9CC">(a) botón «Nota de hoy» al lado de «+ Serie» · (b) solo desde el ⋯ · (c) al tildar la última serie</span><span><b style="color:#FF5B1F">(a)</b> A la vista y sin interrumpir.</span></div>
+      <div style="display:grid;grid-template-columns:60px 220px minmax(0,1fr) 250px;gap:14px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b class="num" style="font-size:16px">N-5</b><b>«La última vez»</b><span style="color:#C9C9CC">(a) línea gris en Entrenando, debajo de la fija · (b) solo en historial y Progreso</span><span><b style="color:#FF5B1F">(a)</b> Se ve justo antes de cargar el peso.</span></div>
+    </div>
+    <span style="font-size:13px;color:#9A9A9F">Quedan 3 notas, cada una con su ícono: <b style="color:#F4F4F2">fija</b> (pin, una por ejercicio), <b style="color:#F4F4F2">de hoy</b> (globo, una por ejercicio en cada entreno) y <b style="color:#F4F4F2">del entreno</b> (la general del Resumen, S6, sin cambios).</span>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">2 · COMPONENTES</span>
+    <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45">
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F"><span>COMPONENTE</span><span>ESTADO</span><span>QUÉ HACE</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>PinnedNote</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Línea de 40 pt en <code>raised</code>, radio 10, entre el subtítulo de la card y el encabezado de las series. Ícono pin de 16 pt, texto Barlow 700 de 15 pt en <code>textPrimary</code>, <code>numberOfLines={1}</code>, y un lápiz de 15 pt en <code>textTertiary</code>. Vacía: borde punteado <code>borderStrong</code> y «Nota fija: asiento, agarre, polea…» en gris. Toque → <code>NoteComposer</code>. Reemplaza al subtítulo con las cues que hoy va debajo del nombre.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>LastTimeNote</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Debajo de <code>PinnedNote</code>, solo si la última sesión de ese ejercicio tiene nota de hoy. Ícono de reloj hacia atrás, «LA ÚLTIMA VEZ» en 10,5 pt y el texto en itálica de 13 pt, una línea. Solo lectura.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>CardFooter</b><span style="color:#FFC83D">Cambia</span><span style="color:#C9C9CC">«+ Serie» (S6) pasa a compartir la fila con «Nota de hoy», mitad y mitad, los dos con borde punteado. Con nota escrita, el segundo botón se rellena en <code>raised</code> y muestra el texto en itálica.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>NoteComposer</b><span style="color:#3DDC84">Nuevo</span><span style="color:#C9C9CC">Una hoja para las dos notas. Va en un <code>Modal</code> transparente con <code>KeyboardAvoidingView behavior="padding"</code> (iOS), así se apoya <b style="color:#F4F4F2">siempre arriba del teclado</b>: el texto no queda tapado y no se mueve la lista de abajo. Encabezado con el tipo, el ejercicio y el descanso que sigue corriendo; campo multilínea (máx. 3 líneas visibles, 280 caracteres) con <code>autoFocus</code>; «Borrar» y «Listo» (el único naranja relleno). Arriba del teclado, una fila de atajos con <code>InputAccessoryView</code>: en la fija «Asiento», «Agarre», «Polea», «Barra», «Respaldo» escriben «Asiento: »…; en la de hoy «Pesada», «Liviana», «Molestia», «Buena técnica». Tocar fuera o deslizar hacia abajo guarda.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>RestBar</b><span style="color:#FFC83D">Cambia</span><span style="color:#C9C9CC">Mientras <code>NoteComposer</code> está abierto, la barra de descanso se oculta (el tiempo sigue y se ve en el encabezado de la hoja). Si el descanso termina con la hoja abierta: háptico y vibra el chip del encabezado, sin cerrar la hoja.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>ExerciseDoneRow</b><span style="color:#FFC83D">Cambia</span><span style="color:#C9C9CC">La card colapsada de un ejercicio terminado suma una línea con la nota de hoy (globo + itálica), solo si hay. Tocarla abre <code>NoteComposer</code>.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>GroupTable (S8)</b><span style="color:#FFC83D">Cambia</span><span style="color:#C9C9CC">En el panel de carga, debajo de «AHORA · …», la nota fija del ejercicio que toca (una línea) y un botón «Hoy» de 32 pt que abre su nota de hoy. Las series por tiempo (S7) usan la card normal, sin cambios extra.</span></div>
+      <div style="display:grid;grid-template-columns:200px 100px minmax(0,1fr);gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416"><b>Otros lugares</b><span style="color:#FFC83D">Cambia</span><span style="color:#C9C9CC"><b style="color:#F4F4F2">Armar día (P07c):</b> «Notas · opcional» pasa a «Nota fija del ejercicio», con la misma nota. <b style="color:#F4F4F2">Crear ejercicio (P08b):</b> «Notas y cues de técnica» pasa a «Nota fija». <b style="color:#F4F4F2">Progreso y detalle del ejercicio:</b> <code>PinnedNote</code> debajo del nombre, y cada sesión del historial con su nota de hoy. <b style="color:#F4F4F2">Resumen y detalle del entreno:</b> la nota de hoy debajo de cada ejercicio; la nota general, al final.</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">3 · DATOS</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Nota fija</b><br>• Se usa <code>Exercise.notes</code> (ya existe). No hay entidad nueva.<br>• Vale también para los ejercicios del catálogo: el texto es del usuario, no del catálogo. Si hoy el catálogo trae cues, se guardan aparte como <code>Exercise.catalogCues</code> (solo lectura, en el detalle del ejercicio).</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Nota de hoy</b><br>• Columna nueva <code>WorkoutExercise.note: string | null</code> (el ejercicio dentro de un entreno; en superseries, cada miembro tiene la suya).<br>• «La última vez» = la nota del <code>WorkoutExercise</code> más reciente con ese <code>exerciseId</code> en un entreno terminado.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Nota del entreno</b><br>Sin cambios: <code>Workout.notes</code> (S6).</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2"><code>PlannedExercise.notes</code> (N-2a)</b><br>Deja de mostrarse y de escribirse. La columna queda un tiempo, vacía, para no romper exportaciones viejas.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">4 · MIGRACIÓN, EXPORT/IMPORT Y V2</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Migración</b><br>• Se agrega <code>WorkoutExercise.note</code>.<br>• Cada <code>PlannedExercise.notes</code> con texto se suma al final de <code>Exercise.notes</code> como «&lt;rutina · día&gt;: texto», sin duplicar si ya está igual. Después queda vacía.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Export / import</b><br>• Se sube la versión del formato (la siguiente a la de S9).<br>• Se suma <code>note</code> en cada ejercicio del entreno.<br>• Al importar un archivo viejo con notas de Armar día, se aplica la misma fusión que en la migración.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Pensado para la V2</b><br>• <code>Exercise.notes</code> y <code>WorkoutExercise.note</code> son campos de texto con <code>updatedAt</code>: el último cambio gana.<br>• Sin entidades nuevas que sincronizar.</div>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F;margin-top:8px">5 · QUÉ SE VALIDA EN EXPO GO</span>
+      <div style="border-radius:14px;border:1px solid #2A2A2E;overflow:hidden">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;background:#141416"><span>Hoja arriba del teclado (<code>KeyboardAvoidingView</code> dentro de <code>Modal</code>)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Atajos arriba del teclado (<code>InputAccessoryView</code>, iOS)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Que la barra de descanso no tape nada (se oculta con la hoja abierta)</span><b style="color:#3DDC84">Sí</b></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:12px;padding:10px 14px;border-top:1px solid #1F1F22;background:#141416"><span>Fusión de notas de Armar día en la migración</span><b style="color:#3DDC84">Sí</b></div>
+      </div>
+      <span style="font-size:12.5px;color:#7C7C82">No hace falta <code>react-native-keyboard-controller</code>: como la edición pasa en una hoja aparte y no en la lista, el arreglo del teclado que está haciendo el orquestador no la afecta.</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":3700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

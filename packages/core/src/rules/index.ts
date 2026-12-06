@@ -6,6 +6,8 @@ import {
   EQUIPMENT,
   ACCESSORY_NAME_MAX_LENGTH,
   EXERCISE_NAME_MAX_LENGTH,
+  FIXED_NOTE_MAX_LENGTH,
+  TODAY_NOTE_MAX_LENGTH,
   MOVEMENT_PATTERNS,
   MUSCLE_GROUPS,
   NAME_MAX_LENGTH,
@@ -98,6 +100,18 @@ export function normalizeNotes(value: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+/**
+ * v7: a user-typed note (fixed or today's). Trimmed; undefined/null/blank clears it (undefined);
+ * ValidationError when not a string or longer than `maxLength`.
+ */
+export function normalizeBoundedNote(value: unknown, maxLength: number): string | undefined {
+  const note = normalizeNotes(value);
+  if (note !== undefined && note.length > maxLength) {
+    throw new ValidationError(`notes must be at most ${maxLength} characters`);
+  }
+  return note;
+}
+
 export function assertMovementPattern(value: unknown): MovementPattern {
   if (!MOVEMENT_PATTERNS.includes(value as MovementPattern)) {
     throw new ValidationError(`invalid movementPattern: ${String(value)}`);
@@ -165,6 +179,20 @@ export function buildCustomExercise(
     ownerId: fixed.ownerId,
     createdBy: fixed.ownerId,
   });
+}
+
+/** v7: the exercise with its fixed note set (any exercise, catalog included) or cleared. */
+export function withFixedNote(current: Exercise, notes: string | null, now: string): Exercise {
+  return compact({
+    ...current,
+    notes: normalizeBoundedNote(notes, FIXED_NOTE_MAX_LENGTH),
+    updatedAt: now,
+  });
+}
+
+/** v7: the workout exercise with today's note set (trimmed, cleared with ""/null, bounded). */
+export function withTodayNote(current: WorkoutExercise, note: string | null): WorkoutExercise {
+  return compact({ ...current, note: normalizeBoundedNote(note, TODAY_NOTE_MAX_LENGTH) });
 }
 
 /** Applies a validated patch to a custom exercise and bumps `updatedAt`. */
@@ -492,7 +520,6 @@ export function buildPlannedFields(
   repsMode: PlannedExercise['repsMode'];
   plannedSets: PlannedExercise['plannedSets'];
   restSeconds: number | undefined;
-  notes: string | undefined;
 } {
   const plan = normalizePlan(
     {
@@ -504,7 +531,6 @@ export function buildPlannedFields(
   return {
     ...plan,
     restSeconds: assertRestSeconds(input.restSeconds),
-    notes: input.notes,
   };
 }
 
@@ -529,6 +555,7 @@ export function patchPlannedExercise(
   }
   return applyPatch(
     { ...current, ...plan },
-    { ...patch, repsMode: undefined, plannedSets: undefined },
+    // v7: planned notes are never stored again.
+    { ...patch, repsMode: undefined, plannedSets: undefined, notes: undefined },
   );
 }

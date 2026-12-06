@@ -1,6 +1,7 @@
 import { LOCAL_USER_ID, type PlannedSet } from '../contracts';
 import { legacyPlan, legacyRestSeconds, legacySetReps } from '../legacy';
 import { ACCESSORY_SEED, EXERCISE_SEED, seedAccessoryId, seedExerciseId } from '../seed';
+import { mergeFixedNotes } from '../mergeFixedNotes';
 import { convertPlannedSets } from '../trackingConversion';
 import type { SqlDriver } from './driver';
 
@@ -35,6 +36,38 @@ async function applySeedV6(db: SqlDriver): Promise<void> {
       seedExerciseId(item.key),
     ]);
   }
+}
+
+/**
+ * v7 (Notas, S10 §4): every non-empty planned note (Armar día) is merged into the fixed note of
+ * its exercise (`exercises.notes`, catalog included) with mergeFixedNotes, in routine -> day ->
+ * exercise order, and the planned notes are emptied (`updatedAt` is not bumped). Nothing else is touched: workouts (and their
+ * `planSnapshot`), sets, records and summaries stay exactly as they were.
+ */
+async function mergePlannedNotesV7(db: SqlDriver): Promise<void> {
+  const planned = await db.all<{ exerciseId: string; notes: string }>(
+    `SELECT p."exerciseId" AS exerciseId, p."notes" AS notes
+       FROM planned_exercises p
+       LEFT JOIN routine_days d ON d."id" = p."dayId"
+       LEFT JOIN routines r ON r."id" = d."routineId"
+      WHERE p."notes" IS NOT NULL
+      ORDER BY r."createdAt", r."id", d."order", p."order", p."id"`,
+  );
+  const byExercise = new Map<string, string[]>();
+  for (const row of planned) {
+    byExercise.set(row.exerciseId, [...(byExercise.get(row.exerciseId) ?? []), row.notes]);
+  }
+  for (const [exerciseId, texts] of byExercise) {
+    const current = await db.first<{ notes: string | null }>(
+      'SELECT "notes" FROM exercises WHERE "id" = ?',
+      [exerciseId],
+    );
+    if (!current) continue;
+    const merged = mergeFixedNotes(current.notes ?? undefined, texts);
+    if (merged === undefined || merged === current.notes) continue;
+    await db.run('UPDATE exercises SET "notes" = ? WHERE "id" = ?', [merged, exerciseId]);
+  }
+  await db.run('UPDATE planned_exercises SET "notes" = NULL WHERE "notes" IS NOT NULL');
 }
 
 /** A SQL statement, or a function for data conversions that are easier in code than in SQL. */
@@ -405,6 +438,10 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_workout_set_accessory_accessory ON workout_set_accessory("accessoryId")`,
       applySeedV6,
     ],
+  },
+  {
+    version: 7,
+    up: [`ALTER TABLE workout_exercises ADD COLUMN "note" TEXT`, mergePlannedNotesV7],
   },
 ];
 

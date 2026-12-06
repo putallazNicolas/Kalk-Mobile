@@ -105,6 +105,12 @@ export interface ExerciseRepo {
    * reject with ValidationError.
    */
   delete(id: ID): Promise<'deleted' | 'archived'>;
+  /**
+   * v7: sets the fixed note (Exercise.notes) of ANY exercise, catalog included (the text is the
+   * user's, design/S10 §3). Trimmed; "" or null clears it; ValidationError beyond
+   * FIXED_NOTE_MAX_LENGTH. Updates updatedAt. `update` keeps rejecting catalog exercises.
+   */
+  setNotes(id: ID, notes: string | null): Promise<Exercise>;
 }
 
 // ---------------------------------------------------------------------------
@@ -138,6 +144,7 @@ export interface NewPlannedExerciseInput {
   /** Defaults to 3 sets of "10". Reps are normalized; see PlannedSet. */
   plannedSets?: PlannedSet[];
   restSeconds?: number;
+  /** Deprecated (v7): ignored, never stored. The note lives in Exercise.notes. */
   notes?: string;
 }
 
@@ -146,6 +153,7 @@ export interface NewPlannedExerciseInput {
  * repsMode "same" all reps equal, restSeconds an integer in 0..MAX_REST_SECONDS and a multiple of
  * REST_STEP_SECONDS.
  */
+/** `notes` is deprecated (v7): ignored, never stored. */
 export type PlannedExercisePatch = Patch<
   Pick<PlannedExercise, 'exerciseId' | 'repsMode' | 'plannedSets' | 'restSeconds' | 'notes'>
 >;
@@ -246,6 +254,7 @@ export interface NewWorkoutExerciseInput {
   /** Planned seconds per set ("time" exercises, v4). */
   plannedSetDurations?: number[];
   restSeconds?: number;
+  /** Legacy (pre-v7 snapshot). Services no longer pass it. */
   notes?: string;
   /** v5: index into NewWorkoutInput.groups (members must be contiguous). */
   groupIndex?: number;
@@ -317,7 +326,14 @@ export interface WorkoutRepo {
   /** Undo of softDelete: clears `deletedAt`. NotFoundError if the id never existed. */
   restore(id: ID): Promise<void>;
 
-  updateWorkoutExercise(id: ID, patch: { skipped?: boolean }): Promise<WorkoutExercise>;
+  /**
+   * v7 `note`: today's note (trimmed; "" or null clears it; ValidationError beyond
+   * TODAY_NOTE_MAX_LENGTH). Allowed on finished workouts too (editing the note from the summary).
+   */
+  updateWorkoutExercise(
+    id: ID,
+    patch: { skipped?: boolean; note?: string | null },
+  ): Promise<WorkoutExercise>;
   /**
    * Inserts exercises (origin "added") right after the one at `afterOrder` (end when undefined),
    * in the given order, and renumbers the rest. Returns them with their sets.

@@ -8,6 +8,8 @@ import {
   NotFoundError,
   ValidationError,
   WORKOUT_NAME_MAX_LENGTH,
+  FIXED_NOTE_MAX_LENGTH,
+  TODAY_NOTE_MAX_LENGTH,
   type Repositories,
   type NewWorkoutExerciseInput,
   type NewWorkoutInput,
@@ -133,6 +135,36 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         await expect(r.exercises.update('nope', { name: 'B' })).rejects.toBeInstanceOf(
           NotFoundError,
         );
+      });
+
+      it('setNotes sets, trims and clears the fixed note of any exercise, catalog included', async () => {
+        const r = await make(true);
+        const squat = (await r.exercises.list({ search: 'sentadilla' }))[0]!;
+        const set = await r.exercises.setNotes(squat.id, '  pausa abajo  ');
+        expect(set.notes).toBe('pausa abajo');
+        expect(set.updatedAt > squat.updatedAt).toBe(true);
+        expect((await r.exercises.getById(squat.id))?.notes).toBe('pausa abajo');
+        const cleared = await r.exercises.setNotes(squat.id, null);
+        expect('notes' in cleared).toBe(false);
+        expect((await r.exercises.setNotes(squat.id, 'x')).notes).toBe('x');
+        expect('notes' in (await r.exercises.setNotes(squat.id, '   '))).toBe(false);
+
+        const custom = await r.exercises.create({ name: 'Mi curl', muscleGroup: 'biceps' });
+        expect((await r.exercises.setNotes(custom.id, 'codos')).notes).toBe('codos');
+        expect((await r.exercises.setNotes(custom.id, '')).notes).toBeUndefined();
+        // only the note (and updatedAt) change
+        const after = await r.exercises.getById(custom.id);
+        expect({ ...after, updatedAt: '' }).toEqual({ ...custom, updatedAt: '' });
+      });
+
+      it('setNotes validates the length (<= FIXED_NOTE_MAX_LENGTH) and the id', async () => {
+        const r = await make();
+        const e = await r.exercises.create({ name: 'E', muscleGroup: 'core' });
+        const max = 'a'.repeat(FIXED_NOTE_MAX_LENGTH);
+        expect((await r.exercises.setNotes(e.id, max)).notes).toBe(max);
+        await expect(r.exercises.setNotes(e.id, `${max}a`)).rejects.toBeInstanceOf(ValidationError);
+        expect((await r.exercises.getById(e.id))?.notes).toBe(max);
+        await expect(r.exercises.setNotes('nope', 'x')).rejects.toBeInstanceOf(NotFoundError);
       });
 
       it('catalog exercises cannot be updated or deleted', async () => {
@@ -498,7 +530,7 @@ export function describeRepositoriesContract(name: string, factory: Repositories
             exerciseId: e2.id,
             plannedSets: [{ reps: '8 - 10' }, { reps: '8-10' }, { reps: '8-10' }],
             restSeconds: 90,
-            notes: 'slow',
+            notes: 'slow', // v7: ignored, planned notes are never stored
           },
         ]);
         expect(created[0]).toMatchObject({
@@ -512,10 +544,10 @@ export function describeRepositoriesContract(name: string, factory: Repositories
           repsMode: 'same',
           plannedSets: [{ reps: '8-10' }, { reps: '8-10' }, { reps: '8-10' }],
           restSeconds: 90,
-          notes: 'slow',
           order: 1,
           dayId: day.id,
         });
+        expect(created[1]?.notes).toBeUndefined();
         const more = await r.routines.addPlannedExercises(day.id, [{ exerciseId: e1.id }]);
         expect(more[0]?.order).toBe(2);
         expect(await r.routines.addPlannedExercises(day.id, [])).toEqual([]);
@@ -552,6 +584,26 @@ export function describeRepositoriesContract(name: string, factory: Repositories
           r.routines.addPlannedExercises('nope', [{ exerciseId: e1.id }]),
         ).rejects.toBeInstanceOf(NotFoundError);
         expect((await r.routines.getDay(day.id))?.exercises).toEqual([]);
+      });
+
+      it('planned notes are never stored: inputs and patches ignore them', async () => {
+        const r = await make();
+        const e = await r.exercises.create({ name: 'E', muscleGroup: 'core' });
+        const routine = await r.routines.create({ name: 'R' });
+        const day = await r.routines.addDay(routine.id, { name: 'D' });
+        const [p] = await r.routines.addPlannedExercises(day.id, [
+          { exerciseId: e.id, notes: 'cue' },
+        ]);
+        expect('notes' in p!).toBe(false);
+        const patched = await r.routines.updatePlannedExercise(p!.id, {
+          notes: 'otro',
+          restSeconds: 30,
+        });
+        expect(patched.restSeconds).toBe(30);
+        expect('notes' in patched).toBe(false);
+        const stored = (await r.routines.getDay(day.id))!.exercises[0]!;
+        expect('notes' in stored).toBe(false);
+        expect((await r.exercises.getById(e.id))?.notes).toBeUndefined();
       });
 
       it('updatePlannedExercise applies patch semantics', async () => {
@@ -622,22 +674,22 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         const routine = await r.routines.create({ name: 'R' });
         const day = await r.routines.addDay(routine.id, { name: 'D' });
         const [a, b, c] = await r.routines.addPlannedExercises(day.id, [
-          { exerciseId: e.id, notes: 'a' },
-          { exerciseId: e.id, notes: 'b' },
-          { exerciseId: e.id, notes: 'c' },
+          { exerciseId: e.id, restSeconds: 15 },
+          { exerciseId: e.id, restSeconds: 30 },
+          { exerciseId: e.id, restSeconds: 45 },
         ]);
         await r.routines.reorderPlannedExercises(day.id, [c!.id, a!.id, b!.id]);
         let list = (await r.routines.getDay(day.id))!.exercises;
-        expect(list.map((p) => [p.notes, p.order])).toEqual([
-          ['c', 0],
-          ['a', 1],
-          ['b', 2],
+        expect(list.map((p) => [p.restSeconds, p.order])).toEqual([
+          [45, 0],
+          [15, 1],
+          [30, 2],
         ]);
         await r.routines.deletePlannedExercise(a!.id);
         list = (await r.routines.getDay(day.id))!.exercises;
-        expect(list.map((p) => [p.notes, p.order])).toEqual([
-          ['c', 0],
-          ['b', 1],
+        expect(list.map((p) => [p.restSeconds, p.order])).toEqual([
+          [45, 0],
+          [30, 1],
         ]);
 
         await expect(r.routines.reorderPlannedExercises(day.id, [c!.id])).rejects.toBeInstanceOf(
@@ -1375,6 +1427,47 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         await expect(
           r.workouts.updateWorkoutExercise('nope', { skipped: true }),
         ).rejects.toBeInstanceOf(NotFoundError);
+      });
+
+      it("updateWorkoutExercise sets, trims and clears today's note, also when finished", async () => {
+        const { r, e1, e2 } = await setup();
+        const w = await r.workouts.create(workoutInput([e1.id, e2.id]));
+        const [a, b] = w.exercises;
+        expect(a!.note).toBeUndefined();
+        const set = await r.workouts.updateWorkoutExercise(a!.id, { note: '  subí 2,5 kg  ' });
+        expect(set.note).toBe('subí 2,5 kg');
+        const read = (await r.workouts.getById(w.id))!.exercises;
+        expect(read[0]?.note).toBe('subí 2,5 kg');
+        expect(read[1]?.note).toBeUndefined(); // one per exercise
+        // another patch does not touch the note
+        expect((await r.workouts.updateWorkoutExercise(a!.id, { skipped: true })).note).toBe(
+          'subí 2,5 kg',
+        );
+        await r.workouts.update(w.id, { finishedAt: '2026-05-01T00:00:00.000Z' });
+        expect((await r.workouts.updateWorkoutExercise(b!.id, { note: 'cerrado' })).note).toBe(
+          'cerrado',
+        );
+        expect((await r.workouts.updateWorkoutExercise(a!.id, { note: '' })).note).toBeUndefined();
+        expect(
+          (await r.workouts.updateWorkoutExercise(b!.id, { note: null })).note,
+        ).toBeUndefined();
+        const cleared = (await r.workouts.getById(w.id))!.exercises;
+        expect('note' in cleared[0]!).toBe(false);
+        expect('note' in cleared[1]!).toBe(false);
+      });
+
+      it('updateWorkoutExercise validates the note length (<= TODAY_NOTE_MAX_LENGTH)', async () => {
+        const { r, e1 } = await setup();
+        const w = await r.workouts.create(workoutInput([e1.id]));
+        const we = w.exercises[0]!;
+        const max = 'a'.repeat(TODAY_NOTE_MAX_LENGTH);
+        expect((await r.workouts.updateWorkoutExercise(we.id, { note: max })).note).toBe(max);
+        await expect(
+          r.workouts.updateWorkoutExercise(we.id, { note: `${max}a`, skipped: true }),
+        ).rejects.toBeInstanceOf(ValidationError);
+        const after = (await r.workouts.getById(w.id))!.exercises[0]!;
+        expect(after.note).toBe(max);
+        expect(after.skipped).toBe(false); // all or nothing
       });
 
       it('addSet appends and copies weightKg (not reps) from the last set', async () => {
@@ -2709,7 +2802,6 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         await a.routines.addPlannedExercises(day.id, [
           {
             exerciseId: e.id,
-            notes: 'n',
             repsMode: 'perSet',
             plannedSets: [{ reps: '5' }, { reps: '3' }, { reps: 'AMRAP' }],
             restSeconds: 0,
@@ -2736,6 +2828,8 @@ export function describeRepositoriesContract(name: string, factory: Repositories
             },
           ],
         });
+        await a.workouts.updateWorkoutExercise(w.exercises[0]!.id, { note: 'hoy sin dolor' });
+        await a.exercises.setNotes(e.id, 'nota fija');
         await a.settings.update({ unit: 'lb' });
         const snap = await a.backup.snapshot();
 
@@ -2749,7 +2843,6 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         expect(await b.exercises.list({ includeArchived: true })).toHaveLength(2);
         expect((await b.routines.list()).map((x) => x.name)).toEqual(['R']);
         expect((await b.routines.getActive())?.days[0]?.exercises[0]).toMatchObject({
-          notes: 'n',
           repsMode: 'perSet',
           plannedSets: [{ reps: '5' }, { reps: '3' }, { reps: 'AMRAP' }],
           restSeconds: 0,
@@ -2758,6 +2851,8 @@ export function describeRepositoriesContract(name: string, factory: Repositories
           await a.exercises.getById(archivedEx.id),
         );
         expect(await b.workouts.getById(w.id)).toEqual(await a.workouts.getById(w.id));
+        expect((await b.workouts.getById(w.id))?.exercises[0]?.note).toBe('hoy sin dolor');
+        expect((await b.exercises.getById(e.id))?.notes).toBe('nota fija');
         expect(await b.settings.get()).toEqual({ ...DEFAULT_SETTINGS, unit: 'lb' });
       });
 

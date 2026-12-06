@@ -36,7 +36,7 @@ import {
 } from '../contracts';
 import { buildSeedExercises } from '../memory';
 import { assertRestSeconds, normalizePlan } from '../plan';
-import { accessoryNameKey, assertSetRepsList, normalizeSecondary } from '../rules';
+import { accessoryNameKey, assertSetRepsList, normalizeNotes, normalizeSecondary } from '../rules';
 import { ACCESSORY_SEED, buildSeedAccessories, seedMovementPattern } from '../seed';
 import { migrateExportPayload } from './exportMigrations';
 
@@ -611,7 +611,7 @@ export function validateSnapshotWithSkipped(
         ),
       ),
       restSeconds: r.nested('restSeconds', () => assertRestSeconds(r.raw('restSeconds'))),
-      notes: r.optString('notes'),
+      // v7: planned notes live in Exercise.notes; they are never stored again.
     };
     requireRef(dayIds, p.dayId, `plannedExercises[${i}]`, 'dayId', 'routine day');
     requireRef(exerciseIds, p.exerciseId, `plannedExercises[${i}]`, 'exerciseId', 'exercise');
@@ -684,6 +684,7 @@ export function validateSnapshotWithSkipped(
       plannedSetDurations: r.nested('plannedSetDurations', readDurationList),
       restSeconds: r.optInt('restSeconds', 0),
       notes: r.optString('notes'),
+      note: normalizeNotes(r.optString('note')),
       skipped: r.bool('skipped'),
     };
     requireRef(workoutIds, we.workoutId, `workoutExercises[${i}]`, 'workoutId', 'workout');
@@ -899,7 +900,11 @@ export function buildExportPayload(
     version: EXPORT_VERSION,
     exportedAt,
     ...(appVersion !== undefined ? { appVersion } : {}),
-    data,
+    // v7: planned notes are exported empty (their text lives in Exercise.notes).
+    data: {
+      ...data,
+      plannedExercises: data.plannedExercises.map(({ notes: _notes, ...rest }) => rest),
+    },
   };
 }
 
