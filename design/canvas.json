@@ -479,6 +479,48 @@
       "h": 4300,
       "title": "S9 · Notas de accesorios (aprobado 2 dic)",
       "page": "accesorios"
+    },
+    "N1-Nota-fija.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2300,
+      "h": 1500,
+      "title": "N1 · Nota fija · aprobado 5 dic",
+      "page": "notas"
+    },
+    "N2-Nota-del-dia.dc.html": {
+      "x": 0,
+      "y": 1620,
+      "w": 2300,
+      "h": 2620,
+      "title": "N2 · Nota de hoy por ejercicio · aprobado 5 dic (la alternativa queda descartada)",
+      "page": "notas"
+    },
+    "N3-Donde-se-ven.dc.html": {
+      "x": 0,
+      "y": 4360,
+      "w": 2300,
+      "h": 1400,
+      "title": "N3 · Dónde se ven las notas · aprobado 5 dic",
+      "page": "notas"
+    },
+    "N4-Prototipo-Notas.dc.html": {
+      "x": 2380,
+      "y": 0,
+      "w": 393,
+      "h": 852,
+      "is_interactive": true,
+      "radius": 44,
+      "title": "N4 · Prototipo: editar notas en pleno entreno",
+      "page": "notas"
+    },
+    "S10-Notas-Notas.dc.html": {
+      "x": 2380,
+      "y": 972,
+      "w": 1100,
+      "h": 3700,
+      "title": "S10 · Notas de notas (aprobado 5 dic)",
+      "page": "notas"
     }
   },
   "createdOnFiles": {
@@ -636,7 +678,12 @@
     "AC3-Resumen-e-historial.dc.html",
     "AC4-Pista-deslizar.dc.html",
     "AC5-Prototipo-Accesorios.dc.html",
-    "S9-Notas-Accesorios.dc.html"
+    "S9-Notas-Accesorios.dc.html",
+    "N1-Nota-fija.dc.html",
+    "N2-Nota-del-dia.dc.html",
+    "N3-Donde-se-ven.dc.html",
+    "N4-Prototipo-Notas.dc.html",
+    "S10-Notas-Notas.dc.html"
   ],
   "pages": [
     {
@@ -674,6 +721,10 @@
     {
       "id": "accesorios",
       "name": "Accesorios"
+    },
+    {
+      "id": "notas",
+      "name": "Notas"
     }
   ],
   "title": "Gym App Rediseño"

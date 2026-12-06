@@ -49,6 +49,11 @@ export interface PreviousPerformance {
   date: ISODateString;
   /** Completed sets of the last session that included the exercise, by setIndex. */
   sets: PreviousSet[];
+  /**
+   * v7: today's note of that same session ("La última vez", design/S10 N-5a, LastTimeNote).
+   * Undefined when that session has none (an older note is NOT looked up).
+   */
+  note?: string;
 }
 
 export interface BestSet {
@@ -117,6 +122,8 @@ export interface WorkoutSummaryExercise {
   groupId?: ID;
   /** v5: "A1", "B2"… when grouped. */
   groupLabel?: string;
+  /** v7: today's note of this exercise in the workout (WorkoutExercise.note). */
+  note?: string;
 }
 
 /** v5: a group in the summary ("SUPERSERIE A · 3 VUELTAS", S8 §3). */
@@ -172,6 +179,8 @@ export interface ExerciseProgressPoint {
   bestTimeSet?: BestTimeSet;
   /** Completed sets of that session, for the history list. */
   sets: WorkoutSet[];
+  /** v7: today's note of the exercise in that session (shown under it in the history, N3). */
+  note?: string;
 }
 
 export interface WeeklyStat {
@@ -207,9 +216,24 @@ export interface AccessoryFilter {
  * an accessory matches an existing one by seedKey, else by name without case (never duplicated);
  * a link to a missing set or accessory is dropped and reported (ImportResult.skipped). Older
  * files import with no accessories and the catalog movementPattern ("isolation" for custom ones).
- * importAllData still accepts v1–v5 files and converts them.
+ * v7 (Notas, S10 §4): WorkoutExercise.note. PlannedExercise.notes is exported empty. Importing a
+ * v1–v6 file merges every non-empty PlannedExercise.notes into its Exercise.notes with
+ * mergeFixedNotes (same rule as the SQLite v7 migration) and empties it.
+ * importAllData still accepts v1–v6 files and converts them.
  */
-export const EXPORT_VERSION = 6;
+export const EXPORT_VERSION = 7;
+
+/**
+ * v7 merge of old Armar día notes into the fixed note (design/S10 N-2a; the owner's rule wins over
+ * S10's "<rutina · día>:" prefix): texts go in as they are, in routine → day → exercise order.
+ * Empty fixed note → the first text as is; otherwise each text is appended on a new line. Never
+ * twice: a text (trimmed) equal to the whole fixed note or to one of its lines, or already added
+ * from another routine, is skipped. Different texts for the same exercise are all added.
+ */
+export type MergeFixedNotes = (
+  current: string | undefined,
+  plannedNotes: string[],
+) => string | undefined;
 
 /** "superset" (SUPERSERIE) with 2 members, "circuit" (CIRCUITO) with 3+ (S8 SS-1a). */
 export type GroupKind = 'superset' | 'circuit';
