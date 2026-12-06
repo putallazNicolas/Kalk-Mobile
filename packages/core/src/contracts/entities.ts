@@ -141,13 +141,33 @@ export interface Routine extends Owned {
   /** At most one non-archived routine is active at a time. */
   isActive: boolean;
   archived: boolean;
+  /**
+   * V2 (prepared for V3, docs/V2-PLAN.md): who wrote the routine. Today always the owner; tomorrow a
+   * coach can author a routine owned by an athlete. Undefined = ownerId (rows before v8).
+   */
+  authorId?: ID;
   createdAt: ISODateString;
   updatedAt: ISODateString;
+}
+
+/**
+ * V2 (prepared for V3): Program (Routine) → Week → Day. Every routine has exactly one week for now
+ * and the app keeps showing a fixed routine; periodization comes later without a data migration.
+ */
+export interface RoutineWeek {
+  id: ID;
+  routineId: ID;
+  /** 0-based position inside the routine. */
+  order: number;
+  /** Optional label ("Semana 1", "Descarga"); unused while there is one week. */
+  name?: string;
 }
 
 export interface RoutineDay {
   id: ID;
   routineId: ID;
+  /** V2: the RoutineWeek it belongs to (the routine's only week for now). Undefined before v8. */
+  weekId?: ID;
   /** e.g. "Piernas A". */
   name: string;
   /** 0-based position inside the routine. Contiguous after any mutation. */
