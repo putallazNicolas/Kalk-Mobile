@@ -52,6 +52,12 @@ const queryOf = (path: string): Map<string, string> =>
       .map((pair) => pair.split('=') as [string, string]),
   );
 
+/** An opaque, URL-safe cursor (the real one is base64url). */
+const hex = (text: string): string =>
+  [...text].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+const unhex = (cursor: string): string =>
+  (cursor.match(/.{4}/g) ?? []).map((h) => String.fromCharCode(parseInt(h, 16))).join('');
+
 const isLive = (row: SyncChange): boolean =>
   row.payload !== null && typeof row.payload.deletedAt !== 'string';
 
@@ -185,7 +191,7 @@ export class FakeSyncServer {
       ];
       cursor = { since, after: 0, full };
     } else {
-      cursor = JSON.parse(decodeURIComponent(raw)) as typeof cursor;
+      cursor = JSON.parse(unhex(raw)) as typeof cursor;
     }
     const fullSet = new Set(cursor.full);
     const eligible = [...user.rows.values()]
@@ -212,7 +218,7 @@ export class FakeSyncServer {
       changes: page as SyncPulledChange[],
       digests,
       ...(hasMore && last
-        ? { cursor: encodeURIComponent(JSON.stringify({ ...cursor, after: last.serverSeq })) }
+        ? { cursor: hex(JSON.stringify({ ...cursor, after: last.serverSeq })) }
         : {}),
       hasMore,
       since: cursor.since,
