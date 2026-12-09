@@ -52,6 +52,7 @@ import { deleteFinishedWorkout } from '../../lib/deleteWorkout';
 import { useHistoryVersion } from '../../lib/historyVersion';
 import { RECENT_PR_DAYS, inProgressLine, lastWorkoutLine } from '../../lib/hoyHeadline';
 import { guestRemaining, marginNotice, shouldShowSignalGate } from '../../lib/sync/margin';
+import { SyncIndicator } from '../../components/sync/SyncIndicator';
 import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { useStartWorkout } from '../../lib/sync/useStartWorkout';
 import { useNow } from '../../lib/useNow';
@@ -427,7 +428,11 @@ export default function HoyScreen() {
 
   return (
     <ScreenContainer>
-      <HoyHeader headline={headline} week={week} />
+      <HoyHeader
+        headline={headline}
+        week={week}
+        trailing={<SyncIndicator duringWorkout={hasInProgress} />}
+      />
       <View style={styles.body}>{body}</View>
     </ScreenContainer>
   );

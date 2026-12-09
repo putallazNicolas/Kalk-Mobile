@@ -36,6 +36,18 @@ apertura del navegador de la app en A9 y el modo prueba (`EMAIL_MODE=reveal`) co
 
 Subagentes en esta tarea: 0 (la hizo el agente de front directamente).
 
+## V2 · etapa 2, PR 4: Perfil y Cuenta (`feat/cuenta-perfil`, 2026-12-09)
+
+A5 (ícono de sync en Hoy + hoja) y A6 (`cuenta/index`, `cuenta/borrar`, «Cuenta borrada») sobre el motor ya conectado.
+Perfil: fila «Cuenta» / «Crear cuenta»; export e import quedan detrás de `MOSTRAR_RESPALDO_ARCHIVO`. Lógica en
+`lib/account/accountFlows.ts` (cerrar sesión y borrar, con tests de motor falso) y `syncStatus.ts`. Comparación:
+`docs/verificacion/cuenta-perfil/README.md`. No tocados (otro agente, PR3): A4 migración, nube en entrenos viejos.
+
+**Para mirar en el iPhone / Android:** la alerta nativa de cerrar sesión (`Alert.alert`), el ícono de Hoy con un entreno
+en curso (no se dibuja), la hoja de sync sobre la barra de pestañas y el scroll de «Borrar tu cuenta» con el teclado real.
+
+Subagentes: 0 (la hizo el agente de front directamente).
+
 ## Teléfono vacío: baja solo lo último (2026-12-09)
 
 PRs: #98 (contratos y plan §9), #99 (parches de Expo 58.1), #100 (resumen liviano por entreno en `@gym/core`), #102

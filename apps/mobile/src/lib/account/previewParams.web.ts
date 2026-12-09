@@ -30,6 +30,22 @@ export const PREVIEW_ANDROID: boolean =
 function readSync(): Partial<SyncSnapshot> | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
+  // `?status=ok|pendiente|sinSenal|error&n=3&backup=2026-12-09T13:42` fakes an account with that
+  // sync state (design/A5, A6): n = changes pending, backup = last complete backup.
+  const status = params.get('status');
+  if (status !== null) {
+    const pending = Number(params.get('n') ?? 0);
+    const backup = params.get('backup');
+    const mapped = { pendiente: 'pendiente', sinSenal: 'sinSeñal', error: 'error' }[status];
+    return {
+      hasAccount: true,
+      status: (mapped ?? 'todoSubido') as SyncSnapshot['status'],
+      pending: Number.isInteger(pending) && pending > 0 ? pending : 0,
+      guestWorkoutsUsed: 0,
+      registroRequerido: false,
+      ...(backup ? { lastBackupAt: new Date(backup).toISOString() } : {}),
+    };
+  }
   const raw = params.get('guest');
   const used = raw === null ? NaN : Number(raw);
   if (!Number.isInteger(used) || used < 0) return null;

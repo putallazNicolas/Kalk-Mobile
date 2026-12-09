@@ -228,6 +228,11 @@ function App({ data }: { data: AppData }) {
               name="cuenta/privacidad"
               options={{ title: 'Privacidad', headerShown: false }}
             />
+            <Stack.Screen name="cuenta/index" options={{ title: 'Cuenta', headerShown: false }} />
+            <Stack.Screen
+              name="cuenta/borrar"
+              options={{ title: 'Borrar cuenta', headerShown: false }}
+            />
             <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
             <Stack.Screen
               name="reordenar/[workoutId]"

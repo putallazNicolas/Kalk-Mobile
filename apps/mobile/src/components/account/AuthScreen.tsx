@@ -7,6 +7,7 @@ import { androidLook } from '../../lib/account/platformLook';
 import { colors, radii, space } from '../../theme';
 import { DevKeyboard } from '../DevKeyboard';
 import { Icon } from '../icons';
+import { Text } from '../Text';
 
 interface AuthScreenProps {
   children: ReactNode;
@@ -14,6 +15,8 @@ interface AuthScreenProps {
   footer?: ReactNode;
   /** Shows the back button (iOS: 44 pt circle; Android: bare 48 pt arrow). */
   onBack?: () => void;
+  /** Android top bar title next to the arrow (A6 Cuenta); iOS draws the big title in the content. */
+  barTitle?: string;
   /** Orange radial glow at the top: only the welcome screen (design/S11 AuthScreen). */
   glow?: boolean;
   /** Horizontal padding: 24 on the welcome screen, 16 on A2/A3/A9. */
@@ -27,6 +30,7 @@ export function AuthScreen({
   children,
   footer,
   onBack,
+  barTitle,
   glow = false,
   gutter = space.lg,
   topSpace,
@@ -35,7 +39,7 @@ export function AuthScreen({
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       {glow ? <Glow /> : null}
-      {onBack ? <BackRow onBack={onBack} /> : null}
+      {onBack ? <BackRow onBack={onBack} title={barTitle} /> : null}
       <View
         style={[
           styles.content,
@@ -50,7 +54,7 @@ export function AuthScreen({
   );
 }
 
-function BackRow({ onBack }: { onBack: () => void }) {
+function BackRow({ onBack, title }: { onBack: () => void; title?: string }) {
   return (
     <View style={[styles.backRow, androidLook ? styles.backRowAndroid : null]}>
       <Pressable
@@ -66,6 +70,11 @@ function BackRow({ onBack }: { onBack: () => void }) {
           <Icon name="chevronLeft" size={22} strokeWidth={2.6} />
         )}
       </Pressable>
+      {androidLook && title ? (
+        <Text variant="appBarTitle" accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -108,7 +117,14 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   glow: { position: 'absolute', left: 0, right: 0, top: 0, height: GLOW_HEIGHT },
   backRow: { height: 52, paddingHorizontal: space.md, justifyContent: 'center' },
-  backRowAndroid: { height: 56, paddingHorizontal: space.sm },
+  backRowAndroid: {
+    height: 56,
+    paddingHorizontal: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: space.sm,
+  },
   backIos: {
     width: 44,
     height: 44,

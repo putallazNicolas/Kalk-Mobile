@@ -45,6 +45,8 @@ export const colors = {
   lightHalo: 'rgba(255,255,255,0.45)',
   danger: '#FF4D6A',
   dangerMuted: 'rgba(255,77,106,0.14)',
+  /** Outline of the list of what "Borrar cuenta" deletes (design/A6). */
+  dangerBorder: 'rgba(255,77,106,0.4)',
   chartWeight: '#8A8A90',
   /** Faint white fill of round buttons over the background (back button of the account flow). */
   fillFaint: 'rgba(255,255,255,0.08)',

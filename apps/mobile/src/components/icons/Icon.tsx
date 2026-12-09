@@ -155,6 +155,8 @@ const ICONS = {
       <Path d="M4 7l8 6 8-6" />
     </>
   ),
+  /** Cloud: everything uploaded (design/A6). */
+  cloud: <Path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18z" />,
   /** Cloud with a slash: no signal (design/A2, A3). */
   cloudOff: (
     <>
@@ -169,6 +171,15 @@ const ICONS = {
       <Path d="M12 10v4.2M12 17v.01" />
     </>
   ),
+  /** Padlock: the BORRAR field (design/A6). */
+  lock: (
+    <>
+      <Rect x="5" y="11" width="14" height="9" rx="2.5" />
+      <Path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  /** Shield: "Cuenta borrada" (design/A6). */
+  shield: <Path d="M12 3.5 19 6v5.5c0 4.2-3 7.5-7 9-4-1.5-7-4.8-7-9V6z" />,
   /** Arrow out of a box: opens the browser (design/A9). */
   external: (
     <Path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10" />

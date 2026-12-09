@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { colors, radii, space } from '../../theme';
@@ -34,6 +35,8 @@ interface HoyHeaderProps {
   headline?: Headline;
   /** Weekly meter, only when there is a routine. */
   week?: WeekProgress;
+  /** Top right, at the height of the wordmark (the SyncIndicator, design/A5). */
+  trailing?: ReactNode;
 }
 
 const WORDMARK_HEIGHT = 20;
@@ -43,11 +46,12 @@ const MAX_SEGMENTS = 7;
  * Header of Hoy (design/L5, option 1; S5 box "22:30"): the KΛLK wordmark centered on top, then a
  * headline that says what is due, with the weekly meter on the right. Nothing here is tappable.
  */
-export function HoyHeader({ headline, week }: HoyHeaderProps) {
+export function HoyHeader({ headline, week, trailing }: HoyHeaderProps) {
   return (
     <View style={styles.root}>
       <View style={styles.brand}>
         <KalkWordmark height={WORDMARK_HEIGHT} tone="mono" />
+        {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
       {headline ? <HeadlineRow {...headline} week={week} /> : null}
     </View>
@@ -115,7 +119,8 @@ function WeekMeter({ done, planned }: WeekProgress) {
 const styles = StyleSheet.create({
   /** Starts where the old header started; the wordmark sits 18 pt above the headline. */
   root: { paddingTop: space.md, paddingBottom: space.md + 2, gap: space.lg + 2 },
-  brand: { alignItems: 'center' },
+  brand: { alignItems: 'center', justifyContent: 'center' },
+  trailing: { position: 'absolute', right: 0 },
   headline: {
     flexDirection: 'row',
     justifyContent: 'space-between',

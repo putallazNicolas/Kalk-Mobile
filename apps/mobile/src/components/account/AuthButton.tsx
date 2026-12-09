@@ -5,12 +5,12 @@ import { Icon, type IconName } from '../icons';
 import { PressableScale } from '../PressableScale';
 import { Text } from '../Text';
 
-type Variant = 'primary' | 'secondary' | 'apple';
+type Variant = 'primary' | 'secondary' | 'apple' | 'danger';
 
 interface AuthButtonProps {
   title: string;
   onPress: () => void;
-  /** primary: the only filled orange of the screen. secondary: outlined. apple: white. */
+  /** primary: the only filled orange of the screen. secondary: outlined. apple: white. danger: red, for deleting the account. */
   variant?: Variant;
   icon?: IconName;
   disabled?: boolean;
@@ -33,7 +33,7 @@ export function AuthButton({
       ? colors.textDisabled
       : variant === 'apple'
         ? colors.onAccent
-        : variant === 'primary'
+        : variant === 'primary' || variant === 'danger'
           ? colors.onAccent
           : colors.textPrimary;
   return (
@@ -52,6 +52,9 @@ export function AuthButton({
             : pressed
               ? colors.accentPressed
               : colors.accent,
+        },
+        variant === 'danger' && {
+          backgroundColor: inactive ? colors.surfaceRaised : colors.danger,
         },
         variant === 'apple' && {
           backgroundColor: inactive ? colors.surfaceRaised : colors.textPrimary,

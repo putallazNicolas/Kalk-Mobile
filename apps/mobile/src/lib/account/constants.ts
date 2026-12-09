@@ -20,3 +20,10 @@ export const RESEND_SECONDS = 60;
 export const LOCKED_SECONDS = 15 * 60;
 /** How long a code lives, for the texts (docs/V2-PLAN.md §3). */
 export const CODE_TTL_MINUTES = 10;
+
+/**
+ * Exportar e importar datos en Perfil (el respaldo en archivo de la V1). Se quedan durante la beta
+ * por decisión del dueño, aunque el diseño S11 los saca; **se apaga (`false`) al terminar la beta**,
+ * cuando el respaldo en la cuenta ya es lo normal. Nunca aparecen en Cuenta (A6).
+ */
+export const MOSTRAR_RESPALDO_ARCHIVO = true;

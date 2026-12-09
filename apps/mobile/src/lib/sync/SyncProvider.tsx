@@ -22,6 +22,8 @@ export type SyncEngineLike = Pick<
   | 'onForeground'
   | 'onWorkoutStarted'
   | 'login'
+  | 'logout'
+  | 'syncNow'
   | 'setPendingAccountGate'
   | 'markWelcomeSeen'
 >;
@@ -53,6 +55,8 @@ export const idleSyncEngine: SyncEngineLike = {
   onForeground: () => undefined,
   onWorkoutStarted: () => undefined,
   login: async () => undefined,
+  logout: async () => ({ loggedOut: false, pending: 0 }),
+  syncNow: async () => undefined,
   setPendingAccountGate: async () => undefined,
   markWelcomeSeen: async () => undefined,
 };
@@ -95,8 +99,37 @@ export function SyncProvider({
   }, [engine]);
 
   const getSnapshot = useCallback(() => merge(engine.getSnapshot(), preview), [engine, preview]);
-  const value = useMemo(() => ({ engine, preview, getSnapshot }), [engine, preview, getSnapshot]);
+  const value = useMemo(
+    () => ({
+      engine: preview ? withPreviewLogout(engine, getSnapshot) : engine,
+      preview,
+      getSnapshot,
+    }),
+    [engine, preview, getSnapshot],
+  );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
+}
+
+/**
+ * Web preview only (a fake snapshot is set): the real engine has no account, so its `logout` would
+ * report nothing to do. This one answers from the fake snapshot, so the "Quedan N cambios sin
+ * subir" warning of Cuenta can be looked at; the forced one reports the wipe without doing it.
+ */
+function withPreviewLogout(engine: SyncEngineLike, read: () => SyncSnapshot): SyncEngineLike {
+  const bound = {} as Record<string, unknown>;
+  for (const key of Object.keys(idleSyncEngine) as (keyof SyncEngineLike)[]) {
+    const member = engine[key] as unknown;
+    bound[key] = typeof member === 'function' ? member.bind(engine) : member;
+  }
+  return {
+    ...(bound as unknown as SyncEngineLike),
+    logout: async (options) => {
+      const pending = read().pending;
+      return options?.force || pending === 0
+        ? { loggedOut: true, pending: 0 }
+        : { loggedOut: false, pending };
+    },
+  };
 }
 
 function useSync(): SyncContextValue {
