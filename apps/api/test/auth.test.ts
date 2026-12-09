@@ -143,7 +143,11 @@ describe('POST /auth/verify', () => {
     const code = await h.requestCode(EMAIL);
     const bad = await h.post('/auth/verify', { email: EMAIL, code: wrong(code), deviceId: 'd' });
     expect(bad.status).toBe(400);
-    expect(await bad.json()).toEqual({ error: 'invalid_code' });
+    expect(await bad.json()).toEqual({
+      error: 'invalid_code',
+      reason: 'wrong',
+      attemptsLeft: LOGIN_CODE_MAX_ATTEMPTS - 1,
+    });
     const ok = await h.post('/auth/verify', { email: EMAIL, code, deviceId: 'd' });
     expect(ok.status).toBe(200);
   });
@@ -151,13 +155,25 @@ describe('POST /auth/verify', () => {
   it('deletes the code on the 5th wrong attempt, even if the 6th is correct', async () => {
     const h = makeHarness();
     const code = await h.requestCode(EMAIL);
+    const bodies: unknown[] = [];
     for (let i = 0; i < LOGIN_CODE_MAX_ATTEMPTS; i++) {
       const res = await h.post('/auth/verify', { email: EMAIL, code: wrong(code), deviceId: 'd' });
       expect(res.status).toBe(400);
+      bodies.push(await res.json());
     }
+    // 4 left, 3, 2, 1, then the failure that deletes the code.
+    expect(bodies).toEqual([
+      ...[4, 3, 2, 1].map((attemptsLeft) => ({
+        error: 'invalid_code',
+        reason: 'wrong',
+        attemptsLeft,
+      })),
+      { error: 'invalid_code', reason: 'tooManyAttempts' },
+    ]);
     expect(await count('login_codes')).toBe(0);
+    // Later tries, even with the right code, find no code: expired.
     const res = await h.post('/auth/verify', { email: EMAIL, code, deviceId: 'd' });
-    expect(await res.json()).toEqual({ error: 'invalid_code' });
+    expect(await res.json()).toEqual({ error: 'invalid_code', reason: 'expired' });
   });
 
   it('still accepts the code after fewer than 5 wrong attempts', async () => {
@@ -170,13 +186,13 @@ describe('POST /auth/verify', () => {
     expect(res.status).toBe(200);
   });
 
-  it('rejects an expired code with the same neutral error', async () => {
+  it('rejects an expired code with reason expired', async () => {
     const h = makeHarness();
     const code = await h.requestCode(EMAIL);
     h.clock.now += LOGIN_CODE_TTL_MS;
     const res = await h.post('/auth/verify', { email: EMAIL, code, deviceId: 'd' });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'invalid_code' });
+    expect(await res.json()).toEqual({ error: 'invalid_code', reason: 'expired' });
     expect(await count('login_codes')).toBe(0);
   });
 
@@ -195,10 +211,10 @@ describe('POST /auth/verify', () => {
     expect(first.status).toBe(200);
     const again = await h.post('/auth/verify', { email: EMAIL, code, deviceId: 'd' });
     expect(again.status).toBe(400);
-    expect(await again.json()).toEqual({ error: 'invalid_code' });
+    expect(await again.json()).toEqual({ error: 'invalid_code', reason: 'expired' });
   });
 
-  it('answers the same invalid_code when there is no code at all', async () => {
+  it('answers expired when there is no code at all', async () => {
     const h = makeHarness();
     const res = await h.post('/auth/verify', {
       email: 'nobody@example.com',
@@ -206,7 +222,7 @@ describe('POST /auth/verify', () => {
       deviceId: 'd',
     });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'invalid_code' });
+    expect(await res.json()).toEqual({ error: 'invalid_code', reason: 'expired' });
     expect(await count('users', 'email = ?', 'nobody@example.com')).toBe(0);
   });
 
