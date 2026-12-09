@@ -8,9 +8,11 @@ import {
   RATE_LIMIT_WINDOW_MS,
   REFRESH_TOKEN_TTL_MS,
   type ApiErrorCode,
+  type AuthCodeFailure,
   type AuthCodeResponse,
   type AuthLocale,
   type AuthSession,
+  type AuthVerifyError,
 } from '@gym/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
@@ -45,6 +47,16 @@ export function normalizeEmail(raw: unknown): string | null {
 
 function fail(c: Ctx, status: 400 | 401, error: ApiErrorCode) {
   return c.json({ error }, status);
+}
+
+/** 400 of /auth/verify (AuthVerifyError): only whoever asked for the code sees the reason. */
+function codeFailure(c: Ctx, reason: AuthCodeFailure, attemptsLeft?: number) {
+  const body: AuthVerifyError = {
+    error: 'invalid_code',
+    reason,
+    ...(attemptsLeft === undefined ? {} : { attemptsLeft }),
+  };
+  return c.json(body, 400);
 }
 
 async function readJson(c: Ctx): Promise<Record<string, unknown> | null> {
@@ -206,10 +218,10 @@ export function authRoutes(deps: Deps): Hono<AppEnv> {
       .prepare('SELECT code_hash, expires_at, attempts FROM login_codes WHERE email = ?')
       .bind(email)
       .first<{ code_hash: string; expires_at: string; attempts: number }>();
-    if (!stored) return fail(c, 400, 'invalid_code');
+    if (!stored) return codeFailure(c, 'expired');
     if (stored.expires_at <= new Date(nowMs).toISOString()) {
       await db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email).run();
-      return fail(c, 400, 'invalid_code');
+      return codeFailure(c, 'expired');
     }
 
     const candidate = await hmacHex(c.env.AUTH_SECRET, email + code);
@@ -220,10 +232,13 @@ export function authRoutes(deps: Deps): Hono<AppEnv> {
         )
         .bind(email)
         .first<{ attempts: number }>();
-      if ((row?.attempts ?? 0) >= LOGIN_CODE_MAX_ATTEMPTS) {
+      // No row back: the code was deleted meanwhile (used, expired or locked by another request).
+      if (!row) return codeFailure(c, 'expired');
+      if (row.attempts >= LOGIN_CODE_MAX_ATTEMPTS) {
         await db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email).run();
+        return codeFailure(c, 'tooManyAttempts');
       }
-      return fail(c, 400, 'invalid_code');
+      return codeFailure(c, 'wrong', LOGIN_CODE_MAX_ATTEMPTS - row.attempts);
     }
 
     // Consume the code atomically: two concurrent correct verifies cannot both win.
@@ -231,7 +246,7 @@ export function authRoutes(deps: Deps): Hono<AppEnv> {
       .prepare('DELETE FROM login_codes WHERE email = ? AND code_hash = ? RETURNING email')
       .bind(email, stored.code_hash)
       .first();
-    if (!consumed) return fail(c, 400, 'invalid_code');
+    if (!consumed) return codeFailure(c, 'expired');
 
     const nowIso = new Date(nowMs).toISOString();
     const newUserId = crypto.randomUUID();

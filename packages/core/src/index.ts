@@ -18,6 +18,13 @@ export { executionOrder } from './executionOrder';
 export * from './seed';
 export * from './sync/engine';
 export {
+  AuthRequestError,
+  createAuthClient,
+  type AuthClient,
+  type AuthDeleteAccountResult,
+  type AuthVerifyResult,
+} from './sync/authClient';
+export {
   computeWorkoutDigest,
   digestFromSyncRows,
   type DigestSyncRow,

@@ -46,7 +46,7 @@ export type SyncEngineStore = Pick<
 /** The minimal slice of `fetch` the engine uses (React Native's global `fetch` fits). */
 export type FetchLike = (
   url: string,
-  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string },
+  init: { method: 'GET' | 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 export interface SyncTransport {
