@@ -521,6 +521,96 @@
       "h": 3700,
       "title": "S10 · Notas de notas (aprobado 5 dic)",
       "page": "notas"
+    },
+    "A1-Bienvenida.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2300,
+      "h": 1250,
+      "page": "cuenta",
+      "title": "A1 · Bienvenida (con y sin Apple, Android, desde V1.1) · aprobado 6 dic"
+    },
+    "A2-Email.dc.html": {
+      "x": 0,
+      "y": 1370,
+      "w": 2400,
+      "h": 1250,
+      "page": "cuenta",
+      "title": "A2 · Email · aprobado 6 dic"
+    },
+    "A3-Codigo.dc.html": {
+      "x": 0,
+      "y": 2740,
+      "w": 2300,
+      "h": 2300,
+      "page": "cuenta",
+      "title": "A3 · Código y sus errores · aprobado 6 dic"
+    },
+    "A4-Pasando-datos.dc.html": {
+      "x": 0,
+      "y": 5160,
+      "w": 2700,
+      "h": 1400,
+      "page": "cuenta",
+      "title": "A4 · Pasando tus datos (se sube todo, se baja lo último) · aprobado 6 dic"
+    },
+    "A7-Margen.dc.html": {
+      "x": 0,
+      "y": 6680,
+      "w": 2300,
+      "h": 2500,
+      "page": "cuenta",
+      "title": "A7 · Margen de 3 entrenos (decisión C-2) · aprobado 6 dic"
+    },
+    "A5-Sincronizacion.dc.html": {
+      "x": 0,
+      "y": 9300,
+      "w": 2400,
+      "h": 1400,
+      "page": "cuenta",
+      "title": "A5 · Indicador de sincronización (decisión C-1) · aprobado 6 dic"
+    },
+    "A6-Perfil-Cuenta.dc.html": {
+      "x": 0,
+      "y": 10820,
+      "w": 2700,
+      "h": 1250,
+      "page": "cuenta",
+      "title": "A6 · Perfil → Cuenta, cerrar sesión y borrar · aprobado 6 dic"
+    },
+    "A8-Descanso-afuera.dc.html": {
+      "x": 0,
+      "y": 12190,
+      "w": 2300,
+      "h": 1250,
+      "page": "cuenta",
+      "title": "A8 · Descanso fuera de la app · aprobado 6 dic"
+    },
+    "A9-Privacidad.dc.html": {
+      "x": 0,
+      "y": 13560,
+      "w": 1000,
+      "h": 1250,
+      "page": "cuenta",
+      "title": "A9 · Privacidad · aprobado 6 dic"
+    },
+    "A10-Prototipo-Cuenta.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 393,
+      "h": 852,
+      "is_interactive": true,
+      "radius": 44,
+      "page": "cuenta",
+      "title": "A10 · Prototipo: registro (A1→A4) y margen de 3"
+    },
+    "S11-Cuenta.dc.html": {
+      "x": 2820,
+      "y": 972,
+      "w": 1100,
+      "h": 5200,
+      "page": "cuenta",
+      "title": "S11 · Notas de cuenta (aprobado 6 dic)"
     }
   },
   "createdOnFiles": {
@@ -683,7 +773,18 @@
     "N2-Nota-del-dia.dc.html",
     "N3-Donde-se-ven.dc.html",
     "N4-Prototipo-Notas.dc.html",
-    "S10-Notas-Notas.dc.html"
+    "S10-Notas-Notas.dc.html",
+    "A1-Bienvenida.dc.html",
+    "A2-Email.dc.html",
+    "A3-Codigo.dc.html",
+    "A4-Pasando-datos.dc.html",
+    "A7-Margen.dc.html",
+    "A5-Sincronizacion.dc.html",
+    "A6-Perfil-Cuenta.dc.html",
+    "A8-Descanso-afuera.dc.html",
+    "A9-Privacidad.dc.html",
+    "A10-Prototipo-Cuenta.dc.html",
+    "S11-Cuenta.dc.html"
   ],
   "pages": [
     {
@@ -725,6 +826,10 @@
     {
       "id": "notas",
       "name": "Notas"
+    },
+    {
+      "id": "cuenta",
+      "name": "Cuenta"
     }
   ],
   "title": "Gym App Rediseño"

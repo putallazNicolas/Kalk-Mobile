@@ -59,6 +59,19 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+/**
+ * 400 of /auth/verify (design/S11 A3). Only someone who asked for the code sees it, so the reason is
+ * safe to give: "wrong" (attemptsLeft > 0), "expired" (also: no code, or already used) and
+ * "tooManyAttempts" (the LOGIN_CODE_MAX_ATTEMPTS-th wrong one deleted the code).
+ */
+export type AuthCodeFailure = 'wrong' | 'expired' | 'tooManyAttempts';
+export interface AuthVerifyError {
+  error: 'invalid_code';
+  reason: AuthCodeFailure;
+  /** Only with reason "wrong". */
+  attemptsLeft?: number;
+}
+
 /** POST /auth/refresh: rotates the refresh token (a reused one revokes the whole family). */
 export interface AuthRefreshRequest {
   refreshToken: string;
@@ -316,10 +329,24 @@ export interface SyncSnapshot {
   hasAccount: boolean;
   /** No account, ≥ FREE_WORKOUTS_WITHOUT_ACCOUNT started workouts and online. Never true offline. */
   registroRequerido: boolean;
-  /** First-login upload in progress (resumable). */
+  /**
+   * First-login upload in progress (resumable), in WORKOUTS for A4 («N de M entrenos»): a workout
+   * counts as sent once none of its rows is pending.
+   */
   firstUpload?: { sent: number; total: number };
   /** Bootstrap download in progress (resumable): workouts received (complete or digest) of total. */
   bootstrap?: { received: number; total: number };
   /** Last error, short and technical (for diagnostics, not shown as is). */
   lastError?: string;
+  /** Workouts started without an account (design/S11 §2, GuestAllowance). */
+  guestWorkoutsUsed: number;
+  /** Started the 4th workout offline: ask for the account at the next opening with signal (A7). Absent = false. */
+  pendingAccountGate?: boolean;
+  /** A1 was answered once (never shown again; the margin keeps asking in Hoy and the Resumen). Absent = false. */
+  welcomeSeen?: boolean;
+  /**
+   * C-3a: the login joined workouts of this phone with the account's; set when that sync ends and
+   * kept until the app acknowledges it (A4 «Listo · se juntaron»).
+   */
+  merged?: { phoneWorkouts: number; accountWorkouts: number };
 }

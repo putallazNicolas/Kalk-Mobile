@@ -322,6 +322,42 @@ una por ejercicio, `Exercise.notes`), **de hoy** (globo, una por ejercicio en ca
   "Tu planilla de fuerza, sin papel. / Tus datos quedan en este teléfono." y "Kalk 1.0.0 (12)" en una línea
   (`expo-application` en un build; en Expo Go, la versión de `app.json` sin número de build).
 
+## 4.10 Cuenta (`design/S11`, `A1`–`A10`; V2 etapa 2)
+
+Aprobado el 6 dic: **C-1a · C-2a · C-3a**. **S11 manda** en tamaños, textos, estados y nombres de componentes
+(`AuthScreen`, `AuthButton`, `EmailField`, `KeyboardDock`, `CodeInput`, `ResendTimer`, `MigrationProgress`,
+`SyncIndicator`, `GuestAllowance`, `AccountGate`, `AccountScreen`, `SignOut`, `DeleteAccount`, `PrivacyScreen`).
+Implementar también las variantes de **Android** (botón atrás, «Pegar» el código, teclado y avisos).
+
+Lo que manda por encima de las artboards (decisiones del dueño, en `DECISIONS.md`):
+
+- **Exportar e importar se quedan** en Perfil, donde están hoy, detrás de `MOSTRAR_RESPALDO_ARCHIVO = true` (se apaga
+  al terminar la beta). En Cuenta (A6) no aparecen, como en S11.
+- **Ingresar con Apple:** el botón existe detrás del flag `appleSignIn`, **apagado**; apagado, A1 y A2 quedan como la
+  variante «hoy» (sin Apple). A8 y Apple van con la app propia, no en esta etapa.
+- **Todo en Expo Go**, nada nativo nuevo.
+- **Modo prueba:** si `/auth/code` responde `testMode` + `code` (solo el entorno de pruebas), A3 muestra el código con
+  una marca «Modo prueba». En producción el servidor nunca lo manda.
+- **Teclado:** la estrategia de Entrenando (`useKeyboardHeight`); `KeyboardDock` deja campo y botón 12 pt arriba del
+  teclado, nunca tapados.
+- Toda serie escrita usa `formatSet`. Nunca aparece nada de cuenta ni sincronización durante un entreno.
+
+**Recorrido** (S11 §2): A1 en la primera apertura sin sesión → A2 email → A3 código → A4 si hay algo que subir o bajar
+(nunca bloquea: «Ir a Hoy» deja la sincronización corriendo) → Hoy. Un solo camino para crear la cuenta o entrar.
+Sin señal en A2/A3: los textos de S11 §4 y «Entrenar sin cuenta · te quedan N».
+
+**Margen** (A7, C-2a): cuentan los entrenos **empezados** sin sesión desde la V2. Línea en Hoy y recuadro en el
+Resumen. Al querer empezar el cuarto con señal: `AccountGate` («Ahora no» vuelve a Hoy). Sin señal: arranca igual con
+un aviso de 4 s y queda `pendingAccountGate`; la próxima apertura con señal muestra «Volvió la señal».
+
+**Datos** (A4, C-3a): progreso real en entrenos («N de M»), cortes y app cerrada siguen desde donde quedaron; si se
+juntaron los dos, «Juntamos los dos: A entrenos de este teléfono y B de tu cuenta». Los entrenos **solo en la cuenta**
+llevan la nube en el historial y en Progreso; al abrir uno con señal se baja, sin señal se ve su resumen con un aviso.
+
+**Cuenta** (A5, A6): `SyncIndicator` en Hoy arriba a la derecha solo si hay pendientes o error (C-1a); el estado
+completo en Perfil → Cuenta. Cerrar sesión vacía el teléfono (con pendientes: «Quedan N cambios sin subir», «Esperar» /
+«Cerrar sesión igual»). Borrar cuenta: escribir BORRAR, botón rojo, «Cuenta borrada» y vuelve a A1.
+
 ## Carga de la app
 
 - Mientras cargan las fuentes y SQLite: `BrandSplash`, réplica exacta del splash nativo (fondo `brand.ink`, la K de
