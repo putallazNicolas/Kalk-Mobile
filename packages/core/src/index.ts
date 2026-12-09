@@ -17,6 +17,12 @@ export { groupKind, groupLabels, groupLetter, type GroupLabelInfo } from './grou
 export { executionOrder } from './executionOrder';
 export * from './seed';
 export * from './sync/engine';
+export {
+  computeWorkoutDigest,
+  digestFromSyncRows,
+  type DigestSyncRow,
+  type WorkoutDigestInput,
+} from './sync/digest';
 export { compareHlc, formatHlc, nextHlc, parseHlc, type ParsedHlc } from './sync/hlc';
 export { completeWeeks, type WeeksSnapshot } from './weeks';
 export * from './memory';
