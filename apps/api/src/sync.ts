@@ -3,17 +3,21 @@ import {
   SYNC_ENTITIES,
   SYNC_PULL_MAX_LIMIT,
   SYNC_PUSH_MAX_CHANGES,
+  WORKOUT_SCOPED_ENTITIES,
   type ApiErrorCode,
   type SyncEntity,
   type SyncPullResponse,
-  type SyncPulledChange,
   type SyncPushResponse,
   type SyncPushResult,
 } from '@gym/core';
 import { Hono } from 'hono';
 import { requireAuth, type AppEnv, type AuthedUser, type Deps } from './auth';
+import { registerBootstrapRoutes } from './bootstrap';
+import { DIGEST_RECOMPUTE_BUDGET, markDirtyStatement, recomputeDirty } from './digests';
+import { ROW_COLUMNS, rowToChange, type StoredRow } from './rows';
 
 const ENTITIES: ReadonlySet<string> = new Set(SYNC_ENTITIES);
+const SCOPED: ReadonlySet<string> = new Set(WORKOUT_SCOPED_ENTITIES);
 /** UUIDs, derived composite ids ("<a>:<b>") and setting keys. */
 const ID_RE = /^[A-Za-z0-9_.:-]{1,200}$/;
 /** "<ISO UTC ms>#<counter, 4 digits>@<deviceId>" */
@@ -38,6 +42,8 @@ interface ValidChange {
   updatedAt: string;
   deletedAt: string | null;
   payload: string | null;
+  /** Set on "workout" and WORKOUT_SCOPED_ENTITIES; null on a scoped tombstone (the stored one stays). */
+  workoutId: string | null;
 }
 
 /** Returns the clean change, or a short reason it is invalid. */
@@ -71,7 +77,22 @@ function validate(raw: unknown, nowMs: number): ValidChange | string {
     payload = JSON.stringify(c.payload);
     if (payload.length > MAX_PAYLOAD_BYTES) return 'payload_too_large';
   }
-  return { entity: c.entity as SyncEntity, id: c.id, updatedAt, deletedAt, payload };
+
+  // Which workout the row belongs to (history rows only; ignored on everything else).
+  let workoutId: string | null = null;
+  const given = c.workoutId;
+  if (given !== undefined && given !== null && (typeof given !== 'string' || !ID_RE.test(given))) {
+    return 'invalid_workout_id';
+  }
+  if (c.entity === 'workout') {
+    if (typeof given === 'string' && given !== c.id) return 'invalid_workout_id';
+    if (deletedAt === null && given === undefined) return 'missing_workout_id';
+    workoutId = c.id;
+  } else if (SCOPED.has(c.entity)) {
+    if (typeof given === 'string') workoutId = given;
+    else if (deletedAt === null) return 'missing_workout_id';
+  }
+  return { entity: c.entity as SyncEntity, id: c.id, updatedAt, deletedAt, payload, workoutId };
 }
 
 interface Existing {
@@ -80,6 +101,7 @@ interface Existing {
   owner_id: string;
   updated_at: string;
   server_seq: number;
+  workout_id: string | null;
 }
 
 function fail(status: 400, error: ApiErrorCode) {
@@ -141,7 +163,7 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
         lookups.push(
           db
             .prepare(
-              `SELECT entity, id, owner_id, updated_at, server_seq FROM sync_rows WHERE ${chunk
+              `SELECT entity, id, owner_id, updated_at, server_seq, workout_id FROM sync_rows WHERE ${chunk
                 .map(() => '(entity = ? AND id = ?)')
                 .join(' OR ')}`,
             )
@@ -187,6 +209,7 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
 
     if (writes.length > 0) {
       const n = writes.length;
+      const nowIso = new Date(nowMs).toISOString();
       // One atomic batch: reserve n seq numbers, then write the rows with consecutive ones. Atomic so a
       // phone pulling concurrently never sees a higher seq committed before a lower one.
       const statements = [
@@ -195,12 +218,13 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
           db
             .prepare(
               `INSERT INTO sync_rows
-                 (entity, id, owner_id, payload, updated_at, device_id, deleted_at, server_seq)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT seq FROM users WHERE id = ?3) - ?8 + ?9)
+                 (entity, id, owner_id, payload, updated_at, device_id, deleted_at, server_seq, workout_id)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT seq FROM users WHERE id = ?3) - ?8 + ?9, ?10)
                ON CONFLICT (entity, id) DO UPDATE SET
                  payload = excluded.payload, updated_at = excluded.updated_at,
                  device_id = excluded.device_id, deleted_at = excluded.deleted_at,
-                 server_seq = excluded.server_seq
+                 server_seq = excluded.server_seq,
+                 workout_id = COALESCE(excluded.workout_id, sync_rows.workout_id)
                WHERE sync_rows.owner_id = excluded.owner_id AND sync_rows.updated_at < excluded.updated_at
                RETURNING server_seq`,
             )
@@ -214,7 +238,12 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
               change.deletedAt,
               n,
               k + 1,
+              change.workoutId,
             ),
+        ),
+        // Same batch: flag every workout whose rows changed (the one it was in, and the one it is in).
+        ...[...workoutsTouched(writes, existing)].map((workoutId) =>
+          markDirtyStatement(db, user.id, workoutId, nowIso),
         ),
       ];
       const batch = await db.batch<{ server_seq: number }>(statements);
@@ -235,6 +264,7 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
         const seq = seqs[writeIndex];
         if (r && seq !== undefined) r.serverSeq = seq;
       }
+      await recomputeDirty(db, user.id, DIGEST_RECOMPUTE_BUDGET, nowIso);
     }
 
     return c.json({
@@ -253,27 +283,13 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
       return fail(400, 'invalid_request');
     }
     const { results } = await c.env.DB.prepare(
-      `SELECT entity, id, payload, updated_at, deleted_at, server_seq FROM sync_rows
+      `SELECT ${ROW_COLUMNS} FROM sync_rows
        WHERE owner_id = ? AND server_seq > ? ORDER BY server_seq LIMIT ?`,
     )
       .bind(c.var.user.id, since, limit + 1)
-      .all<{
-        entity: SyncEntity;
-        id: string;
-        payload: string | null;
-        updated_at: string;
-        deleted_at: string | null;
-        server_seq: number;
-      }>();
+      .all<StoredRow>();
     const hasMore = results.length > limit;
-    const changes: SyncPulledChange[] = results.slice(0, limit).map((r) => ({
-      entity: r.entity,
-      id: r.id,
-      updatedAt: r.updated_at,
-      deletedAt: r.deleted_at,
-      payload: r.payload === null ? null : (JSON.parse(r.payload) as Record<string, unknown>),
-      serverSeq: r.server_seq,
-    }));
+    const changes = results.slice(0, limit).map(rowToChange);
     return c.json({
       changes,
       nextSince: changes.length > 0 ? changes[changes.length - 1]!.serverSeq : since,
@@ -282,5 +298,21 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
     } satisfies SyncPullResponse);
   });
 
+  registerBootstrapRoutes(routes, deps);
+
   return routes;
+}
+
+/** Ids of the workouts whose digest must be recomputed after these writes. */
+function workoutsTouched(
+  writes: { change: ValidChange }[],
+  existing: Map<string, Existing>,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const { change } of writes) {
+    if (change.workoutId !== null) ids.add(change.workoutId);
+    const stored = existing.get(`${change.entity}/${change.id}`)?.workout_id;
+    if (stored) ids.add(stored);
+  }
+  return ids;
 }

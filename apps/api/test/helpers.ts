@@ -7,9 +7,15 @@ import type { EmailSender, LoginEmail } from '../src/email';
 // Every test starts from empty tables (children first because of foreign keys).
 beforeEach(async () => {
   await env.DB.batch(
-    ['sync_rows', 'sessions', 'identities', 'login_codes', 'rate_limits', 'users'].map((t) =>
-      env.DB.prepare(`DELETE FROM ${t}`),
-    ),
+    [
+      'sync_rows',
+      'workout_digests',
+      'sessions',
+      'identities',
+      'login_codes',
+      'rate_limits',
+      'users',
+    ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
 });
 
