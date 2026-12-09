@@ -62,7 +62,6 @@ export default function EmailRoute() {
             />
           ) : null}
           <AuthButton
-            size="md"
             title="Mandar código"
             loading={sending}
             disabled={offline}
@@ -138,7 +137,7 @@ function AppleOption() {
         </Text>
         <View style={styles.rule} />
       </View>
-      <AuthButton variant="apple" size="md" title="Continuar con Apple" onPress={() => undefined} />
+      <AuthButton variant="apple" title="Continuar con Apple" onPress={() => undefined} />
     </>
   );
 }

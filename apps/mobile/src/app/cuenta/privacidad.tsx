@@ -40,7 +40,6 @@ export default function PrivacyRoute() {
         </View>
         <AuthButton
           variant="secondary"
-          size="md"
           icon="external"
           title="Leer la política completa"
           onPress={() => void openBrowserAsync(PRIVACY_URL)}

@@ -12,19 +12,16 @@ interface AuthButtonProps {
   onPress: () => void;
   /** primary: the only filled orange of the screen. secondary: outlined. apple: white. */
   variant?: Variant;
-  /** lg = 56 pt (welcome), md = 52 pt (email and privacy, as drawn in design/A2, A9). */
-  size?: 'lg' | 'md';
   icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
 }
 
-/** AuthButton (design/S11): full width, radius 14, label Barlow 800 at 17. */
+/** AuthButton (design/S11): 56 pt, full width, radius 14, label Barlow 800 at 17. */
 export function AuthButton({
   title,
   onPress,
   variant = 'primary',
-  size = 'lg',
   icon,
   disabled = false,
   loading = false,
@@ -48,7 +45,7 @@ export function AuthButton({
       onPress={onPress}
       style={(pressed) => [
         styles.base,
-        { height: size === 'lg' ? 56 : 52 },
+        { height: 56 },
         variant === 'primary' && {
           backgroundColor: inactive
             ? colors.surfaceRaised
