@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas de cuenta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;color:#F4F4F2;font-size:12.5px}
+.t{border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45}
+.h{display:grid;gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F}
+.r{display:grid;gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416}
+.c{color:#C9C9CC}
+.lab{font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F}
+</style>
+</helmet>
+<div style="width:1100px;height:5200px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S11 · CUENTA, SINCRONIZACIÓN Y DESCANSO FUERA DE LA APP · PARA EL DESARROLLADOR · APROBADO 6 DIC</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas de cuenta</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en A1 a A9, prototipo en A10. Se apoya en S1 a S10. Prioridad para la beta: A1–A4 y A7.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 6 DIC 2026</span><b style="color:#F4F4F2">C-1a · C-2a · C-3a</b>, más lo que definió en comentarios: se sube todo y a un teléfono nuevo se baja solo lo último (A4); sin «Exportar» en Cuenta. <b style="color:#F4F4F2">Exportar e importar: siguen durante la beta en su lugar actual de Perfil (detrás de una constante); se sacan después.</b> En Cuenta (A6) no aparecen. Es lo que se implementa.</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">1 · DECISIONES (ELEGIDAS EL 6 DIC)</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:60px 220px minmax(0,1fr) 250px"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 250px"><b class="num" style="font-size:16px">C-1</b><b>Indicador de sincronización</b><span class="c">(a) en Hoy, arriba a la derecha, solo si falta algo o hay error; estado completo en Perfil → Cuenta · (b) en Hoy siempre · (c) solo en Perfil, con punto en la pestaña si hay error</span><span><b style="color:#FF5B1F">(a)</b> Lo normal no se avisa.</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 250px"><b class="num" style="font-size:16px">C-2</b><b>Margen de 3 entrenos</b><span class="c">(a) línea tranquila en Hoy + recuadro en el Resumen · (b) solo en el Resumen · (c) card grande en Hoy</span><span><b style="color:#FF5B1F">(a)</b> Se ve sin competir con «Empezar».</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 250px"><b class="num" style="font-size:16px">C-3</b><b>Teléfono y cuenta con datos</b><span class="c">(a) se juntan sin preguntar y se avisa después con números · (b) se pregunta antes · (c) se juntan sin decir nada</span><span><b style="color:#FF5B1F">(a)</b> Juntar no pierde nada.</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">2 · RECORRIDO Y REGLAS</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Cuándo aparece A1.</b> Primera apertura sin sesión, y la primera apertura después de actualizar desde la V1.1 (con el texto de «Tus N entrenos, a salvo»). Si eligió «Entrenar ahora» o «Ahora no», no vuelve a aparecer A1: el pedido sigue en Hoy y en el Resumen (A7).</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Un solo camino.</b> «Continuar con email» crea la cuenta o entra: el servidor decide. No hay pantallas distintas de registro e ingreso.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Margen.</b> Cuentan los entrenos <b style="color:#F4F4F2">empezados</b> sin sesión desde que existe la V2 (los de la V1.1 no cuentan). Al querer empezar el cuarto con señal: A7 «Para seguir, creá tu cuenta». Sin señal: arranca igual, con un aviso de 4 s, y queda <code>pendingAccountGate</code>; la próxima apertura con señal muestra «Volvió la señal» antes de Hoy. Un entreno ya empezado nunca se corta.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Con sesión.</b> La app abre siempre desde la base local, sin esperar al servidor. La sesión vive en <code>expo-secure-store</code>. Si vence, el indicador pasa a error (C-1) y «Reintentar» lleva a A2 con el email ya escrito; nada local se borra.</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">Después del código.</b> Si hay datos locales y la cuenta está vacía → A4 «Pasando tus datos». Si la cuenta tiene datos y el teléfono no → A4 «Bajando tu cuenta»: <b style="color:#F4F4F2">se baja solo lo último</b> (rutinas, los últimos 4 entrenos completos y la mejor serie de cada entreno, para Progreso, PR y «Anterior» sin señal). Los entrenos anteriores quedan en la cuenta, marcados con una nube; se bajan al abrirlos con señal y quedan guardados. Subir, se sube siempre todo. Si los dos → se juntan y A4 termina en «Listo · se juntaron» (C-3a). Si ninguno → directo a Hoy (o a Armar rutina, como hoy).</div>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E"><b style="color:#F4F4F2">A4 nunca bloquea.</b> «Ir a Hoy» deja la sincronización corriendo. Cada entreno se confirma de a uno, así que un corte o cerrar la app sigue desde el siguiente. Mientras falta, el indicador de Hoy dice «89/142».</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">3 · COMPONENTES Y TAMAÑOS</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:210px minmax(0,1fr)"><span>COMPONENTE</span><span>QUÉ HACE</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AuthScreen</b><span class="c">Marco de A1–A4 y A7: sin tab bar, padding horizontal 24 (16 en A2/A3), título Barlow Condensed 800 de 46–52 pt. Fondo con un brillo naranja radial arriba (12–16 % de opacidad) solo en A1 y en el pedido de A7.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AuthButton</b><span class="c">56 pt de alto, radio 14, ancho completo. <code>primary</code> naranja (el único naranja relleno de la pantalla), <code>secondary</code> con borde, <code>apple</code>.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AppleSignInButton</b><span class="c">iPhone: <code>AppleAuthenticationButton</code> nativo, tipo <code>CONTINUE</code>, estilo <code>WHITE</code>, radio 14, 56 pt, <b style="color:#F4F4F2">arriba</b> del de email. Android: botón propio con el mismo aspecto que abre el flujo web de Apple. Detrás de un flag <code>appleSignIn</code>: apagado hasta tener la cuenta de Apple Developer; apagado, A1 y A2 quedan como «hoy».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>EmailField</b><span class="c">56 pt, radio 14, ícono de sobre. <code>keyboardType="email-address"</code>, <code>autoCapitalize="none"</code>, <code>autoCorrect={false}</code>, <code>autoComplete="email"</code>, <code>textContentType="emailAddress"</code>. Un email largo muestra el final. Error debajo, en <code>danger</code>, 14 pt.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>KeyboardDock</b><span class="c">El botón principal de A2, A3 y Borrar cuenta va <b style="color:#F4F4F2">12 pt arriba del teclado</b>, en iOS y Android (<code>KeyboardAvoidingView</code>; en Android, <code>softwareKeyboardLayoutMode: "resize"</code>). Campo y botón nunca quedan tapados.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>CodeInput</b><span class="c">Un <code>TextInput</code> invisible (<code>keyboardType="number-pad"</code>, <code>maxLength={6}</code>, <code>textContentType="oneTimeCode"</code>, <code>autoComplete="one-time-code"</code>) y 6 casillas de 60 pt de alto, gap 8, número Barlow Condensed 700 de 32 pt. Foco: borde naranja de 2; error: rojo; verificando: verde. Al completar la sexta, se manda solo. Android: si el portapapeles tiene 6 números, aparece «Pegar» (<code>expo-clipboard</code>).</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>ResendTimer</b><span class="c">«Reenviar en 0:42» en gris → «Reenviar código» en blanco. 60 s entre envíos.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>MigrationProgress</b><span class="c">Número grande (64 pt) «88 de 142 entrenos», barra de 10 pt (naranja; amarilla y quieta sin señal; verde al terminar) y lista Rutinas / Entrenos / Notas, accesorios y ajustes con su estado.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>SyncIndicator</b><span class="c">Arriba a la derecha de Hoy, a la altura del wordmark, 18 pt. Solo con pendiente (nube tachada gris + número), subiendo (nube con flecha + «89/142») o error (triángulo <code>danger</code>). Tocarlo abre <code>SyncSheet</code>. <b style="color:#F4F4F2">No se monta en Entrenando.</b></span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>GuestAllowance</b><span class="c">Hoy: fila de 48 pt arriba de la card de hoy, 3 puntos (naranja = queda), texto y «Crear cuenta ›». Resumen: recuadro «Quedó guardado en este teléfono» con «Crear cuenta». Con 0: la card de Hoy dice «Crear cuenta para entrenar».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AccountGate</b><span class="c">Pantalla completa del pedido al cuarto entreno, con los entrenos que se guardan y los mismos botones de A1. «Ahora no» vuelve a Hoy.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AccountScreen</b><span class="c">Perfil → Cuenta: email (en varias líneas si es largo), estado de sincronización con último respaldo, Privacidad, Cerrar sesión y Borrar cuenta (en <code>danger</code>). En Perfil se suma arriba una fila «Cuenta · email».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>SignOut</b><span class="c"><code>Alert</code> nativo. Con pendientes: «Quedan N cambios sin subir» con «Esperar» (preferido) y «Cerrar sesión igual» (destructivo). Sin pendientes: «¿Cerrar sesión?». Al cerrar, se borra la base local.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>DeleteAccount</b><span class="c">Lista de lo que se borra con números, campo que pide escribir BORRAR y botón rojo relleno que se prende recién ahí. Termina en «Cuenta borrada» y vuelve a A1.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>RestLiveActivity</b><span class="c">iPhone (<code>expo-widgets</code>, app propia): pantalla bloqueada con anillo naranja de 52 pt y la K de 16 pt, «DESCANSO · EJERCICIO», tiempo de 40 pt con <code>Text(timerInterval:)</code>, «Sigue: serie N · <code>formatSet</code>» y botones «+15 s» / «Saltar» (App Intents). Dynamic Island compacta: anillo + tiempo naranja; mínima: anillo; expandida: como la bloqueada. Al terminar: «A la serie» y se cierra a los 30 s.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>RestNotification</b><span class="c">Android: notificación en curso (<code>ongoing</code>), canal «Descanso» sin sonido, color <code>accent</code>, cronómetro hacia atrás, barra de progreso, acciones «+15 s» y «Saltar». Al terminar: notificación con vibración y prioridad alta, «A la serie».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>PrivacyScreen</b><span class="c">Cinco puntos en corto y «Leer la política completa» con <code>expo-web-browser</code>.</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">4 · TEXTOS</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:200px minmax(0,1fr)"><span>DÓNDE</span><span>TEXTO</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>A1</b><span class="c">«Tu libreta de gym, a salvo» · «Con una cuenta, tus entrenos quedan respaldados y los ves en cualquier teléfono.» · «Continuar con Apple» · «Continuar con email» · «Entrenar ahora, registrarme después» · «Hasta 3 entrenos sin cuenta. Después se guardan en tu cuenta.» Desde V1.1: «Tus N entrenos, a salvo» · «Hoy están solo en este teléfono…» · «Ahora no».</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>A2</b><span class="c">«Tu email» · «Te mandamos un código de 6 números. Sirve para crear la cuenta o para entrar si ya tenés una.» · «Mandar código» · «Al seguir aceptás la Política de privacidad.» · Error: «Revisá el email: parece incompleto.» · Sin señal: «Sin señal. El código necesita internet; probá cuando vuelva.» + «Entrenar sin cuenta · te quedan N».</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>A3</b><span class="c">«Revisá tu email» · «Mandamos un código a {email} · Cambiar» · «Reenviar en m:ss» / «Reenviar código» · «Verificando…» · «Ese código no es. Te quedan N intentos.» · «Este código venció: dura 10 minutos.» + «Mandar uno nuevo» · «Demasiados intentos. Probá de nuevo en 15 minutos.» · Sin señal: «El código sigue sirviendo 10 minutos: verificamos cuando vuelva.»</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>A4</b><span class="c">«Pasando tus datos» / «Bajando tu cuenta» · «N de M entrenos» · «Podés usar la app mientras: sigue en segundo plano.» · Sin señal: «Seguimos cuando vuelva: todo sigue guardado en el teléfono.» · Reabierta: «Cerraste la app a la mitad: seguimos desde donde quedó.» · «Listo» · Juntados: «Juntamos los dos: A entrenos de este teléfono y B de tu cuenta. Ahora tenés A+B.»</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>A7</b><span class="c">«Sin cuenta · te quedan N de 3 entrenos» · «Te queda 1…» · «Quedó guardado en este teléfono» · «Para seguir, creá tu cuenta» · «Ya hiciste tus 3 entrenos sin cuenta. Se guardan en tu cuenta apenas la crees: no perdés nada. Es gratis y lleva un minuto.» · «Sin señal: entrenás igual. Te pedimos la cuenta cuando vuelva.» · «Volvió la señal».</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span class="lab">5 · DATOS QUE NECESITA EL DISEÑO</span>
+      <div style="padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E">• <code>Settings.guestWorkoutsUsed: number</code> y <code>Settings.pendingAccountGate: boolean</code> (locales; no se sincronizan).<br>• <code>Settings.hasSeenWelcome</code> para no repetir A1.<br>• Contadores de sincronización para la UI: <code>pendingChanges</code>, <code>lastSyncedAt</code>, <code>lastError</code> y, durante A4, <code>migrated / total</code> por tipo.<br>• Nada de esto cambia el modelo de sincronización del plan técnico del orquestador.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span class="lab">6 · EXPO GO Y APP PROPIA</span>
+      <div class="t">
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 110px;background:#141416;border-top:0"><span>A1–A7, A9 (email, código, sincronización, margen, cuenta)</span><b style="color:#3DDC84">Expo Go</b></div>
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 110px"><span>Sugerencia «Desde Mail» del código en iOS</span><b style="color:#3DDC84">Expo Go</b></div>
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 110px"><span>Ingresar con Apple</span><b style="color:#FFC83D">App propia</b></div>
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 110px"><span>Live Activity, Dynamic Island y notificación en curso con acciones</span><b style="color:#FFC83D">App propia</b></div>
+      </div>
+      <span style="font-size:12.5px;color:#7C7C82">En Expo Go, el descanso fuera de la app sigue como hoy (notificación local al terminar, S6).</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":5200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

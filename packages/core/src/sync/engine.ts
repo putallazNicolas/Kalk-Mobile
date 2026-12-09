@@ -145,6 +145,7 @@ export class SyncEngine {
     pending: 0,
     hasAccount: false,
     registroRequerido: false,
+    guestWorkoutsUsed: 0,
   };
   private online = true;
   private reachable = true;
@@ -202,6 +203,7 @@ export class SyncEngine {
       hasAccount,
       registroRequerido:
         !hasAccount && state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT && this.online,
+      guestWorkoutsUsed: state.workoutsWithoutAccount,
       ...(state.lastBackupAt === undefined ? {} : { lastBackupAt: state.lastBackupAt }),
       ...(this.firstUpload === undefined ? {} : { firstUpload: { ...this.firstUpload } }),
       ...(this.lastError === undefined ? {} : { lastError: this.lastError }),

@@ -65,7 +65,7 @@ sync_rows    (entity TEXT, id TEXT, owner_id TEXT, author_id TEXT NULL, payload 
    Límite: **5 pedidos por email cada 15 min** y **20 por IP cada 15 min**; pasado el límite, igual `200` neutro pero no
    manda nada.
 2. `POST /auth/verify { email, code, deviceId }` → `200 { accessToken, refreshToken, accessExpiresAt, user }` o
-   `400 { error: 'invalid_code' }` (incorrecto, vencido, reusado o sin código: mismo error). **Máximo 5 intentos** por
+   `400 { error: 'invalid_code', reason, attemptsLeft? }` (`AuthVerifyError`: `wrong` con los intentos que quedan; `expired` si venció, se usó o no hay código; `tooManyAttempts` al quinto fallo; ver S11 A3). **Máximo 5 intentos** por
    código; al quinto fallo se borra. Un código correcto se borra al usarse (no se reusa). Si el email no existe, crea el
    usuario y su identidad.
 3. **Sesión larga:** access token opaco de **1 hora** + refresh token opaco **rotativo** de **180 días** (cada uso entrega

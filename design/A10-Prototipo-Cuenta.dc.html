@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prototipo · cuenta y margen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050505}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.h1{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:800;text-transform:uppercase;line-height:0.95}
+button{font-family:'Barlow',sans-serif;cursor:pointer;color:inherit}
+.btn{width:100%;height:56px;box-sizing:border-box;border-radius:14px;border:0;background:#FF5B1F;color:#0B0B0C;font-size:17px;font-weight:800}
+.btn2{width:100%;height:52px;box-sizing:border-box;border-radius:14px;border:1.5px solid #3A3A3F;background:transparent;color:#F4F4F2;font-size:16px;font-weight:800}
+.lnk{height:44px;border:0;background:transparent;color:#F4F4F2;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.k{flex:1;height:42px;border-radius:6px;background:#5A5A5E;display:flex;align-items:center;justify-content:center;font-size:19px;color:#F4F4F2}
+.box{flex:1;height:60px;border-radius:12px;background:#141416;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700}
+</style>
+</helmet>
+<div style="width:393px;height:852px;box-sizing:border-box;padding-top:58px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;position:relative;overflow:hidden">
+
+  <div style="position:absolute;top:10px;left:12px;right:12px;display:flex;gap:6px;z-index:5">
+    <button onClick="{{goFlow}}" style="flex:1;height:34px;border-radius:10px;border:0;background:{{flowBg}};color:{{flowFg}};font-size:12.5px;font-weight:800">Registro</button>
+    <button onClick="{{goGuest}}" style="flex:1;height:34px;border-radius:10px;border:0;background:{{guestBg}};color:{{guestFg}};font-size:12.5px;font-weight:800">Margen de 3</button>
+    <button onClick="{{toggleNet}}" style="flex:1;height:34px;border-radius:10px;border:1.5px solid #3A3A3F;background:transparent;color:{{netFg}};font-size:12.5px;font-weight:800">{{netLabel}}</button>
+  </div>
+
+  <sc-if value="{{sWelcome}}" hint-placeholder-val="{{true}}">
+    <div style="padding:60px 24px 0;display:flex;flex-direction:column;gap:20px">
+      <span class="num" style="font-size:34px;font-weight:800;letter-spacing:0.02em">KALK</span>
+      <h1 class="h1" style="font-size:52px">Tu libreta de gym,<br>a salvo</h1>
+      <p style="margin:0;font-size:17px;line-height:1.45;color:#C9C9CC">Con una cuenta, tus entrenos quedan respaldados y los ves en cualquier teléfono.</p>
+    </div>
+    <div style="position:absolute;left:24px;right:24px;bottom:46px;display:flex;flex-direction:column;gap:12px">
+      <button onClick="{{toEmail}}" class="btn">Continuar con email</button>
+      <button onClick="{{toGuest}}" class="lnk">Entrenar ahora, registrarme después</button>
+      <span style="text-align:center;font-size:12.5px;color:#7C7C82;margin-top:-8px">Hasta 3 entrenos sin cuenta.</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sEmail}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <button onClick="{{toWelcome}}" style="width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,0.08);font-size:20px">‹</button>
+      <h1 class="h1" style="font-size:38px">Tu email</h1>
+      <p style="margin:0;font-size:15px;line-height:1.45;color:#C9C9CC">Te mandamos un código de 6 números.</p>
+      <button onClick="{{fillEmail}}" style="height:56px;padding:0 14px;border-radius:14px;border:0;background:#141416;box-shadow:inset 0 0 0 2px #FF5B1F;text-align:left;font-size:17px;font-weight:600;color:{{emailColor}}">{{emailShown}}</button>
+    </div>
+    <div style="position:absolute;left:16px;right:16px;bottom:303px;display:flex;flex-direction:column;gap:10px">
+      <sc-if value="{{offline}}" hint-placeholder-val="{{false}}">
+        <div style="padding:12px 14px;border-radius:12px;background:#141416;box-shadow:inset 0 0 0 1px rgba(255,200,61,0.4);font-size:14px;color:#C9C9CC">Sin señal. El código necesita internet; probá cuando vuelva.</div>
+      </sc-if>
+      <button onClick="{{sendCode}}" class="btn" style="height:52px;background:{{sendBg}};color:{{sendFg}}">Mandar código</button>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:291px;box-sizing:border-box;background:#2C2C2F;padding:8px 4px 30px;display:flex;flex-direction:column;gap:9px">
+      <div style="display:flex;gap:5px"><span class="k">Q</span><span class="k">W</span><span class="k">E</span><span class="k">R</span><span class="k">T</span><span class="k">Y</span><span class="k">U</span><span class="k">I</span><span class="k">O</span><span class="k">P</span></div>
+      <div style="display:flex;gap:5px"><span class="k">A</span><span class="k">S</span><span class="k">D</span><span class="k">F</span><span class="k">G</span><span class="k">H</span><span class="k">J</span><span class="k">K</span><span class="k">L</span><span class="k">Ñ</span></div>
+      <div style="display:flex;gap:5px;padding:0 34px"><span class="k">Z</span><span class="k">X</span><span class="k">C</span><span class="k">V</span><span class="k">B</span><span class="k">N</span><span class="k">M</span></div>
+      <div style="display:flex;gap:5px"><span class="k" style="flex:none;width:84px">123</span><span class="k">@  ·  .</span><span class="k" style="flex:none;width:84px">seguir</span></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sCode}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <button onClick="{{toEmail}}" style="width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,0.08);font-size:20px">‹</button>
+      <h1 class="h1" style="font-size:38px">Revisá tu email</h1>
+      <p style="margin:0;font-size:15px;line-height:1.45;color:#C9C9CC">Mandamos un código a <b style="color:#F4F4F2">nicolas.putallaz@gmail.com</b></p>
+      <div style="display:flex;gap:8px">
+        <sc-for list="{{boxes}}" as="b" hint-placeholder-count="6">
+          <span class="box num" style="box-shadow:{{b.shadow}}">{{b.ch}}</span>
+        </sc-for>
+      </div>
+      <span style="font-size:14px;color:{{codeMsgColor}}">{{codeMsg}}</span>
+      <button onClick="{{wrongCode}}" style="align-self:flex-start;height:36px;padding:0 12px;border-radius:10px;border:1.5px solid #3A3A3F;background:transparent;color:#C9C9CC;font-size:13px;font-weight:700">Probar un código incorrecto</button>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:247px;box-sizing:border-box;background:#2C2C2F;padding:0 4px 30px;display:flex;flex-direction:column;gap:8px">
+      <div style="height:44px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #3A3A3E">
+        <button onClick="{{fillCode}}" style="padding:6px 16px;border:0;border-radius:8px;background:#454549;display:flex;flex-direction:column;align-items:center;line-height:1.1"><span style="font-size:11px;color:#C9C9CC">Desde Mail · tocá</span><span class="num" style="font-size:19px;font-weight:700;letter-spacing:0.1em">482913</span></button>
+      </div>
+      <div style="display:flex;gap:6px"><span class="k">1</span><span class="k">2</span><span class="k">3</span></div>
+      <div style="display:flex;gap:6px"><span class="k">4</span><span class="k">5</span><span class="k">6</span></div>
+      <div style="display:flex;gap:6px"><span class="k">7</span><span class="k">8</span><span class="k">9</span></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sSync}}" hint-placeholder-val="{{false}}">
+    <div style="padding:60px 24px 0;display:flex;flex-direction:column;gap:18px">
+      <h1 class="h1" style="font-size:46px">{{syncTitle}}</h1>
+      <p style="margin:0;font-size:16px;line-height:1.45;color:#C9C9CC">{{syncSub}}</p>
+      <div style="display:flex;align-items:baseline;gap:8px"><span class="num" style="font-size:64px;font-weight:800;line-height:0.9">{{done}}</span><span class="num" style="font-size:24px;font-weight:700;color:#9A9A9F">de 142 entrenos</span></div>
+      <div style="height:10px;border-radius:5px;background:#1C1C1F;overflow:hidden"><span style="display:block;height:100%;width:{{pct}}%;background:{{barColor}};border-radius:5px;transition:width 200ms"></span></div>
+      <sc-if value="{{offline}}" hint-placeholder-val="{{false}}">
+        <div style="padding:12px 14px;border-radius:12px;background:#141416;box-shadow:inset 0 0 0 1px rgba(255,200,61,0.4);font-size:14px;color:#C9C9CC">Sin señal. Seguimos cuando vuelva: todo sigue guardado en el teléfono. Tocá «Con señal» arriba.</div>
+      </sc-if>
+    </div>
+    <div style="position:absolute;left:24px;right:24px;bottom:46px;display:flex;flex-direction:column;gap:10px">
+      <sc-if value="{{syncDone}}" hint-placeholder-val="{{false}}"><button onClick="{{toWelcome}}" class="btn">Empezar</button></sc-if>
+      <sc-if value="{{syncRunning}}" hint-placeholder-val="{{true}}"><button onClick="{{toWelcome}}" class="btn2">Ir a Hoy</button></sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sHoy}}" hint-placeholder-val="{{false}}">
+    <div style="padding:20px 16px 0;display:flex;flex-direction:column;gap:14px">
+      <span style="text-align:center" class="num"><b style="font-size:20px;font-weight:800">KALK</b></span>
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F">HOY TOCA</span>
+      <h1 class="h1" style="font-size:38px;margin-top:-8px">Piernas A</h1>
+      <div style="height:48px;padding:0 14px;border-radius:12px;background:#141416;border:1px solid #2A2A2E;display:flex;align-items:center;gap:10px">
+        <span style="display:flex;gap:4px"><sc-for list="{{dots}}" as="d" hint-placeholder-count="3"><span style="width:8px;height:8px;border-radius:4px;background:{{d.c}}"></span></sc-for></span>
+        <span style="flex:1;font-size:14px;color:#C9C9CC">{{leftText}}</span>
+        <button onClick="{{toEmail}}" style="height:36px;border:0;background:transparent;font-size:14px;font-weight:800">Crear cuenta ›</button>
+      </div>
+      <div style="padding:16px;border-radius:18px;background:#141416;border:1px solid #2A2A2E;display:flex;flex-direction:column;gap:12px">
+        <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">ENTRENAMIENTO DE HOY</span>
+        <span style="font-size:14px;color:#C9C9CC">5 ejercicios · 16 series · ~60 min</span>
+        <button onClick="{{start}}" class="btn">{{startLabel}}</button>
+      </div>
+      <span style="font-size:12.5px;color:#7C7C82">Entrenos hechos sin cuenta: {{used}}. Probá con «Sin señal» arriba antes del cuarto.</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sTrain}}" hint-placeholder-val="{{false}}">
+    <div style="padding:20px 16px 0;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">ENTRENANDO · FUERZA 4 DÍAS</span>
+      <h1 class="h1" style="font-size:38px">Piernas A</h1>
+      <sc-if value="{{offToast}}" hint-placeholder-val="{{false}}">
+        <div style="padding:12px 14px;border-radius:14px;background:#1C1C1F;border:1px solid #2F2F33;font-size:14px;color:#C9C9CC"><b style="color:#F4F4F2">Sin señal: entrenás igual.</b> Te pedimos la cuenta cuando vuelva.</div>
+      </sc-if>
+      <div style="height:300px;border-radius:16px;background:#141416;border:1px solid rgba(255,91,31,0.45);display:flex;align-items:center;justify-content:center;font-size:13px;color:#5E5E64">(Entrenando, sin ningún aviso de cuenta)</div>
+      <button onClick="{{finish}}" class="btn2">Finalizar</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sRes}}" hint-placeholder-val="{{false}}">
+    <div style="padding:20px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#3DDC84">ENTRENAMIENTO TERMINADO</span>
+      <h1 class="h1" style="font-size:46px">Piernas A</h1>
+      <div style="padding:14px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1px #2A2A2E;display:flex;flex-direction:column;gap:10px">
+        <span style="font-size:15px;font-weight:700">Quedó guardado en este teléfono</span>
+        <span style="font-size:14px;color:#C9C9CC">{{resText}}</span>
+        <button onClick="{{toEmail}}" class="btn2" style="height:44px">Crear cuenta</button>
+      </div>
+    </div>
+    <div style="position:absolute;left:16px;right:16px;bottom:40px"><button onClick="{{toHoy}}" class="btn">Guardar y volver</button></div>
+  </sc-if>
+
+  <sc-if value="{{sGate}}" hint-placeholder-val="{{false}}">
+    <div style="padding:60px 24px 0;display:flex;flex-direction:column;gap:18px">
+      <h1 class="h1" style="font-size:46px">{{gateTitle}}</h1>
+      <p style="margin:0;font-size:17px;line-height:1.45;color:#C9C9CC">{{gateText}}</p>
+    </div>
+    <div style="position:absolute;left:24px;right:24px;bottom:46px;display:flex;flex-direction:column;gap:12px">
+      <button onClick="{{toEmail}}" class="btn">Continuar con email</button>
+      <button onClick="{{gateLater}}" style="height:44px;border:0;background:transparent;color:#C9C9CC;font-size:15px;font-weight:700">Ahora no</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+var CODE = '482913';
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'flow', screen: 'welcome', offline: false, email: '', code: '', codeErr: false, done: 0, used: 0, blocked: false, pendingGate: false, tick: 0 }; }
+  run() {
+    var self = this;
+    var t = ++this._run || (this._run = 1);
+    var step = function () {
+      if (self._run !== t) return;
+      var s = self.state;
+      if (s.screen !== 'sync' || s.offline || s.done >= 142) return;
+      self.setState({ done: Math.min(142, s.done + 6) });
+      setTimeout(step, 120);
+    };
+    setTimeout(step, 300);
+  }
+  renderVals() {
+    var s = this.state, self = this, sc = s.screen;
+    var left = 3 - s.used;
+    function go(x) { self.setState(x); }
+    return {
+      flowBg: s.mode === 'flow' ? '#F4F4F2' : '#1C1C1F', flowFg: s.mode === 'flow' ? '#0B0B0C' : '#C9C9CC',
+      guestBg: s.mode === 'guest' ? '#F4F4F2' : '#1C1C1F', guestFg: s.mode === 'guest' ? '#0B0B0C' : '#C9C9CC',
+      netLabel: s.offline ? 'Sin señal' : 'Con señal', netFg: s.offline ? '#FFC83D' : '#3DDC84',
+      goFlow: function () { go({ mode: 'flow', screen: 'welcome', email: '', code: '', codeErr: false, done: 0 }); },
+      goGuest: function () { go({ mode: 'guest', screen: 'hoy', used: 0, blocked: false, pendingGate: false }); },
+      toggleNet: function () {
+        var off = !s.offline;
+        var x = { offline: off };
+        if (!off && s.pendingGate && sc === 'hoy') { x.screen = 'gate'; }
+        self.setState(x);
+        if (!off && sc === 'sync') self.run();
+      },
+      sWelcome: sc === 'welcome', sEmail: sc === 'email', sCode: sc === 'code', sSync: sc === 'sync',
+      sHoy: sc === 'hoy', sTrain: sc === 'train', sRes: sc === 'res', sGate: sc === 'gate',
+      offline: s.offline,
+      toWelcome: function () { go({ screen: s.mode === 'guest' ? 'hoy' : 'welcome' }); },
+      toEmail: function () { go({ screen: 'email' }); },
+      toGuest: function () { go({ mode: 'guest', screen: 'hoy', used: 0 }); },
+      emailShown: s.email || 'tocá para escribir tu email', emailColor: s.email ? '#F4F4F2' : '#5E5E64',
+      fillEmail: function () { go({ email: 'nicolas.putallaz@gmail.com' }); },
+      sendBg: (s.email && !s.offline) ? '#FF5B1F' : '#1C1C1F', sendFg: (s.email && !s.offline) ? '#0B0B0C' : '#5E5E64',
+      sendCode: function () { if (s.email && !s.offline) go({ screen: 'code', code: '', codeErr: false }); },
+      boxes: [0, 1, 2, 3, 4, 5].map(function (i) {
+        var ch = s.code[i] || '';
+        var sh = s.codeErr ? 'inset 0 0 0 2px #FF4D6A' : (s.code.length === 6 ? 'inset 0 0 0 2px #3DDC84' : (i === s.code.length ? 'inset 0 0 0 2px #FF5B1F' : 'inset 0 0 0 1px #2A2A2E'));
+        return { ch: ch, shadow: sh };
+      }),
+      codeMsg: s.codeErr ? 'Ese código no es. Te quedan 4 intentos.' : (s.code.length === 6 ? 'Verificando…' : 'Reenviar en 0:42'),
+      codeMsgColor: s.codeErr ? '#FF4D6A' : (s.code.length === 6 ? '#3DDC84' : '#7C7C82'),
+      fillCode: function () {
+        self.setState({ code: CODE, codeErr: false });
+        setTimeout(function () { self.setState({ screen: 'sync', done: s.mode === 'guest' ? 142 - s.used : 0 }); self.run(); }, 700);
+      },
+      wrongCode: function () { go({ code: '482193', codeErr: true }); },
+      syncTitle: s.done >= 142 ? 'Listo' : 'Pasando tus datos',
+      syncSub: s.done >= 142 ? '142 entrenos en tu cuenta. Desde ahora se respaldan solos.' : 'Lo que hay en este teléfono sube a tu cuenta. Podés usar la app mientras.',
+      done: s.done, pct: Math.round(s.done / 142 * 100), barColor: s.offline ? '#FFC83D' : (s.done >= 142 ? '#3DDC84' : '#FF5B1F'),
+      syncDone: s.done >= 142, syncRunning: s.done < 142,
+      dots: [0, 1, 2].map(function (i) { return { c: i < s.used ? '#3A3A3F' : '#FF5B1F' }; }),
+      leftText: left > 0 ? ('Sin cuenta · te ' + (left === 1 ? 'queda ' : 'quedan ') + left + ' de 3 entrenos') : 'Usaste tus 3 entrenos sin cuenta',
+      used: s.used,
+      startLabel: (left <= 0 && !s.offline) ? 'Crear cuenta para entrenar' : 'Empezar',
+      start: function () {
+        if (left <= 0 && !s.offline) { go({ screen: 'gate' }); return; }
+        go({ screen: 'train', offToast: left <= 0 && s.offline });
+      },
+      offToast: !!s.offToast,
+      finish: function () { var u = s.used + 1; go({ screen: 'res', used: u, pendingGate: u > 3 }); },
+      resText: left > 0 ? ('Te ' + (left === 1 ? 'queda ' : 'quedan ') + left + ' entreno' + (left === 1 ? '' : 's') + ' sin cuenta.') : 'Ya no te quedan entrenos sin cuenta. Creá tu cuenta para guardarlos.',
+      toHoy: function () {
+        if (s.pendingGate && !s.offline) { go({ screen: 'gate' }); return; }
+        go({ screen: 'hoy' });
+      },
+      gateTitle: s.used > 3 ? 'Volvió la señal' : 'Para seguir, creá tu cuenta',
+      gateText: s.used > 3 ? ('Hiciste ' + s.used + ' entrenos sin cuenta. Creá tu cuenta para guardarlos y seguir.') : 'Ya hiciste tus 3 entrenos sin cuenta. Se guardan en tu cuenta apenas la crees: no perdés nada.',
+      gateLater: function () { go({ screen: 'hoy', pendingGate: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
