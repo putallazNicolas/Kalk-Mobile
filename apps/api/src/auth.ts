@@ -329,6 +329,7 @@ export function authRoutes(deps: Deps): Hono<AppEnv> {
     const db = c.env.DB;
     await db.batch([
       db.prepare('DELETE FROM sync_rows WHERE owner_id = ?').bind(id),
+      db.prepare('DELETE FROM workout_digests WHERE owner_id = ?').bind(id),
       db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
       db.prepare('DELETE FROM identities WHERE user_id = ?').bind(id),
       db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email),
