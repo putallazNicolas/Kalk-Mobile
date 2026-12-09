@@ -1,5 +1,41 @@
 # Progreso
 
+## V2 · etapa 2: pantallas de cuenta (S11, 2026-12-09)
+
+PRs: #101 (diseño A1–A10 y S11, §4.10 de SCREENS, decisiones del dueño, contratos), #103 (por qué falló el código +
+cliente de login), #106 (A1, A2, A3, A9), #107 (margen de 3 entrenos y el motor conectado a la app), #108 (A4, nube en
+entrenos viejos, abrir uno viejo) y #109 (A5 ícono de sync, A6 Perfil → Cuenta, cerrar sesión y borrar cuenta). Abajo, el
+detalle de cada PR; las comparaciones lado a lado están en `docs/verificacion/cuenta-*/`.
+
+**Qué quedó hecho.** Por primera vez la app habla con el servidor: con 3 entrenos empezados sin cuenta pide crearla (sin
+señal nunca bloquea: entrenás igual y la pide al volver la señal), el login es por código de 6 dígitos, el primer login
+sube todo con progreso real y junta lo del teléfono con lo de la cuenta, y un teléfono vacío baja lo último (los viejos
+con nube). Perfil → Cuenta tiene el estado, cerrar sesión (deja el teléfono vacío, avisa si falta subir algo) y borrar
+cuenta (escribiendo BORRAR). Exportar e importar siguen en Perfil detrás de `MOSTRAR_RESPALDO_ARCHIVO = true`. Ingresar
+con Apple existe detrás de `appleSignIn = false`. No van en esta etapa: A8 (Live Activity) y Apple. **No hubo deploy.**
+
+**Para probar en Expo Go** (hace falta el servidor local, porque no hay deploy):
+
+1. En la compu: `cp apps/api/.dev.vars.example apps/api/.dev.vars`, después, desde `apps/api/`,
+   `npx wrangler d1 migrations apply DB --local` y
+   `npx wrangler dev --ip 0.0.0.0 --var EMAIL_MODE:reveal --var TEST_EMAILS:<tu email>`.
+2. Arrancá la app con la IP de la compu en la red: `EXPO_PUBLIC_API_URL=http://<ip-de-la-compu>:8787 npx expo start`
+   (desde `apps/mobile/`). El teléfono y la compu en el mismo Wi-Fi.
+3. Registrate con tu email: A3 muestra el código con la marca «Modo prueba».
+4. Mirá subir los entrenos en A4 («N de M entrenos») y el aviso «se juntaron» si la cuenta ya tenía datos.
+5. Modo avión a mitad de A4: tiene que pausar y seguir solo al volver la señal.
+6. Cerrá la app a mitad de A4 y abrila: vuelve a A4 y sigue donde estaba.
+7. Perfil → Cuenta → Cerrar sesión y volvé a entrar: bajan los últimos 4 completos; los viejos aparecen con nube en el
+   historial y en Progreso, y se bajan al abrirlos (sin señal se ve el resumen).
+8. En otro teléfono o reinstalando: entrená 3 veces sin cuenta; al empezar el cuarto pide la cuenta (con modo avión,
+   arranca igual y la pide al volver la señal).
+
+**Para confirmar:** el tiempo de CPU del Worker al recalcular resúmenes se mide recién con el primer deploy. Las listas
+«Para mirar en el iPhone / Android» de cada PR, abajo.
+
+Consumo de la etapa 2: 3 subagentes, todos `sonnet` (uno de servidor y dos de front, reusados con `SendMessage`; máximo 2
+a la vez); 1 ronda de feedback en #106, #108 y #109 (merge), ninguna en #103 y #107.
+
 ## V2 · etapa 2, PR 3: Datos y nube (`feat/cuenta-datos`, 2026-12-09)
 
 A4 `cuenta/datos` aparece al verificar el código: «Pasando tus datos» (`firstUpload`), «Bajando tu cuenta» (`bootstrap`),
