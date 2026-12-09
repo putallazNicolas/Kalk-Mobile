@@ -9,7 +9,7 @@ import {
 import { seedAccessoryId, seedExerciseId } from '../seed';
 import { createDomainServices } from '../services';
 import { FakeSyncServer } from '../testing/fakeSyncServer';
-import { ManualClock, phone, type Client } from '../testing/syncHarness';
+import { ManualClock, phone, settle, type Client } from '../testing/syncHarness';
 import { digestsOf } from './digestRepo';
 
 jest.setTimeout(180_000);
@@ -456,6 +456,11 @@ describe('bootstrap of an empty phone', () => {
       expect(detail.ownerId).toBe(world.session.user.id);
     }
     expect(await c.store.pendingCount()).toBe(0);
+    expect(c.engine.getSnapshot().merged).toEqual({ phoneWorkouts: 2, accountWorkouts: TOTAL });
+    expect((await state(c)).merged).toEqual({ phoneWorkouts: 2, accountWorkouts: TOTAL });
+    await c.engine.acknowledgeMerged();
+    expect(c.engine.getSnapshot().merged).toBeUndefined();
+    expect((await state(c)).merged).toBeUndefined();
     const rows = server.rowsOf(world.session.user.id);
     expect(rows.filter((r) => r.entity === 'workout' && r.payload !== null)).toHaveLength(
       TOTAL + 2,
@@ -464,5 +469,44 @@ describe('bootstrap of an empty phone', () => {
     // the other phone sees the new workouts too
     await world.a.engine.syncNow();
     expect((await world.a.repos.workouts.listFinished()).length).toBe(TOTAL + 2);
+  });
+});
+
+describe('marks of the account flow', () => {
+  it('pendingAccountGate and welcomeSeen are stored locally, survive a reopening, and a wipe resets them', async () => {
+    const { clock, server } = world;
+    const c = await phone(server, clock);
+    expect(c.engine.getSnapshot()).toMatchObject({ guestWorkoutsUsed: 0 });
+    await c.engine.setPendingAccountGate(true);
+    await c.engine.markWelcomeSeen();
+    c.engine.onWorkoutStarted();
+    await settle();
+    await c.engine.refresh();
+    expect(c.engine.getSnapshot()).toMatchObject({
+      pendingAccountGate: true,
+      welcomeSeen: true,
+      guestWorkoutsUsed: 1,
+    });
+
+    const reopened = await phone(server, clock, { driver: c.driver, tokens: c.tokens });
+    await reopened.engine.refresh();
+    expect(reopened.engine.getSnapshot()).toMatchObject({
+      pendingAccountGate: true,
+      welcomeSeen: true,
+    });
+    // nothing of this reaches the account's rows
+    await reopened.engine.login(server.createSession('a@x.com'));
+    const snap = reopened.engine.getSnapshot();
+    expect(snap.pendingAccountGate).toBeUndefined(); // logging in answers the gate
+    expect(snap.welcomeSeen).toBe(true);
+    expect(snap.merged).toBeUndefined(); // the phone had no workouts: nothing was joined
+    expect(
+      world.server
+        .rowsOf(world.session.user.id)
+        .some((r) => JSON.stringify(r).includes('welcomeSeen')),
+    ).toBe(false);
+
+    await reopened.engine.logout();
+    expect(reopened.engine.getSnapshot().welcomeSeen).toBeUndefined();
   });
 });

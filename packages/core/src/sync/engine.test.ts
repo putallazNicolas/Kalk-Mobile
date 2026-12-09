@@ -6,6 +6,27 @@ import { ManualClock, phone, realDelay, settle, type Client } from '../testing/s
 const routineNames = async (c: Client) =>
   (await c.repos.routines.list({ includeArchived: true })).map((r) => r.name).sort();
 
+/** A finished workout with one exercise and two sets (4 rows in the outbox). */
+const finishedWorkout = async (c: Client, i: number) => {
+  const workout = await c.repos.workouts.create({
+    kind: 'free',
+    name: `Entreno ${i}`,
+    startedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+    exercises: [
+      {
+        exerciseId: 'seed-squat',
+        plannedSets: 2,
+        plannedReps: '5',
+        plannedSetReps: ['5', '5'],
+        sets: [{}, {}],
+      },
+    ],
+  });
+  await c.repos.workouts.update(workout.id, {
+    finishedAt: new Date(Date.UTC(2026, 0, 1 + i, 1)).toISOString(),
+  });
+};
+
 const setup = () => {
   const clock = new ManualClock();
   return { clock, server: new FakeSyncServer(clock) };
@@ -62,8 +83,9 @@ describe('first login', () => {
   it('uploads in batches and shows progress', async () => {
     const { clock, server } = setup();
     const a = await phone(server, clock, { batchSize: 5 });
+    for (let i = 0; i < 3; i++) await finishedWorkout(a, i); // 3 workouts, 4 rows each
     for (let i = 0; i < 6; i++) await a.repos.routines.create({ name: `R${i}` });
-    const total = await a.store.pendingCount(); // 6 routines + 6 weeks
+    const total = await a.store.pendingCount(); // 12 + 6 routines + 6 weeks
     const seen: number[] = [];
     a.engine.subscribe((s) => {
       if (s.firstUpload) seen.push(s.firstUpload.sent);
@@ -71,7 +93,8 @@ describe('first login', () => {
     await a.engine.login(server.createSession('a@x.com'));
     const pushes = server.requests.filter((r) => r.path === '/sync/push');
     expect(pushes).toHaveLength(Math.ceil(total / 5));
-    expect(seen).toContain(5);
+    expect(seen).toContain(3); // «N de M entrenos»: 3 workouts, counted when none of its rows is pending
+    expect(seen).toEqual([...seen].sort((x, y) => x - y));
     expect(a.engine.getSnapshot().firstUpload).toBeUndefined();
     expect(server.rowsOf('user-1').length).toBe(total);
   });
@@ -79,6 +102,7 @@ describe('first login', () => {
   it('resumes after the app is closed mid-way, with no duplicates', async () => {
     const { clock, server } = setup();
     const a = await phone(server, clock, { batchSize: 4 });
+    for (let i = 0; i < 3; i++) await finishedWorkout(a, i);
     for (let i = 0; i < 6; i++) await a.repos.routines.create({ name: `R${i}` });
     const total = await a.store.pendingCount();
     // the network dies for good after the second push
@@ -96,11 +120,10 @@ describe('first login', () => {
       batchSize: 4,
     });
     server.cut = () => undefined;
+    const unsent = (await a.store.workoutUploadCounts()).pending;
+    expect(unsent).toBeGreaterThan(0);
     await reopened.engine.start();
-    expect(reopened.engine.getSnapshot().firstUpload).toEqual({
-      sent: 0,
-      total: total - uploaded,
-    });
+    expect(reopened.engine.getSnapshot().firstUpload).toEqual({ sent: 0, total: unsent });
     await reopened.engine.syncNow();
     expect(await reopened.store.pendingCount()).toBe(0);
     const ids = server.rowsOf('user-1').map((r) => `${r.entity}|${r.id}`);

@@ -9,6 +9,8 @@ import type { MigrationStep } from './migrations';
  * - `workout_digests`: the "resumen liviano" of those workouts (JSON of a WorkoutDigest).
  * - `sync_state`: where an interrupted bootstrap resumes (cursor, the `since` it fixed and how many
  *   workouts it has received of how many).
+ * - `sync_state` also keeps the marks of the account flow, local to the phone: `pendingAccountGate`,
+ *   `welcomeSeen` and `merged` (design/S11 A1, A4, A7).
  * - The free-workout counter now counts STARTED workouts since V2: a phone without an account
  *   starts again from 0 (the 3 free workouts are counted from here on).
  */
@@ -28,5 +30,9 @@ export const MIGRATION_V9_STEPS: MigrationStep[] = [
   `ALTER TABLE sync_state ADD COLUMN "bootstrapSince" INTEGER`,
   `ALTER TABLE sync_state ADD COLUMN "bootstrapReceived" INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE sync_state ADD COLUMN "bootstrapTotal" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE sync_state ADD COLUMN "pendingAccountGate" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE sync_state ADD COLUMN "welcomeSeen" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE sync_state ADD COLUMN "mergedPhoneWorkouts" INTEGER`,
+  `ALTER TABLE sync_state ADD COLUMN "mergedAccountWorkouts" INTEGER`,
   resetGuestCounter,
 ];

@@ -47,6 +47,27 @@ function wire(): Wire {
   return w;
 }
 
+/** A finished workout with one exercise and two sets (4 rows in the outbox). */
+const finishedWorkout = async (c: Client, i: number) => {
+  const workout = await c.repos.workouts.create({
+    kind: 'free',
+    name: `Entreno ${i}`,
+    startedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+    exercises: [
+      {
+        exerciseId: 'seed-squat',
+        plannedSets: 2,
+        plannedReps: '5',
+        plannedSetReps: ['5', '5'],
+        sets: [{}, {}],
+      },
+    ],
+  });
+  await c.repos.workouts.update(workout.id, {
+    finishedAt: new Date(Date.UTC(2026, 0, 1 + i, 1)).toISOString(),
+  });
+};
+
 const names = async (c: Client) =>
   (await c.repos.routines.list({ includeArchived: true })).map((r) => r.name).sort();
 
@@ -128,6 +149,7 @@ describe('sync engine against the real Worker', () => {
     const clock = new ManualClock();
     const w = wire();
     const a = await phone(w, clock, { batchSize: 4 });
+    for (let i = 0; i < 3; i++) await finishedWorkout(a, i);
     for (let i = 0; i < 8; i++) await a.repos.routines.create({ name: `R${i}` });
     const total = await a.store.pendingCount();
     w.cut = (path, n) => (path.startsWith('/sync/push') && n >= 4 ? 'cut-before' : undefined);
@@ -142,8 +164,10 @@ describe('sync engine against the real Worker', () => {
       tokens: a.tokens,
       batchSize: 4,
     });
+    const unsent = (await a.store.workoutUploadCounts()).pending;
+    expect(unsent).toBeGreaterThan(0);
     await reopened.engine.start();
-    expect(reopened.engine.getSnapshot().firstUpload).toMatchObject({ total: left });
+    expect(reopened.engine.getSnapshot().firstUpload).toMatchObject({ total: unsent });
     await reopened.engine.syncNow();
     expect(reopened.engine.getSnapshot()).toMatchObject({ status: 'todoSubido', pending: 0 });
     reopened.engine.stop();

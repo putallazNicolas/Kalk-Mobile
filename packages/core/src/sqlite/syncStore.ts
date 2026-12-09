@@ -48,6 +48,17 @@ export interface SyncState {
   workoutsWithoutAccount: number;
   /** A bootstrap download in progress; absent when none (V2 stage 3). */
   bootstrap?: BootstrapProgress;
+  /** Started the 4th workout offline: ask for the account at the next opening with signal. */
+  pendingAccountGate: boolean;
+  /** The welcome (A1) was answered once. */
+  welcomeSeen: boolean;
+  /** The first login joined the phone's workouts with the account's, until acknowledged. */
+  merged?: MergedCounts;
+}
+
+export interface MergedCounts {
+  phoneWorkouts: number;
+  accountWorkouts: number;
 }
 
 /** Where an interrupted bootstrap resumes. */
@@ -61,8 +72,9 @@ export interface BootstrapProgress {
   total: number;
 }
 
-export type SyncStatePatch = Partial<Omit<SyncState, 'deviceId' | 'bootstrap'>> & {
+export type SyncStatePatch = Partial<Omit<SyncState, 'deviceId' | 'bootstrap' | 'merged'>> & {
   bootstrap?: BootstrapProgress | null;
+  merged?: MergedCounts | null;
 };
 
 export interface ApplyResult {
@@ -130,6 +142,12 @@ export interface SyncStore {
    */
   applyWorkoutDownload(workoutId: ID, changes: SyncPulledChange[]): Promise<ApplyResult>;
   workoutLocalState(workoutId: ID): Promise<WorkoutLocalState>;
+  /**
+   * For «N de M entrenos» (first upload): the workouts on the phone with their rows (not the ones
+   * only in the account) and how many of them still have a pending row (the workout's own, an
+   * exercise, group, set or accessory link).
+   */
+  workoutUploadCounts(): Promise<{ total: number; pending: number }>;
   /**
    * Back to a fresh install: the catalog seed only, no digests, outbox, row stamps or sync state
    * (the device id, the HLC and the per-device `hintsSeen` stay), no account, and the free-workout
@@ -203,6 +221,10 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       bootstrapSince: number | null;
       bootstrapReceived: number;
       bootstrapTotal: number;
+      pendingAccountGate: number;
+      welcomeSeen: number;
+      mergedPhoneWorkouts: number | null;
+      mergedAccountWorkouts: number | null;
     }>('SELECT * FROM sync_state WHERE "id" = 1');
     if (!row) throw new Error('sync_state is missing: the database is not on schema v9');
     return {
@@ -212,6 +234,16 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       ...(row.lastBackupAt === null ? {} : { lastBackupAt: row.lastBackupAt }),
       ...(row.lastHlc === null ? {} : { lastHlc: row.lastHlc }),
       workoutsWithoutAccount: row.workoutsWithoutAccount,
+      pendingAccountGate: row.pendingAccountGate === 1,
+      welcomeSeen: row.welcomeSeen === 1,
+      ...(row.mergedPhoneWorkouts === null || row.mergedAccountWorkouts === null
+        ? {}
+        : {
+            merged: {
+              phoneWorkouts: row.mergedPhoneWorkouts,
+              accountWorkouts: row.mergedAccountWorkouts,
+            },
+          }),
       ...(row.bootstrapSince === null
         ? {}
         : {
@@ -403,6 +435,14 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
         columns.push(['workoutsWithoutAccount', patch.workoutsWithoutAccount]);
       }
       if (patch.bootstrap !== undefined) columns.push(...bootstrapColumns(patch.bootstrap));
+      if (patch.pendingAccountGate !== undefined) {
+        columns.push(['pendingAccountGate', patch.pendingAccountGate ? 1 : 0]);
+      }
+      if (patch.welcomeSeen !== undefined) columns.push(['welcomeSeen', patch.welcomeSeen ? 1 : 0]);
+      if (patch.merged !== undefined) {
+        columns.push(['mergedPhoneWorkouts', patch.merged?.phoneWorkouts ?? null]);
+        columns.push(['mergedAccountWorkouts', patch.merged?.accountWorkouts ?? null]);
+      }
       if (columns.length > 0) {
         await db.run(
           `UPDATE sync_state SET ${columns.map(([c]) => `"${c}" = ?`).join(', ')} WHERE "id" = 1`,
@@ -558,6 +598,28 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       return row.onlyInAccount === 1 ? 'onlyInAccount' : 'complete';
     },
 
+    async workoutUploadCounts() {
+      const row = await db.first<{ total: number; pending: number }>(
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN
+                  EXISTS (SELECT 1 FROM sync_outbox o WHERE o."entity" = 'workout' AND o."id" = w."id")
+                  OR EXISTS (SELECT 1 FROM sync_outbox o JOIN workout_exercises we ON we."id" = o."id"
+                             WHERE o."entity" = 'workoutExercise' AND we."workoutId" = w."id")
+                  OR EXISTS (SELECT 1 FROM sync_outbox o JOIN workout_groups g ON g."id" = o."id"
+                             WHERE o."entity" = 'workoutGroup' AND g."workoutId" = w."id")
+                  OR EXISTS (SELECT 1 FROM sync_outbox o JOIN workout_sets s ON s."id" = o."id"
+                             JOIN workout_exercises we ON we."id" = s."workoutExerciseId"
+                             WHERE o."entity" = 'workoutSet' AND we."workoutId" = w."id")
+                  OR EXISTS (SELECT 1 FROM sync_outbox o
+                             JOIN workout_sets s ON s."id" = substr(o."id", 1, instr(o."id", ':') - 1)
+                             JOIN workout_exercises we ON we."id" = s."workoutExerciseId"
+                             WHERE o."entity" = 'workoutSetAccessory' AND we."workoutId" = w."id")
+                THEN 1 ELSE 0 END), 0) AS pending
+           FROM workouts w WHERE w."deletedAt" IS NULL AND w."onlyInAccount" IS NOT 1`,
+      );
+      return { total: row?.total ?? 0, pending: row?.pending ?? 0 };
+    },
+
     async wipeLocalData() {
       await db.exec('PRAGMA foreign_keys = OFF');
       try {
@@ -586,7 +648,8 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
           }
           await db.run(
             `UPDATE sync_state SET "accountId" = '', "since" = 0, "lastBackupAt" = NULL,
-               "workoutsWithoutAccount" = ?,
+               "workoutsWithoutAccount" = ?, "pendingAccountGate" = 0, "welcomeSeen" = 0,
+               "mergedPhoneWorkouts" = NULL, "mergedAccountWorkouts" = NULL,
                ${bootstrapColumns(null)
                  .map(([c]) => `"${c}" = ?`)
                  .join(', ')}
