@@ -1,5 +1,16 @@
 # Progreso
 
+## V2 · etapa 2, PR 3: Datos y nube (`feat/cuenta-datos`, 2026-12-09)
+
+A4 `cuenta/datos` aparece al verificar el código: «Pasando tus datos» (`firstUpload`), «Bajando tu cuenta» (`bootstrap`),
+pausa sin señal (barra amarilla + aviso) y «Listo» con lo juntado (`snapshot.merged`, luego `acknowledgeMerged()`). Si la app
+se cierra a mitad, Hoy vuelve a A4 una vez por apertura (`?reabierta=1`). Mapeo puro en `lib/sync/transfer.ts`. Nube en
+Hoy, Historial y Progreso para entrenos solo en la cuenta; al abrir uno viejo el Resumen lo baja
+(`lib/sync/useWorkoutDownload.ts`: online baja, sin señal muestra el resumen con aviso) y editarlo no rompe
+(`WorkoutOnlyInAccountError` → texto de S11 en `lib/errors.ts`). Vista web: `?upload=88/142`, `?download=3/4`,
+`?merged=12/142`, `?cloud=1`. Comparación: `docs/verificacion/cuenta-datos/README.md`.
+Subagentes lanzados en esta tarea: 0.
+
 ## V2 · etapa 2, PR 2: Margen de 3 entrenos (`feat/cuenta-margen`, 2026-12-09)
 
 El motor de sincronización ya corre en la app: `createAppData` (`src/data/`) abre SQLite, crea el `SyncEngine` (store SQLite

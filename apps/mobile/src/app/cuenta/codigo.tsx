@@ -58,9 +58,10 @@ export default function CodeRoute() {
           engine.login(result.session).catch((error: unknown) => {
             console.error('Login sync failed', error);
           });
-          // TODO(cuenta-datos): A4 (pasando tus datos) goes here when there is something to move (PR 3).
+          // A4 (design/A4) shows the first upload or download; it goes to Hoy by itself when there
+          // is nothing to move.
           if (router.canDismiss()) router.dismissAll();
-          router.replace('/');
+          router.replace('/cuenta/datos');
           return;
         }
         const next = problemFromVerify(result);

@@ -19,7 +19,7 @@ export function createExpoNetwork(): SyncNetwork {
     },
     subscribe(listener) {
       const subscription = addNetworkStateListener((state) => listener(isOnline(state)));
-      return () => subscription.remove();
+      return () => subscription?.remove?.();
     },
   };
 }

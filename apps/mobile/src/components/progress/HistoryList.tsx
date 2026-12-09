@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '../icons';
 import { PressableScale } from '../PressableScale';
 import { ResultNote } from '../ResultNote';
 import { Text } from '../Text';
@@ -17,6 +18,8 @@ export interface HistoryRow {
   /** "163". Timed exercises have none. */
   e1rm?: string;
   tag?: 'PR' | 'PR PESO';
+  /** Only in the account (design/A4 phone 4, S11): the values are quieter and a cloud closes the row. */
+  cloud?: boolean;
   /** Today's note of the exercise in that session, under the row (design/N3). */
   note?: string;
   /** Exercise name, for the note's accessibility label. */
@@ -57,7 +60,14 @@ export function HistoryList({ rows, collapsedCount = DEFAULT_COLLAPSED }: Histor
                 {r.detail}
               </Text>
             </View>
-            <Text variant="numRow">{r.bestSet}</Text>
+            <Text variant="numRow" color={r.cloud ? 'textSecondary' : 'textPrimary'}>
+              {r.bestSet}
+            </Text>
+            {r.cloud ? (
+              <View accessibilityLabel="Está en tu cuenta" accessible>
+                <Icon name="cloud" size={14} color="textTertiary" />
+              </View>
+            ) : null}
             {r.e1rm !== undefined ? (
               <Text variant="numS" color="textSecondary" style={styles.e1rm}>
                 {r.e1rm}

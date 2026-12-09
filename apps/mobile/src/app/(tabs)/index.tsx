@@ -25,6 +25,7 @@ import { GuestAllowance } from '../../components/account/GuestAllowance';
 import { SwipeToDelete, deleteAccessibility } from '../../components/SwipeToDelete';
 import { FreeWorkoutRow } from '../../components/home/FreeWorkoutRow';
 import { HomeEmpty } from '../../components/home/HomeEmpty';
+import { Icon } from '../../components/icons';
 import { InfoTag } from '../../components/InfoTag';
 import {
   HoyHeader,
@@ -53,6 +54,7 @@ import { useHistoryVersion } from '../../lib/historyVersion';
 import { RECENT_PR_DAYS, inProgressLine, lastWorkoutLine } from '../../lib/hoyHeadline';
 import { guestRemaining, marginNotice, shouldShowSignalGate } from '../../lib/sync/margin';
 import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
+import { transferInProgress, transferResume } from '../../lib/sync/transfer';
 import { useStartWorkout } from '../../lib/sync/useStartWorkout';
 import { useNow } from '../../lib/useNow';
 import { colors, radii, space, stroke } from '../../theme';
@@ -123,6 +125,11 @@ function RecentRow({
               {item.workout.name}
             </Text>
             {item.workout.kind === 'free' ? <InfoTag label="Libre" /> : null}
+            {item.workout.onlyInAccount === true ? (
+              <View accessibilityLabel="Está en tu cuenta" accessible>
+                <Icon name="cloud" size={14} color="textTertiary" />
+              </View>
+            ) : null}
           </View>
           <Text variant="caption">{formatDurationHuman(item.durationSeconds)}</Text>
         </View>
@@ -223,6 +230,17 @@ export default function HoyScreen() {
     askedAgain.current = true;
     router.push({ pathname: '/cuenta/pedido', params: { variant: 'senal' } });
   }, [signalGate, data, hasInProgress, router]);
+
+  // The app was closed mid-upload or mid-download (or the join of two phones finished while it
+  // was away): back to A4, where it left off. Once per opening, only at the start.
+  const inTransfer = transferInProgress(sync);
+  const mergedPending = sync.merged !== undefined;
+  useEffect(() => {
+    if (transferResume.checked || data === undefined) return;
+    transferResume.checked = true;
+    if (inTransfer || mergedPending)
+      router.push({ pathname: '/cuenta/datos', params: { reabierta: '1' } });
+  }, [data, inTransfer, mergedPending, router]);
 
   // First use: no routines and nothing trained. With free workouts in the history, Hoy shows them.
   const isEmpty =

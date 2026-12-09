@@ -7,9 +7,9 @@ import { Text } from '../Text';
 
 interface AuthNoticeProps {
   text: string;
-  /** "Reintentar". */
-  actionLabel: string;
-  onAction: () => void;
+  /** "Reintentar". Without it the card is just the message. */
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 /** "Sin señal…" card with a yellow cloud and a retry (design/A2, A3). */
@@ -20,14 +20,16 @@ export function AuthNotice({ text, actionLabel, onAction }: AuthNoticeProps) {
       <Text variant="authNote" color="textBody" style={styles.text}>
         {text}
       </Text>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={actionLabel}
-        onPress={onAction}
-        hitSlop={8}
-      >
-        <Text variant="authNoteAction">{actionLabel}</Text>
-      </PressableScale>
+      {actionLabel && onAction ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          onPress={onAction}
+          hitSlop={8}
+        >
+          <Text variant="authNoteAction">{actionLabel}</Text>
+        </PressableScale>
+      ) : null}
     </View>
   );
 }

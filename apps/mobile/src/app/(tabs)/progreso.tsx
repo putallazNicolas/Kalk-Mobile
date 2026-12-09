@@ -52,7 +52,10 @@ import {
 } from '../../lib/progress';
 import { NoteComposer } from '../../components/NoteComposer';
 import { PinnedNote } from '../../components/PinnedNote';
+import { AuthNotice } from '../../components/account/AuthNotice';
 import { formatSet } from '../../lib/formatSet';
+import { useIsOnline } from '../../lib/sync/useIsOnline';
+import { OFFLINE_WORKOUT_TEXT } from '../../lib/sync/useWorkoutDownload';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, hit, radii, space, stroke } from '../../theme';
 
@@ -64,6 +67,7 @@ export default function ProgresoScreen() {
   const repos = useRepositories();
   const services = useServices();
   const router = useRouter();
+  const online = useIsOnline();
   const { unit, accessoriesEnabled } = useSettings();
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   const [pickedRange, setPickedRange] = useState<RangeKey | undefined>(undefined);
@@ -319,6 +323,9 @@ export default function ProgresoScreen() {
               </Text>
             </View>
             <HistoryList rows={timeHistoryRows(visibleTime, data.dayNames, unit, selected?.name)} />
+            {!online && visibleTime.some((e) => e.point.fromDigest) ? (
+              <AuthNotice text={OFFLINE_WORKOUT_TEXT} />
+            ) : null}
           </>
         ) : null}
         {!isTime && visible.length > 0 ? (
@@ -330,6 +337,9 @@ export default function ProgresoScreen() {
               </Text>
             </View>
             <HistoryList rows={historyRows(visible, data.dayNames, unit, selected?.name)} />
+            {!online && visible.some((e) => e.point.fromDigest) ? (
+              <AuthNotice text={OFFLINE_WORKOUT_TEXT} />
+            ) : null}
           </>
         ) : null}
       </ScrollView>
@@ -430,9 +440,10 @@ function timeHistoryRows(
     return {
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
-      detail: day ? `${day} · ${sets}` : sets,
+      detail: e.point.fromDigest ? (day ?? '') : day ? `${day} · ${sets}` : sets,
       note: e.point.note,
       exerciseName,
+      cloud: e.point.fromDigest === true,
       bestSet: formatTimeSet(e.best, unit),
       tag: e.pr ? 'PR' : undefined,
     };
@@ -451,9 +462,10 @@ function historyRows(
     return {
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
-      detail: day ? `${day} · ${sets}` : sets,
+      detail: e.point.fromDigest ? (day ?? '') : day ? `${day} · ${sets}` : sets,
       note: e.point.note,
       exerciseName,
+      cloud: e.point.fromDigest === true,
       bestSet: formatSet(e.bestSet, unit),
       e1rm: formatNumber(kgToUnit(e.point.bestE1rmKg, unit)),
       tag: e.prE1rm ? 'PR' : e.prWeight ? 'PR PESO' : undefined,
