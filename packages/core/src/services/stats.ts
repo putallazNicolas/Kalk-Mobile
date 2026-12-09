@@ -73,7 +73,7 @@ export function timedSecondsOf(sets: WorkoutSet[]): number {
   return timedSetsOf(sets, false).reduce((sum, s) => sum + s.durationSeconds, 0);
 }
 
-function toBestTimeSet(s: TimedSet, usesLoad: boolean): BestTimeSet {
+export function toBestTimeSet(s: TimedSet, usesLoad: boolean): BestTimeSet {
   return usesLoad
     ? { durationSeconds: s.durationSeconds, weightKg: s.weightKg }
     : { durationSeconds: s.durationSeconds };
@@ -92,6 +92,31 @@ function longestOf(sets: TimedSet[]): TimedSet | undefined {
     }
   }
   return best;
+}
+
+/**
+ * The completed timed sets that no other completed timed set dominates (G2-3a): another set with
+ * weight >= and duration >= and strictly more in one of them. Identical sets count once. Longest
+ * first (ties: heavier). Without load only the longest remains.
+ */
+export function timedFrontOf(sets: WorkoutSet[], usesLoad: boolean): BestTimeSet[] {
+  const timed = timedSetsOf(sets, usesLoad);
+  const front: TimedSet[] = [];
+  for (const s of timed) {
+    const dominated = timed.some(
+      (e) =>
+        e.weightKg >= s.weightKg &&
+        e.durationSeconds >= s.durationSeconds &&
+        (e.weightKg > s.weightKg || e.durationSeconds > s.durationSeconds),
+    );
+    const repeated = front.some(
+      (e) => e.weightKg === s.weightKg && e.durationSeconds === s.durationSeconds,
+    );
+    if (!dominated && !repeated) front.push(s);
+  }
+  return front
+    .sort((a, b) => b.durationSeconds - a.durationSeconds || b.weightKg - a.weightKg)
+    .map((s) => toBestTimeSet(s, usesLoad));
 }
 
 /** Best completed timed set of `sets`: the longest (ties: heavier). */
