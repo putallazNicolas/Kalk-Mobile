@@ -18,8 +18,15 @@ function stamp(seconds: number, device: string, counter = 0): string {
   return `${new Date(START + seconds * 1000).toISOString()}#${String(counter).padStart(4, '0')}@${device}`;
 }
 
-function set(id: string, weightKg: number, updatedAt: string): SyncChange {
-  return { entity: 'workoutSet', id, updatedAt, deletedAt: null, payload: { weightKg, reps: 8 } };
+function set(id: string, weightKg: number, updatedAt: string, workoutId = 'w1'): SyncChange {
+  return {
+    entity: 'workoutSet',
+    id,
+    updatedAt,
+    deletedAt: null,
+    payload: { weightKg, reps: 8 },
+    workoutId,
+  };
 }
 
 function tombstone(entity: SyncChange['entity'], id: string, updatedAt: string): SyncChange {
@@ -153,6 +160,7 @@ describe('push', () => {
         updatedAt: stamp(1, 'A'),
         deletedAt: null,
         payload: { x: 1 },
+        workoutId: 'w1',
       },
       {
         entity: 'setting',
@@ -175,6 +183,7 @@ describe('push', () => {
         updatedAt: stamp(1, 'A'),
         deletedAt: null,
         payload: { ownerId: 'someone-else' },
+        workoutId: 'w1',
       },
     ]);
     const row = await env.DB.prepare('SELECT owner_id FROM sync_rows WHERE id = ?')
