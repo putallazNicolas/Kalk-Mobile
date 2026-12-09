@@ -1,5 +1,5 @@
 import type { WorkoutDigest } from '@gym/core';
-import { digestFromSyncRows, type DigestSourceRow } from './digest';
+import { digestFromSyncRows, type DigestSyncRow } from './digest';
 
 /**
  * Digests recomputed per request (push, and each bootstrap page), oldest dirty first. Cloudflare's
@@ -9,7 +9,12 @@ export const DIGEST_RECOMPUTE_BUDGET = 25;
 /** Bound parameters per statement: D1 allows 100. */
 const IN_CHUNK = 90;
 
-/** Statement that flags a workout's digest as stale (creates its row if needed). */
+/**
+ * Statement that flags a workout's digest as stale (creates its row if needed). `dirty_seq` is the
+ * user's seq when the digest FIRST became stale (kept while it stays stale): a bootstrap snapshot
+ * taken at `since` must wait for digests stale since before `since`, never for later changes.
+ * Run it after the batch statement that reserves the push's seq numbers.
+ */
 export function markDirtyStatement(
   db: D1Database,
   ownerId: string,
@@ -18,19 +23,13 @@ export function markDirtyStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO workout_digests (owner_id, workout_id, payload, dirty, updated_at)
-       VALUES (?1, ?2, NULL, 1, ?3)
-       ON CONFLICT (owner_id, workout_id) DO UPDATE SET dirty = 1, updated_at = ?3`,
+      `INSERT INTO workout_digests (owner_id, workout_id, payload, dirty, updated_at, dirty_seq)
+       VALUES (?1, ?2, NULL, 1, ?3, (SELECT seq FROM users WHERE id = ?1))
+       ON CONFLICT (owner_id, workout_id) DO UPDATE SET
+         dirty_seq = CASE WHEN dirty = 1 THEN MIN(dirty_seq, excluded.dirty_seq) ELSE excluded.dirty_seq END,
+         dirty = 1, updated_at = ?3`,
     )
     .bind(ownerId, workoutId, nowIso);
-}
-
-export async function countDirty(db: D1Database, ownerId: string): Promise<number> {
-  const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM workout_digests WHERE owner_id = ? AND dirty = 1')
-    .bind(ownerId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
 }
 
 interface RawRow {
@@ -40,25 +39,64 @@ interface RawRow {
   payload: string;
 }
 
+interface DirtyRef {
+  workout_id: string;
+  updated_at: string;
+}
+
 /**
- * Recomputes up to `budget` dirty digests of one user, oldest first. A digest whose workout is gone
- * or deleted is removed. Three reads and one write batch, whatever the budget (D1 queries count
- * toward a Worker's per-request limit).
+ * Recomputes up to `budget` dirty digests of one user, oldest first. Without `scope`: any dirty
+ * digest of the user (push). With `scope`: only those among `scope.ids` that went stale at or before
+ * `scope.since` (bootstrap); `remaining` says how many of those are still dirty afterwards.
+ * Reads are batched (D1 queries count toward a Worker's per-request limit).
  */
 export async function recomputeDirty(
   db: D1Database,
   ownerId: string,
   budget: number,
   nowIso: string,
-): Promise<void> {
-  const { results: dirty } = await db
-    .prepare(
-      `SELECT workout_id, updated_at FROM workout_digests WHERE owner_id = ? AND dirty = 1
-       ORDER BY updated_at, workout_id LIMIT ?`,
-    )
-    .bind(ownerId, budget)
-    .all<{ workout_id: string; updated_at: string }>();
-  if (dirty.length === 0) return;
+  scope?: { ids: string[]; since: number },
+): Promise<{ remaining: number }> {
+  let pending: DirtyRef[];
+  if (scope) {
+    const lookups = [];
+    for (let i = 0; i < scope.ids.length; i += IN_CHUNK) {
+      const chunk = scope.ids.slice(i, i + IN_CHUNK);
+      lookups.push(
+        db
+          .prepare(
+            `SELECT workout_id, updated_at FROM workout_digests
+             WHERE owner_id = ? AND dirty = 1 AND dirty_seq <= ?
+               AND workout_id IN (${chunk.map(() => '?').join(',')})`,
+          )
+          .bind(ownerId, scope.since, ...chunk),
+      );
+    }
+    const found = lookups.length > 0 ? await db.batch<DirtyRef>(lookups) : [];
+    pending = found
+      .flatMap((r) => r.results)
+      .sort((a, b) =>
+        a.updated_at === b.updated_at
+          ? a.workout_id < b.workout_id
+            ? -1
+            : 1
+          : a.updated_at < b.updated_at
+            ? -1
+            : 1,
+      );
+  } else {
+    const { results } = await db
+      .prepare(
+        `SELECT workout_id, updated_at FROM workout_digests WHERE owner_id = ? AND dirty = 1
+         ORDER BY updated_at, workout_id LIMIT ?`,
+      )
+      .bind(ownerId, budget)
+      .all<DirtyRef>();
+    pending = results;
+  }
+  const dirty = pending.slice(0, budget);
+  const remaining = scope ? pending.length - dirty.length : 0;
+  if (dirty.length === 0) return { remaining };
   const ids = dirty.map((d) => d.workout_id);
 
   const { results: rows } = await db
@@ -68,13 +106,13 @@ export async function recomputeDirty(
     )
     .bind(ownerId, ...ids)
     .all<RawRow>();
-  const byWorkout = new Map<string, DigestSourceRow[]>();
+  const byWorkout = new Map<string, DigestSyncRow[]>();
   const exerciseIds = new Set<string>();
   for (const r of rows) {
     if (r.workout_id === null) continue;
     const payload = JSON.parse(r.payload) as Record<string, unknown>;
     const list = byWorkout.get(r.workout_id) ?? [];
-    list.push({ entity: r.entity, id: r.id, payload });
+    list.push({ entity: r.entity, payload });
     byWorkout.set(r.workout_id, list);
     if (r.entity === 'workoutExercise' && typeof payload.exerciseId === 'string') {
       exerciseIds.add(payload.exerciseId);
@@ -82,7 +120,7 @@ export async function recomputeDirty(
   }
 
   // The exercise rows the workout rows point to (names, tracking types).
-  const exercises = new Map<string, DigestSourceRow>();
+  const exercises = new Map<string, DigestSyncRow & { id: string }>();
   const lookups = [];
   const wanted = [...exerciseIds];
   for (let i = 0; i < wanted.length; i += IN_CHUNK) {
@@ -101,8 +139,8 @@ export async function recomputeDirty(
     for (const res of await db.batch<RawRow>(lookups)) {
       for (const r of res.results) {
         exercises.set(r.id, {
-          entity: r.entity,
           id: r.id,
+          entity: r.entity,
           payload: JSON.parse(r.payload) as Record<string, unknown>,
         });
       }
@@ -114,12 +152,26 @@ export async function recomputeDirty(
   for (const { workout_id: workoutId, updated_at: seen } of dirty) {
     const own = byWorkout.get(workoutId) ?? [];
     const referenced = own.flatMap((r) => {
-      const exerciseId = r.entity === 'workoutExercise' ? r.payload.exerciseId : undefined;
+      const exerciseId = r.entity === 'workoutExercise' ? r.payload?.exerciseId : undefined;
       const ex = typeof exerciseId === 'string' ? exercises.get(exerciseId) : undefined;
       return ex ? [ex] : [];
     });
     const unique = [...new Map(referenced.map((e) => [e.id, e])).values()];
-    const digest: WorkoutDigest | null = digestFromSyncRows([...own, ...unique]);
+    // A digest that throws must not wedge anything: it is stored clean with no payload, and the
+    // bootstrap then sends that workout complete.
+    let digest: WorkoutDigest | null | 'failed';
+    try {
+      digest = digestFromSyncRows(
+        [...own, ...unique.map(({ entity, payload }) => ({ entity, payload }))],
+        { now: nowIso },
+      );
+    } catch (error) {
+      console.error(
+        `digest failed for workout ${workoutId}`,
+        error instanceof Error ? error.message : 'unknown',
+      );
+      digest = 'failed';
+    }
     writes.push(
       digest === null
         ? db
@@ -132,8 +184,15 @@ export async function recomputeDirty(
               `UPDATE workout_digests SET payload = ?, dirty = 0, updated_at = ?
                WHERE owner_id = ? AND workout_id = ? AND updated_at = ?`,
             )
-            .bind(JSON.stringify(digest), nowIso, ownerId, workoutId, seen),
+            .bind(
+              digest === 'failed' ? null : JSON.stringify(digest),
+              nowIso,
+              ownerId,
+              workoutId,
+              seen,
+            ),
     );
   }
   await db.batch(writes);
+  return { remaining };
 }
