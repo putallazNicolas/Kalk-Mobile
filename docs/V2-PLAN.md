@@ -186,7 +186,34 @@ a las 14:05, queda borrada; si B la editó a las 14:12, vuelve a existir con lo 
 - **Estado observable:** `todoSubido` / `pendiente` / `sinSeñal` / `error`, con la hora del último respaldo.
 - **Cerrar sesión:** avisa si quedan pendientes.
 
-## 9. Qué queda para la etapa 2
+## 9. Teléfono vacío: se baja solo lo último (aprobado el 6 dic, `design/S11` A4)
+
+**Cuándo.** El teléfono no tiene datos de la cuenta (`sync_state.since = 0` con sesión): teléfono nuevo, o después
+de cerrar sesión, que vacía el teléfono. Si además tiene datos propios (C-3a), los sube todos y se juntan.
+
+**Qué baja** (`GET /sync/bootstrap`, paginado con `cursor`, solo filas con `server_seq ≤ since`):
+
+- Todo lo que no es historial: ejercicios con su nota fija, rutinas con semanas, días y planificados, accesorios,
+  ajustes.
+- Los `BOOTSTRAP_FULL_WORKOUTS = 4` entrenos más nuevos (y cualquiera sin terminar) con todas sus filas.
+- De cada entreno anterior, solo su fila `workout` y su `WorkoutDigest` (mejor serie, máximos para PR y e1RM,
+  volumen, nota de hoy). En el teléfono quedan con `Workout.onlyInAccount` ("solo en la cuenta", la nube).
+
+Después, el pull incremental sigue igual (desde `since`): todo lo nuevo baja completo. Si baja una fila hija de un
+entreno "solo en la cuenta" (otro teléfono lo editó), el motor baja ese entreno completo.
+
+**Resumen (`WorkoutDigest`).** Lo calcula una sola función de `@gym/core`, `computeWorkoutDigest`, con la misma
+lógica de estadísticas de la app. El Worker la corre cuando cambian las filas de un entreno y guarda el resultado
+en `workout_digests`; para agrupar, cada fila de historial viaja con `workoutId`.
+
+**A pedido.** `GET /sync/workouts/<id>` trae un entreno completo. `SyncEngine.downloadWorkout(id)` lo guarda y le
+saca la marca. Sin señal: `"offline"` y se sigue viendo el resumen. Un entreno "solo en la cuenta" no se edita
+hasta bajarlo (`WorkoutOnlyInAccountError`).
+
+**Subir, se sube siempre todo**: el teléfono nunca descarta lo que no subió. **Cerrar sesión** vacía el teléfono;
+con cambios sin subir avisa y no borra nada sin confirmación.
+
+## 10. Qué queda para la etapa 2
 
 Pantallas de cuenta (`S11`), conectar la app al motor, desplegar el Worker (cuando el dueño cargue los secretos), dominio
 y emails reales, privacidad, Ingresar con Apple y Live Activity (con la app propia).

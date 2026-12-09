@@ -313,6 +313,12 @@ export interface Workout extends Owned {
   finishedAt?: ISODateString;
   notes?: string;
   /**
+   * V2, local only (never synced or exported): an empty phone got just this row and its
+   * WorkoutDigest at bootstrap; exercises and sets are in the account. Read-only (services reject
+   * with WorkoutOnlyInAccountError) until SyncEngine.downloadWorkout brings it complete.
+   */
+  onlyInAccount?: boolean;
+  /**
    * Routine workouts: the day's plan when it started, to compute the summary diff even if the
    * routine changes meanwhile. Undefined for free workouts and for workouts started before v3.
    */

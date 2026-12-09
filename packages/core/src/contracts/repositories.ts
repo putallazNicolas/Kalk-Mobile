@@ -57,6 +57,17 @@ export class ValidationError extends Error {
   }
 }
 
+/**
+ * V2: the workout (or one that includes the exercise) is only in the account (Workout.onlyInAccount)
+ * and must be downloaded complete (SyncEngine.downloadWorkout) before this change.
+ */
+export class WorkoutOnlyInAccountError extends Error {
+  constructor(readonly workoutIds: ID[]) {
+    super(`workout only in the account: ${workoutIds.join(', ')}`);
+    this.name = 'WorkoutOnlyInAccountError';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Exercises
 // ---------------------------------------------------------------------------

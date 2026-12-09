@@ -54,6 +54,12 @@ export interface PreviousPerformance {
    * Undefined when that session has none (an older note is NOT looked up).
    */
   note?: string;
+  /**
+   * V2: that session is only in the account (Workout.onlyInAccount). `sets` then holds just its
+   * best set (bestSet, or bestTimeSet for "time" exercises) as setIndex 1, and `note` comes from
+   * the digest, until the workout is downloaded.
+   */
+  fromDigest?: true;
 }
 
 export interface BestSet {
@@ -158,6 +164,11 @@ export interface WorkoutSummary {
    * there is a previous history for that exercise (first session is not a "PR").
    */
   personalRecords: PersonalRecord[];
+  /**
+   * V2: built from the WorkoutDigest of a workout only in the account (offline view): no groups,
+   * no personalRecords, no group labels beyond the digest's, exerciseName from the local catalog.
+   */
+  fromDigest?: true;
 }
 
 export interface WorkoutListItem {
@@ -181,6 +192,11 @@ export interface ExerciseProgressPoint {
   sets: WorkoutSet[];
   /** v7: today's note of the exercise in that session (shown under it in the history, N3). */
   note?: string;
+  /**
+   * V2: the session is only in the account: bests and volume come from its digest and `sets` is
+   * empty. Left out when Progreso is filtered by accessories (the digest has no per-set data).
+   */
+  fromDigest?: true;
 }
 
 export interface WeeklyStat {
