@@ -148,6 +148,33 @@ const ICONS = {
       <Path d="M5.5 8.5L2 12l3.5 3.5" />
     </>
   ),
+  /** Envelope: the email field and button of the account flow (design/A1, A2). */
+  mail: (
+    <>
+      <Rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <Path d="M4 7l8 6 8-6" />
+    </>
+  ),
+  /** Cloud with a slash: no signal (design/A2, A3). */
+  cloudOff: (
+    <>
+      <Path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18z" />
+      <Path d="M4 4l16 16" />
+    </>
+  ),
+  /** Triangle with an exclamation mark: inline error of the account flow (design/A2, A3). */
+  alert: (
+    <>
+      <Path d="M12 4 21 19.5H3z" />
+      <Path d="M12 10v4.2M12 17v.01" />
+    </>
+  ),
+  /** Arrow out of a box: opens the browser (design/A9). */
+  external: (
+    <Path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10" />
+  ),
+  /** Android back arrow (design/A2, A3 Android). */
+  arrowLeft: <Path d="M19 12H5M11 6l-6 6 6 6" />,
   empty: (
     <>
       <Path d="M3 13l2.5-7.5h13L21 13" />

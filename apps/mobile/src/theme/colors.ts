@@ -38,12 +38,16 @@ export const colors = {
   record: '#FFC83D',
   recordMuted: 'rgba(255,200,61,0.16)',
   recordBorder: 'rgba(255,200,61,0.45)',
+  /** Border of the no-signal notice of the account flow (design/A2, A3): #FFC83D at 33 %. */
+  recordBorderFaint: 'rgba(255,200,61,0.33)',
   /** The "white lights" of the workout summary (design/P04). */
   light: '#FFFFFF',
   lightHalo: 'rgba(255,255,255,0.45)',
   danger: '#FF4D6A',
   dangerMuted: 'rgba(255,77,106,0.14)',
   chartWeight: '#8A8A90',
+  /** Faint white fill of round buttons over the background (back button of the account flow). */
+  fillFaint: 'rgba(255,255,255,0.08)',
   scrim: 'rgba(0,0,0,0.66)',
   /** Dims what is behind a non-blocking floating card (rest notification prompt, design/F1 4A). */
   scrimLight: 'rgba(0,0,0,0.35)',

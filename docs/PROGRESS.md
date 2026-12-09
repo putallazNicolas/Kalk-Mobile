@@ -1,5 +1,23 @@
 # Progreso
 
+## V2 · etapa 2, PR 1: Cuenta base (`feat/cuenta-base`, 2026-12-09)
+
+A1 Bienvenida, A2 Email, A3 Código (todos los estados) y A9 Privacidad en `apps/mobile/src/app/cuenta/`, con los
+componentes de S11 en `components/account/` (`AuthScreen`, `AuthButton`, `EmailField`, `CodeInput`, `ResendTimer`,
+`KeyboardDock`) y la lógica en `lib/account/` (URL de la API `EXPO_PUBLIC_API_URL`, cliente, `deviceId`, `TokenStore` en
+`expo-secure-store`). Tras verificar: guarda la sesión y `router.replace('/')`. Faltan (PRs siguientes): entradas desde
+Hoy/Perfil (2 y 4), A4 migración de datos (3: hay un TODO en `codigo.tsx`), margen de 3 entrenos (`GUEST_ALLOWANCE`
+es solo texto), `hasSeenWelcome`. Para llegar a A1 mientras tanto: deep link `kalk:///cuenta/bienvenida` (o la ruta
+`/cuenta/bienvenida` en la vista web). Comparación contra el diseño: `docs/verificacion/cuenta-base/README.md`.
+
+**Para mirar en el iPhone / Android** (la vista web no los simula): el teclado de `KeyboardDock` (12 pt arriba del
+teclado; en Android confía en `softwareKeyboardLayoutMode: "resize"` con edge-to-edge, a confirmar), «Desde Mail» del
+código en iOS, «Pegar» con el portapapeles real de Android, `submitBehavior="submit"` del email (el teclado no se baja
+al mandar), el anillo naranja del campo de email al mandar, el fundido del `Keyboard.dismiss()` al verificar, la
+apertura del navegador de la app en A9 y el modo prueba (`EMAIL_MODE=reveal`) contra `wrangler dev`.
+
+Subagentes en esta tarea: 0 (la hizo el agente de front directamente).
+
 ## Teléfono vacío: baja solo lo último (2026-12-09)
 
 PRs: #98 (contratos y plan §9), #99 (parches de Expo 58.1), #100 (resumen liviano por entreno en `@gym/core`), #102
