@@ -248,7 +248,9 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
   const summaryFromDigest = async (detail: WorkoutDetail): Promise<WorkoutSummary> => {
     const digest = await digestsOf(repos)?.get(detail.id);
     if (!digest) throw new WorkoutOnlyInAccountError([detail.id]);
-    const { exercises: _exercises, groups: _groups, ...workout } = detail;
+    const workout: Workout = { ...detail };
+    delete (workout as Partial<WorkoutDetail>).exercises;
+    delete (workout as Partial<WorkoutDetail>).groups;
     const catalog = await exerciseCatalog(digest.exercises.map((e) => e.exerciseId));
     return {
       workout,
