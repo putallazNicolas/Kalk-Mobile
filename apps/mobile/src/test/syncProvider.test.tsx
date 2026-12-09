@@ -36,7 +36,7 @@ function fakeEngine(initial: SyncSnapshot = base) {
     onForeground: jest.fn(),
     onWorkoutStarted: jest.fn(),
     login: jest.fn(async () => undefined),
-    setPendingAccountGate: jest.fn(async () => undefined),
+    setPendingAccountGate: jest.fn(async (_on: boolean) => undefined),
     markWelcomeSeen: jest.fn(async () => undefined),
   };
   return {
