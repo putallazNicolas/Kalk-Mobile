@@ -1,5 +1,23 @@
 # Progreso
 
+## V2 · etapa 2, PR 2: Margen de 3 entrenos (`feat/cuenta-margen`, 2026-12-09)
+
+El motor de sincronización ya corre en la app: `createAppData` (`src/data/`) abre SQLite, crea el `SyncEngine` (store SQLite
+detrás de la misma cola que los repos, `TokenStore`, `expo-network`, `fetch` global + `EXPO_PUBLIC_API_URL`) y
+`SyncProvider` (`lib/sync/`) lo arranca, llama `onForeground` al volver a primer plano y expone `useSyncSnapshot()`.
+Cada forma de empezar un entreno pasa por `useStartWorkout` (Hoy: día y libre; Elegir día): cuenta con
+`onWorkoutStarted`, abre `AccountGate` (`cuenta/pedido`) al cuarto con señal y, sin señal, arranca igual con el aviso de 4 s
+y `setPendingAccountGate(true)`. Al próximo abrir con señal, Hoy muestra «Volvió la señal» (`?variant=senal`); «Ahora no» y
+«Continuar con email» limpian la marca. La línea de Hoy (`GuestAllowance`) y el recuadro del Resumen (`GuestSavedBox`, solo
+al terminar un entreno) salen de `lib/sync/margin.ts`. `cuenta/codigo` llama `engine.login(session)`. Parámetros solo de la
+vista web para el snapshot: `?guest=N&offline=1&pending=1&account=1`. Comparación: `docs/verificacion/cuenta-margen/README.md`.
+
+**Para mirar en el iPhone:** «sin señal» real (modo avión) con el cuarto entreno y el aviso de 4 s sobre Entrenando; que
+`expo-network` avise al volver la señal y Hoy abra «Volvió la señal»; el login de A3 con el servidor (`engine.login` sube todo
+en segundo plano; A4 sigue pendiente, PR 3).
+
+Subagentes en esta tarea: 0 (la hizo el agente de front directamente).
+
 ## V2 · etapa 2, PR 1: Cuenta base (`feat/cuenta-base`, 2026-12-09)
 
 A1 Bienvenida, A2 Email, A3 Código (todos los estados) y A9 Privacidad en `apps/mobile/src/app/cuenta/`, con los

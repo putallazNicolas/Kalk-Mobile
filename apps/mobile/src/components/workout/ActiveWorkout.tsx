@@ -999,7 +999,8 @@ export function ActiveWorkout({
     if (done)
       router.replace({
         pathname: '/resumen/[workoutId]',
-        params: { workoutId: workoutRef.current.id },
+        // `fresh`: just finished, so the Resumen shows the margin box (design/A7 phone 2).
+        params: { workoutId: workoutRef.current.id, fresh: '1' },
       });
   }
 

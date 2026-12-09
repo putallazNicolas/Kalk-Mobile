@@ -20,7 +20,7 @@ import {
 import { LOCKED_SECONDS, RESEND_SECONDS } from '../../lib/account/constants';
 import { getDeviceId } from '../../lib/account/deviceId';
 import { androidLook } from '../../lib/account/platformLook';
-import { tokenStore } from '../../lib/account/tokenStore';
+import { useSyncEngine } from '../../lib/sync/SyncProvider';
 import { colors, radii, space } from '../../theme';
 
 const OFFLINE_TEXT = problemText({ kind: 'offline' });
@@ -28,6 +28,7 @@ const OFFLINE_TEXT = problemText({ kind: 'offline' });
 /** A3 · Código (design/A3): six boxes that fill themselves, and what happens when something fails. */
 export default function CodeRoute() {
   const router = useRouter();
+  const engine = useSyncEngine();
   const params = useLocalSearchParams<{ email?: string; testCode?: string }>();
   const email = params.email ?? '';
   const [testCode, setTestCode] = useState(params.testCode);
@@ -52,7 +53,11 @@ export default function CodeRoute() {
       try {
         const result = await authClient.verify(email, value, await getDeviceId());
         if (result.ok) {
-          await tokenStore.save(result.session);
+          // Keeps the tokens, gives this phone's workouts to the account and starts the first
+          // upload. Not awaited: it can take a while and never holds the screen.
+          engine.login(result.session).catch((error: unknown) => {
+            console.error('Login sync failed', error);
+          });
           // TODO(cuenta-datos): A4 (pasando tus datos) goes here when there is something to move (PR 3).
           if (router.canDismiss()) router.dismissAll();
           router.replace('/');
@@ -72,7 +77,7 @@ export default function CodeRoute() {
         setVerifying(false);
       }
     },
-    [email, router],
+    [email, engine, router],
   );
 
   async function resend() {

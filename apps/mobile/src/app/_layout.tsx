@@ -15,7 +15,6 @@ import {
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { preventAutoHideAsync } from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import type { Repositories } from '@gym/core';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -31,8 +30,9 @@ import { BrandSplash, ConfirmHost, ErrorState, UndoToastHost } from '../componen
 import { PreviewInsets } from '../components/PreviewInsets';
 
 import { DataProvider } from '../data/DataProvider';
-import { createRepositories } from '../data/createRepositories';
+import { createAppData, type AppData } from '../data/createAppData';
 import { installRestNotificationHandler } from '../lib/restNotifications';
+import { SyncProvider } from '../lib/sync/SyncProvider';
 import { colors, motion } from '../theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -79,15 +79,15 @@ export default function RootLayout() {
     Barlow_800ExtraBold,
   });
   const fontsReady = fontsLoaded || fontError !== null;
-  const [repositories, setRepositories] = useState<Repositories | null>(null);
+  const [appData, setAppData] = useState<AppData | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    createRepositories().then(
-      (repos) => {
-        if (!cancelled) setRepositories(repos);
+    createAppData().then(
+      (data) => {
+        if (!cancelled) setAppData(data);
       },
       (error: unknown) => {
         console.error('Failed to open the database', error);
@@ -108,16 +108,16 @@ export default function RootLayout() {
   // plays its exit while the app enters underneath.
   const [splashGone, setSplashGone] = useState(false);
   const onSplashGone = useCallback(() => setSplashGone(true), []);
-  const ready = fontsReady && repositories !== null;
+  const ready = fontsReady && appData !== null;
 
   return (
     <GestureHandlerRootView style={styles.root}>
       {/* Web preview only: an iPhone's safe-area insets, so safe-area bugs show up there too. */}
       <PreviewInsets>
         <StatusBar style="light" />
-        {repositories && fontsReady ? (
+        {appData && fontsReady ? (
           <AppEnter>
-            <App repositories={repositories} />
+            <App data={appData} />
           </AppEnter>
         ) : null}
         {splashGone ? null : (
@@ -153,85 +153,91 @@ function AppEnter({ children }: { children: ReactNode }) {
   return <Animated.View style={[styles.root, style]}>{children}</Animated.View>;
 }
 
-function App({ repositories }: { repositories: Repositories }) {
+function App({ data }: { data: AppData }) {
   return (
-    <DataProvider repositories={repositories}>
-      <ThemeProvider value={navigationTheme}>
-        {/*
-         * Stack navigation, option A of design/L5 (S5 box "22:30"): native header with only the back
-         * chevron, in bone, no title in the bar (the big title lives in the content) and no orange.
-         * `title` on every screen is still set: VoiceOver and the long-press back menu read it.
-         */}
-        <Stack
-          screenOptions={{
-            headerBackButtonDisplayMode: 'minimal',
-            headerTintColor: colors.textPrimary,
-            headerTitle: '',
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: colors.background },
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="rutina/[routineId]" options={{ title: 'Rutina' }} />
-          <Stack.Screen name="rutina/dia/[dayId]" options={{ title: 'Día' }} />
-          <Stack.Screen
-            name="rutina/ejercicio/[plannedId]"
-            options={{ title: 'Editar ejercicio', ...sheetOptions }}
-          />
-          <Stack.Screen
-            name="rutina/descanso/[plannedId]"
-            options={{ title: 'Descanso', ...sheetOptions }}
-          />
-          <Stack.Screen
-            name="rutina/grupo/[groupId]"
-            options={{ title: 'Grupo', ...sheetOptions }}
-          />
-          <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
-          <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
-          <Stack.Screen
-            name="agregar-ejercicio"
-            options={{ title: 'Agregar ejercicio', ...sheetOptions }}
-          />
-          <Stack.Screen name="ejercicio/nuevo" options={{ title: 'Crear ejercicio' }} />
-          <Stack.Screen
-            name="ejercicio/[exerciseId]/editar"
-            options={{ title: 'Editar ejercicio' }}
-          />
-          <Stack.Screen name="elegir-dia" options={{ title: 'Elegir día' }} />
-          <Stack.Screen
-            name="accesorio/nuevo"
-            options={{ title: 'Crear accesorio', ...sheetOptions }}
-          />
-          <Stack.Screen
-            name="entrenando/[workoutId]"
-            options={{
-              title: 'Entrenando',
-              headerShown: false,
-              gestureEnabled: false,
-              animation: 'fade',
+    <DataProvider repositories={data.repositories}>
+      <SyncProvider engine={data.engine}>
+        <ThemeProvider value={navigationTheme}>
+          {/*
+           * Stack navigation, option A of design/L5 (S5 box "22:30"): native header with only the back
+           * chevron, in bone, no title in the bar (the big title lives in the content) and no orange.
+           * `title` on every screen is still set: VoiceOver and the long-press back menu read it.
+           */}
+          <Stack
+            screenOptions={{
+              headerBackButtonDisplayMode: 'minimal',
+              headerTintColor: colors.textPrimary,
+              headerTitle: '',
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: colors.background },
+              contentStyle: { backgroundColor: colors.background },
             }}
-          />
-          {/* Account flow (design/S11): full screens, no native header, A1 is a root (no back). */}
-          <Stack.Screen
-            name="cuenta/bienvenida"
-            options={{ title: 'Bienvenida', headerShown: false, gestureEnabled: false }}
-          />
-          <Stack.Screen name="cuenta/email" options={{ title: 'Email', headerShown: false }} />
-          <Stack.Screen name="cuenta/codigo" options={{ title: 'Código', headerShown: false }} />
-          <Stack.Screen
-            name="cuenta/privacidad"
-            options={{ title: 'Privacidad', headerShown: false }}
-          />
-          <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
-          <Stack.Screen
-            name="reordenar/[workoutId]"
-            options={{ title: 'Reordenar ejercicios', ...sheetOptions }}
-          />
-        </Stack>
-        <ConfirmHost />
-        <UndoToastHost />
-      </ThemeProvider>
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="rutina/[routineId]" options={{ title: 'Rutina' }} />
+            <Stack.Screen name="rutina/dia/[dayId]" options={{ title: 'Día' }} />
+            <Stack.Screen
+              name="rutina/ejercicio/[plannedId]"
+              options={{ title: 'Editar ejercicio', ...sheetOptions }}
+            />
+            <Stack.Screen
+              name="rutina/descanso/[plannedId]"
+              options={{ title: 'Descanso', ...sheetOptions }}
+            />
+            <Stack.Screen
+              name="rutina/grupo/[groupId]"
+              options={{ title: 'Grupo', ...sheetOptions }}
+            />
+            <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
+            <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
+            <Stack.Screen
+              name="agregar-ejercicio"
+              options={{ title: 'Agregar ejercicio', ...sheetOptions }}
+            />
+            <Stack.Screen name="ejercicio/nuevo" options={{ title: 'Crear ejercicio' }} />
+            <Stack.Screen
+              name="ejercicio/[exerciseId]/editar"
+              options={{ title: 'Editar ejercicio' }}
+            />
+            <Stack.Screen name="elegir-dia" options={{ title: 'Elegir día' }} />
+            <Stack.Screen
+              name="accesorio/nuevo"
+              options={{ title: 'Crear accesorio', ...sheetOptions }}
+            />
+            <Stack.Screen
+              name="entrenando/[workoutId]"
+              options={{
+                title: 'Entrenando',
+                headerShown: false,
+                gestureEnabled: false,
+                animation: 'fade',
+              }}
+            />
+            {/* Account flow (design/S11): full screens, no native header, A1 is a root (no back). */}
+            <Stack.Screen
+              name="cuenta/bienvenida"
+              options={{ title: 'Bienvenida', headerShown: false, gestureEnabled: false }}
+            />
+            <Stack.Screen name="cuenta/email" options={{ title: 'Email', headerShown: false }} />
+            <Stack.Screen name="cuenta/codigo" options={{ title: 'Código', headerShown: false }} />
+            <Stack.Screen
+              name="cuenta/pedido"
+              options={{ title: 'Crear cuenta', headerShown: false, gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="cuenta/privacidad"
+              options={{ title: 'Privacidad', headerShown: false }}
+            />
+            <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
+            <Stack.Screen
+              name="reordenar/[workoutId]"
+              options={{ title: 'Reordenar ejercicios', ...sheetOptions }}
+            />
+          </Stack>
+          <ConfirmHost />
+          <UndoToastHost />
+        </ThemeProvider>
+      </SyncProvider>
     </DataProvider>
   );
 }

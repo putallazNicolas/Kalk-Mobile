@@ -1,5 +1,6 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
+import { OfflineStartNotice } from '../../components/account/OfflineStartNotice';
 import { EmptyState, ErrorState, LoadingState, ScreenContainer } from '../../components';
 import { ActiveWorkout } from '../../components/workout/ActiveWorkout';
 import { useRepositories, useServices } from '../../data/DataProvider';
@@ -8,7 +9,11 @@ import { useHistoryVersion } from '../../lib/historyVersion';
 import { needsWeight } from '../../lib/weightRule';
 
 export default function WorkoutScreen() {
-  const { workoutId, addFirst } = useLocalSearchParams<{ workoutId: string; addFirst?: string }>();
+  const { workoutId, addFirst, offlineNotice } = useLocalSearchParams<{
+    workoutId: string;
+    addFirst?: string;
+    offlineNotice?: string;
+  }>();
   const repos = useRepositories();
   const services = useServices();
   // The QuickAddSheet's "Deshacer" changes the workout from outside this screen.
@@ -83,19 +88,22 @@ export default function WorkoutScreen() {
     return <Redirect href={{ pathname: '/resumen/[workoutId]', params: { workoutId } }} />;
 
   return (
-    <ActiveWorkout
-      initial={data.workout}
-      openAddOnStart={addFirst === '1'}
-      names={data.names}
-      notes={data.fixedNotes}
-      previous={data.previous}
-      bests={data.bests}
-      routineName={data.routineName}
-      unit={data.settings.unit}
-      restTimerEnabled={data.settings.restTimerEnabled}
-      needsWeight={data.weighted}
-      timed={data.timed}
-      restNotifications={data.settings.restNotifications}
-    />
+    <>
+      <ActiveWorkout
+        initial={data.workout}
+        openAddOnStart={addFirst === '1'}
+        names={data.names}
+        notes={data.fixedNotes}
+        previous={data.previous}
+        bests={data.bests}
+        routineName={data.routineName}
+        unit={data.settings.unit}
+        restTimerEnabled={data.settings.restTimerEnabled}
+        needsWeight={data.weighted}
+        timed={data.timed}
+        restNotifications={data.settings.restNotifications}
+      />
+      {offlineNotice === '1' ? <OfflineStartNotice /> : null}
+    </>
   );
 }

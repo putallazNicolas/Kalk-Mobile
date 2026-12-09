@@ -120,8 +120,16 @@ export const type = {
   authLinkS: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20 },
   /** Error, status and notice lines of the account flow, 14. */
   authNote: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 19.6 },
+  /** Bold lead of a notice ("Sin señal: entrenás igual."), 14 Bold. */
+  authNoteBold: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 19.6 },
   /** "Reintentar" inside a notice, 14 ExtraBold. */
   authNoteAction: { fontFamily: fonts.bodyHeavy, fontSize: 14, lineHeight: 17 },
+  /** Title of the AccountGate (design/A7), 46. */
+  gateTitle: { fontFamily: fonts.display, fontSize: 46, lineHeight: 43.7, ...upper },
+  /** The "2" in "te quedan 2 de 3 entrenos" (design/A7), Barlow Condensed 17 Bold. */
+  marginNum: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 20, ...tnum },
+  /** "Crear cuenta" of the margin line and box (design/A7), 15 ExtraBold. */
+  marginButton: { fontFamily: fonts.bodyHeavy, fontSize: 15, lineHeight: 18 },
   /** Fine print of the account flow ("Al seguir aceptás…"), 12.5. */
   authHint: { fontFamily: fonts.bodyRegular, fontSize: 12.5, lineHeight: 18.125 },
   /** "Reenviar en 0:42" / "Reenviar código" (ResendTimer), 15 Bold. */
