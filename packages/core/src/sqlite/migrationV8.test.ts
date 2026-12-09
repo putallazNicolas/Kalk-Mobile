@@ -1,5 +1,5 @@
 import { createSqlJsDriver } from '../testing/sqlJsDriver';
-import { withoutV8Columns } from '../testing/v8Columns';
+import { withoutV8Columns, withoutV9Columns } from '../testing/v8Columns';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations } from './migrations';
 import { createSqliteRepositories } from './index';
 
@@ -170,10 +170,10 @@ const outbox = async (driver: Driver) =>
 
 describe('sqlite migration v7 -> v8 with real V1.1 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(8);
+    expect(LATEST_SCHEMA_VERSION).toBe(9);
     const driver = await buildV7Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(8);
+    expect(await version(driver)).toBe(9);
     const before = await snapshotTables(driver);
     const state = await driver.all('SELECT * FROM sync_state');
     const queued = await outbox(driver);
@@ -190,7 +190,9 @@ describe('sqlite migration v7 -> v8 with real V1.1 data', () => {
     const after = await snapshotTables(driver);
     for (const table of TABLES) {
       if (table === 'routines' || table === 'routine_days') continue;
-      expect(after[table]).toEqual(before[table]);
+      expect(table === 'workouts' ? withoutV9Columns(after[table]) : after[table]).toEqual(
+        before[table],
+      );
     }
     expect(withoutV8Columns(after.routines)).toEqual(before.routines);
     expect(withoutV8Columns(after.routine_days)).toEqual(before.routine_days);
@@ -254,7 +256,7 @@ describe('sqlite migration v7 -> v8 with real V1.1 data', () => {
       since: 0,
       lastBackupAt: null,
       lastHlc: null,
-      workoutsWithoutAccount: 2, // w1 and w2: w0 is deleted, w3 is not finished
+      workoutsWithoutAccount: 0, // v8 counted 2 finished workouts; v9 starts the new started-workouts count
     });
     expect(String(state?.deviceId).length).toBeGreaterThan(10);
     await createSqliteRepositories(driver, { seed: false, now: clock });

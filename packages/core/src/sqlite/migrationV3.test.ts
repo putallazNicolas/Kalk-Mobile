@@ -171,6 +171,7 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
         planSnapshot: null,
         planGroupsSnapshot: null, // v5
         accessoriesTracked: null, // v6
+        onlyInAccount: null, // v9
         planChangeDecision: null,
         deletedAt: null,
       });

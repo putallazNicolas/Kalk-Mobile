@@ -120,11 +120,16 @@ export async function startWorker(testEmails: string[]): Promise<RunningWorker> 
     },
     async stop() {
       child.kill('SIGTERM');
-      await Promise.race([
-        exited,
-        new Promise<void>((resolve) => globalThis.setTimeout(resolve, 10_000)),
-      ]);
-      child.kill('SIGKILL');
+      let force: ReturnType<typeof globalThis.setTimeout> | undefined;
+      const forced = new Promise<void>((resolve) => {
+        force = globalThis.setTimeout(() => {
+          child.kill('SIGKILL');
+          resolve();
+        }, 10_000);
+      });
+      await Promise.race([exited, forced]);
+      globalThis.clearTimeout(force);
+      await exited;
       child.stdout?.destroy();
       child.stderr?.destroy();
       await rm(persist, { recursive: true, force: true });

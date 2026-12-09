@@ -1,18 +1,25 @@
 /**
  * Test-only in-memory server speaking the V2 protocol (docs/V2-PLAN.md §3-§6): refresh-token
- * rotation, push (idempotent, last write wins by HLC string) and pull by serverSeq. Not exported
- * from the package.
+ * rotation, push (idempotent, last write wins by HLC string), pull by serverSeq, and the
+ * bootstrap of an empty phone (newest workouts complete, older ones as digests; digests computed
+ * with `digestFromSyncRows`, like the Worker) plus GET /sync/workouts/<id>. Not exported from the
+ * package.
  */
 import {
   ACCESS_TOKEN_TTL_MS,
+  BOOTSTRAP_FULL_WORKOUTS,
   REFRESH_TOKEN_TTL_MS,
   type AuthSession,
+  type SyncBootstrapResponse,
   type SyncChange,
   type SyncPulledChange,
   type SyncPushRequest,
   type SyncPushResponse,
   type SyncPullResponse,
+  type SyncWorkoutResponse,
+  type WorkoutDigest,
 } from '../contracts';
+import { digestFromSyncRows } from '../sync/digest';
 import type { FetchLike, SyncClock } from '../sync/engine';
 
 interface StoredRow extends SyncChange {
@@ -36,6 +43,25 @@ export interface FakeRequest {
 
 /** `cut-before`: the request never reaches the server. `cut-after`: it is processed, the answer is lost. */
 export type FakeCut = 'cut-before' | 'cut-after' | undefined;
+
+const queryOf = (path: string): Map<string, string> =>
+  new Map(
+    (path.split('?')[1] ?? '')
+      .split('&')
+      .filter((pair) => pair !== '')
+      .map((pair) => pair.split('=') as [string, string]),
+  );
+
+/** An opaque, URL-safe cursor (the real one is base64url). */
+const hex = (text: string): string =>
+  [...text].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+const unhex = (cursor: string): string =>
+  (cursor.match(/.{4}/g) ?? []).map((h) => String.fromCharCode(parseInt(h, 16))).join('');
+
+const isLive = (row: SyncChange): boolean =>
+  row.payload !== null && typeof row.payload.deletedAt !== 'string';
+
+const startedAtOf = (row: SyncChange): string => String(row.payload?.startedAt ?? '');
 
 export class FakeSyncServer {
   readonly users = new Map<string, User>();
@@ -124,14 +150,83 @@ export class FakeSyncServer {
     const user = this.users.get(session.userId) as User;
     if (request.path === '/sync/push') return reply(200, this.push(user, request.body));
     if (request.path.startsWith('/sync/pull')) {
-      const query = new Map(
-        (request.path.split('?')[1] ?? '')
-          .split('&')
-          .map((pair) => pair.split('=') as [string, string]),
-      );
+      const query = queryOf(request.path);
       return reply(200, this.pull(user, Number(query.get('since')), Number(query.get('limit'))));
     }
+    if (request.path.startsWith('/sync/bootstrap')) {
+      return reply(200, this.bootstrap(user, queryOf(request.path)));
+    }
+    const workout = /^\/sync\/workouts\/([^/?]+)/.exec(request.path);
+    if (workout) {
+      const found = this.workout(user, decodeURIComponent(workout[1] as string));
+      return found ? reply(200, found) : reply(404, { error: 'not_found' });
+    }
     return reply(404, { error: 'not_found' });
+  }
+
+  /** The workout's live rows, "workout" row included; null when it is missing or deleted. */
+  private workout(user: User, workoutId: string): SyncWorkoutResponse | null {
+    const rows = [...user.rows.values()]
+      .filter((r) => r.workoutId === workoutId && isLive(r))
+      .sort((a, b) => a.serverSeq - b.serverSeq);
+    if (!rows.some((r) => r.entity === 'workout')) return null;
+    return {
+      changes: rows as SyncPulledChange[],
+      serverTime: new Date(this.clock.nowMs()).toISOString(),
+    };
+  }
+
+  private bootstrap(user: User, query: Map<string, string>): SyncBootstrapResponse {
+    const limit = Number(query.get('limit'));
+    const raw = query.get('cursor');
+    let cursor: { since: number; after: number; full: string[] };
+    if (raw === undefined || raw === '') {
+      const since = user.seq;
+      const workouts = [...user.rows.values()]
+        .filter((r) => r.entity === 'workout' && isLive(r) && r.serverSeq <= since)
+        .sort((a, b) => startedAtOf(b).localeCompare(startedAtOf(a)) || (a.id < b.id ? 1 : -1));
+      const unfinished = workouts.filter((r) => r.payload?.finishedAt === undefined);
+      const full = [
+        ...new Set([...workouts.slice(0, BOOTSTRAP_FULL_WORKOUTS), ...unfinished].map((r) => r.id)),
+      ];
+      cursor = { since, after: 0, full };
+    } else {
+      cursor = JSON.parse(unhex(raw)) as typeof cursor;
+    }
+    const fullSet = new Set(cursor.full);
+    const eligible = [...user.rows.values()]
+      .filter(
+        (r) =>
+          isLive(r) &&
+          r.serverSeq <= cursor.since &&
+          r.serverSeq > cursor.after &&
+          (r.workoutId === undefined || r.entity === 'workout' || fullSet.has(r.workoutId)),
+      )
+      .sort((a, b) => a.serverSeq - b.serverSeq);
+    const page = eligible.slice(0, limit);
+    const older = page.filter((r) => r.entity === 'workout' && !fullSet.has(r.id));
+    const exercises = [...user.rows.values()].filter((r) => r.entity === 'exercise');
+    const digests: WorkoutDigest[] = [];
+    for (const row of older) {
+      const mine = [...user.rows.values()].filter((r) => r.workoutId === row.id);
+      const digest = digestFromSyncRows([...mine, ...exercises]);
+      if (digest) digests.push(digest);
+    }
+    const last = page[page.length - 1];
+    const hasMore = eligible.length > page.length;
+    return {
+      changes: page as SyncPulledChange[],
+      digests,
+      ...(hasMore && last
+        ? { cursor: hex(JSON.stringify({ ...cursor, after: last.serverSeq })) }
+        : {}),
+      hasMore,
+      since: cursor.since,
+      totalWorkouts: [...user.rows.values()].filter(
+        (r) => r.entity === 'workout' && isLive(r) && r.serverSeq <= cursor.since,
+      ).length,
+      serverTime: new Date(this.clock.nowMs()).toISOString(),
+    };
   }
 
   private push(user: User, raw: unknown): SyncPushResponse {

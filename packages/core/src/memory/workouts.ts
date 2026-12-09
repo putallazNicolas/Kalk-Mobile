@@ -32,6 +32,7 @@ import {
   withTodayNote,
   resolveGroups,
   sortAccessoryIds,
+  assertEditableWorkout,
 } from '../rules';
 import { newId } from '../utils';
 import { accessoryLinkKey, type MemoryContext } from './state';
@@ -119,7 +120,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
   const groupOps = createGroupOps<WorkoutExercise, WorkoutGroup>(
     {
       assertParent: async (workoutId) => {
-        getWorkout(workoutId);
+        assertEditableWorkout(getWorkout(workoutId));
       },
       getItem: async (id) => getWorkoutExercise(id),
       parentOfItem: (e) => e.workoutId,
@@ -256,7 +257,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     },
 
     async update(id, patch) {
-      const current = getWorkout(id);
+      const current = assertEditableWorkout(getWorkout(id));
       const next = applyPatch(
         current,
         patch.name === undefined ? patch : { ...patch, name: assertWorkoutName(patch.name) },
@@ -266,7 +267,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     },
 
     async discard(id) {
-      const workout = getWorkout(id);
+      const workout = assertEditableWorkout(getWorkout(id));
       if (workout.finishedAt !== undefined) {
         throw new ValidationError('only a workout in progress can be discarded (use softDelete)');
       }
@@ -282,7 +283,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     },
 
     async softDelete(id) {
-      const workout = getWorkout(id);
+      const workout = assertEditableWorkout(getWorkout(id));
       if (workout.finishedAt === undefined) {
         throw new ValidationError('a workout in progress cannot be deleted (use discard)');
       }
@@ -308,7 +309,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     },
 
     async addWorkoutExercises(workoutId, inputs, options) {
-      getWorkout(workoutId);
+      assertEditableWorkout(getWorkout(workoutId));
       assertExercisesExist(inputs);
       inputs.forEach(assertWorkoutExerciseInput);
       const existing = exercisesOf(workoutId);
@@ -346,7 +347,7 @@ export function createWorkoutRepo({ state, now }: MemoryContext): WorkoutRepo {
     },
 
     async reorderWorkoutExercises(workoutId, orderedIds) {
-      getWorkout(workoutId);
+      assertEditableWorkout(getWorkout(workoutId));
       assertSameIds(
         exercisesOf(workoutId).map((e) => e.id),
         orderedIds,

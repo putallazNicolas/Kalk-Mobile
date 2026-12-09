@@ -133,9 +133,16 @@ export const WORKOUTS: TableSpec<Workout> = {
     'deletedAt',
     'ownerId',
     'createdBy',
+    'onlyInAccount',
   ],
-  bools: ['accessoriesTracked'],
+  bools: ['accessoriesTracked', 'onlyInAccount'],
   json: ['planSnapshot', 'planGroupsSnapshot'],
+};
+/** What travels in a sync payload: the local `onlyInAccount` mark stays on the phone. */
+export const WORKOUTS_SYNC: TableSpec<Workout> = {
+  ...WORKOUTS,
+  cols: WORKOUTS.cols.filter((c) => c !== 'onlyInAccount'),
+  bools: ['accessoriesTracked'],
 };
 export const WORKOUT_EXERCISES: TableSpec<WorkoutExercise> = {
   table: 'workout_exercises',

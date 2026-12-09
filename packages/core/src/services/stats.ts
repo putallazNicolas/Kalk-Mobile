@@ -68,6 +68,14 @@ export function timedSetsOf(sets: WorkoutSet[], usesLoad: boolean): TimedSet[] {
   return result;
 }
 
+/** Digest `timedFront` entries as timed sets (`weightKg` is 0 unless the exercise `usesLoad`). */
+export function timedSetsOfFront(front: BestTimeSet[], usesLoad: boolean): TimedSet[] {
+  return front.map((b) => ({
+    durationSeconds: b.durationSeconds,
+    weightKg: usesLoad ? (b.weightKg ?? 0) : 0,
+  }));
+}
+
 /** Σ durationSeconds over completed timed sets. */
 export function timedSecondsOf(sets: WorkoutSet[]): number {
   return timedSetsOf(sets, false).reduce((sum, s) => sum + s.durationSeconds, 0);
@@ -135,8 +143,10 @@ export function timeRecordOf(
   current: WorkoutSet[],
   previous: WorkoutSet[],
   usesLoad: boolean,
+  /** V2: earlier timed sets known only from a digest (`timedFront` of workouts in the account). */
+  digestBefore: BestTimeSet[] = [],
 ): { record: BestTimeSet; previous: BestTimeSet } | undefined {
-  const before = timedSetsOf(previous, usesLoad);
+  const before = [...timedSetsOf(previous, usesLoad), ...timedSetsOfFront(digestBefore, usesLoad)];
   const previousBest = longestOf(before);
   if (!previousBest) return undefined;
   const records = timedSetsOf(current, usesLoad).filter(
