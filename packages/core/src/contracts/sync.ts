@@ -2,7 +2,8 @@
  * V2 contracts shared by the app and the API (apps/api): code login and sync (docs/V2-PLAN.md).
  * Owned by the orchestrator.
  */
-import type { ID, ISODateString } from './entities';
+import type { ID, ISODateString, WorkoutKind } from './entities';
+import type { BestSet, BestTimeSet } from './services';
 
 // ---------------------------------------------------------------------------
 // Auth (docs/V2-PLAN.md §3)
@@ -68,7 +69,12 @@ export interface AuthRefreshRequest {
  * codes alike (neutral).
  */
 export type ApiErrorCode =
-  'invalid_request' | 'invalid_code' | 'invalid_refresh' | 'unauthorized' | 'too_many_changes';
+  | 'invalid_request'
+  | 'invalid_code'
+  | 'invalid_refresh'
+  | 'unauthorized'
+  | 'too_many_changes'
+  | 'not_found';
 
 /** Login providers: only "email" now; "apple" joins later in V2 with no migration. */
 export type AuthProvider = 'email' | 'apple';
@@ -116,7 +122,21 @@ export interface SyncChange {
   /** Tombstone: set means deleted everywhere. Never a physical delete (except account deletion). */
   deletedAt: ISODateString | null;
   payload: Record<string, unknown> | null;
+  /**
+   * The workout the row belongs to: required on "workout" (its own id) and on
+   * WORKOUT_SCOPED_ENTITIES, absent on everything else. The server groups history by it (bootstrap,
+   * digests, GET /sync/workouts/<id>). A tombstone may omit it: the server keeps the one it has.
+   */
+  workoutId?: ID;
 }
+
+/** Rows that belong to one workout (its history). Everything else is "not history". */
+export const WORKOUT_SCOPED_ENTITIES = [
+  'workoutExercise',
+  'workoutGroup',
+  'workoutSet',
+  'workoutSetAccessory',
+] as const satisfies readonly SyncEntity[];
 
 export const SYNC_PUSH_MAX_CHANGES = 500;
 export const SYNC_PULL_MAX_LIMIT = 500;
@@ -165,10 +185,122 @@ export interface SyncPullResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Empty phone: download only the latest (docs/V2-PLAN.md §9, design/S11 A4, approved 6 Dec)
+// ---------------------------------------------------------------------------
+
+/** Newest workouts (by startedAt) that a bootstrap sends complete; older ones as digests. */
+export const BOOTSTRAP_FULL_WORKOUTS = 4;
+export const WORKOUT_DIGEST_VERSION = 1;
+
+/** Record-relevant bests of one exercise in one workout, from its completed sets. */
+export interface WorkoutDigestBests {
+  /** 0 when no completed set has weight and reps. */
+  maxWeightKg: number;
+  /** Epley; 0 when no completed set has weight and reps. */
+  maxE1rmKg: number;
+  /**
+   * Completed timed sets that no other completed timed set of this exercise in this workout
+   * dominates (G2-3a); [] when none. Enough to decide "time" records against this workout.
+   */
+  timedFront: BestTimeSet[];
+}
+
+export interface WorkoutDigestExercise {
+  workoutExerciseId: ID;
+  exerciseId: ID;
+  order: number;
+  totalSets: number;
+  completedSets: number;
+  /** Σ weightKg × reps over completed sets with both values (as WorkoutSummaryExercise). */
+  volumeKg: number;
+  /** Σ durationSeconds of completed sets. */
+  durationSecondsTotal: number;
+  skipped: boolean;
+  /** As WorkoutSummaryExercise.bestSet / bestTimeSet. */
+  bestSet?: BestSet;
+  bestTimeSet?: BestTimeSet;
+  bests: WorkoutDigestBests;
+  /**
+   * Only when the workout accessoriesTracked: bests per accessory combination of its completed
+   * sets (sorted ids; [] = "sin accesorios"), for AC-4b records.
+   */
+  byAccessories?: (WorkoutDigestBests & { accessoryIds: ID[] })[];
+  /** Today's note (WorkoutExercise.note), for "La última vez" and Progreso. */
+  note?: string;
+  /** "A1", "B2"… when grouped. */
+  groupLabel?: string;
+}
+
+/**
+ * "Resumen liviano" of a workout an empty phone keeps without its rows (Workout.onlyInAccount):
+ * enough for the history, Progreso (e1RM), records and "Anterior" offline. Computed only by
+ * `computeWorkoutDigest` in @gym/core (the same stats code the app uses); the API runs it when a
+ * workout's rows change and stores the result.
+ */
+export interface WorkoutDigest {
+  version: typeof WORKOUT_DIGEST_VERSION;
+  workoutId: ID;
+  kind: WorkoutKind;
+  name: string;
+  startedAt: ISODateString;
+  finishedAt?: ISODateString;
+  /** As WorkoutSummary.durationSeconds. */
+  durationSeconds: number;
+  completedSets: number;
+  totalSets: number;
+  volumeKg: number;
+  timedSecondsTotal: number;
+  /** Exercises with at least one completed set. */
+  exerciseCount: number;
+  accessoriesTracked: boolean;
+  /** In workout order. */
+  exercises: WorkoutDigestExercise[];
+}
+
+/**
+ * GET /sync/bootstrap?cursor=<opaque>&limit=<n ≤ SYNC_PULL_MAX_LIMIT>: an account's first download
+ * to a phone without its data (new phone, or after signing out, which empties the phone). Rows only
+ * up to `since`; whatever changes meanwhile comes with the incremental pull afterwards, complete.
+ */
+export interface SyncBootstrapResponse {
+  /**
+   * No tombstones. Every live not-history row; every row of the BOOTSTRAP_FULL_WORKOUTS newest
+   * workouts (and of any unfinished one); and only the "workout" row of each older workout.
+   */
+  changes: SyncPulledChange[];
+  /** Digests of the older workouts whose "workout" row is in this page. */
+  digests: WorkoutDigest[];
+  /** Pass back for the next page; undefined on the last page. */
+  cursor?: string;
+  hasMore: boolean;
+  /** users.seq when the bootstrap began (same on every page): the incremental pull starts here. */
+  since: number;
+  /** Live workouts in the account (for "N de M entrenos"). */
+  totalWorkouts: number;
+  serverTime: ISODateString;
+}
+
+/**
+ * GET /sync/workouts/<id>: every live row of one workout, its "workout" row included, to download
+ * an old workout complete. 404 `not_found` when missing, deleted or someone else's.
+ */
+export interface SyncWorkoutResponse {
+  changes: SyncPulledChange[];
+  serverTime: ISODateString;
+}
+
+/** SyncEngine.downloadWorkout: "offline" leaves the digest and the onlyInAccount mark as they are. */
+export type WorkoutDownloadResult =
+  'downloaded' | 'alreadyLocal' | 'offline' | 'notFound' | 'error';
+
+// ---------------------------------------------------------------------------
 // Client sync state (docs/V2-PLAN.md §8)
 // ---------------------------------------------------------------------------
 
-/** Workouts that can be finished without an account; then registration is asked (only online). */
+/**
+ * Workouts that can be STARTED without an account since V2 (design/S11 §2; V1.1 ones don't count).
+ * Starting the next one with signal asks for the account; offline it starts anyway.
+ */
 export const FREE_WORKOUTS_WITHOUT_ACCOUNT = 3;
 
 /** For the indicator the designer will draw (S11). */
@@ -182,10 +314,12 @@ export interface SyncSnapshot {
   pending: number;
   /** Logged in (an account id is stored on the phone, even with expired tokens). */
   hasAccount: boolean;
-  /** No account, ≥ FREE_WORKOUTS_WITHOUT_ACCOUNT finished workouts and online. Never true offline. */
+  /** No account, ≥ FREE_WORKOUTS_WITHOUT_ACCOUNT started workouts and online. Never true offline. */
   registroRequerido: boolean;
   /** First-login upload in progress (resumable). */
   firstUpload?: { sent: number; total: number };
+  /** Bootstrap download in progress (resumable): workouts received (complete or digest) of total. */
+  bootstrap?: { received: number; total: number };
   /** Last error, short and technical (for diagnostics, not shown as is). */
   lastError?: string;
 }
