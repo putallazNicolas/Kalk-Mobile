@@ -17,6 +17,7 @@ import {
   TRACKING_TYPES,
   WORKOUT_NAME_MAX_LENGTH,
   ValidationError,
+  WorkoutOnlyInAccountError,
   type Accessory,
   type Equipment,
   type Exercise,
@@ -558,4 +559,10 @@ export function patchPlannedExercise(
     // v7: planned notes are never stored again.
     { ...patch, repsMode: undefined, plannedSets: undefined, notes: undefined },
   );
+}
+
+/** V2: a workout only in the account (digest, no rows) cannot be edited, deleted or finished. */
+export function assertEditableWorkout<T extends { id: ID; onlyInAccount?: boolean }>(workout: T): T {
+  if (workout.onlyInAccount === true) throw new WorkoutOnlyInAccountError([workout.id]);
+  return workout;
 }
