@@ -336,11 +336,11 @@ describe('no-account margin', () => {
     const { clock, server } = setup();
     const a = await phone(server, clock);
     await a.engine.refresh();
-    for (let i = 0; i < FREE_WORKOUTS_WITHOUT_ACCOUNT - 1; i++) a.engine.onWorkoutFinished();
+    for (let i = 0; i < FREE_WORKOUTS_WITHOUT_ACCOUNT - 1; i++) a.engine.onWorkoutStarted();
     await settle();
     expect(a.engine.getSnapshot().registroRequerido).toBe(false);
     a.network.set(false);
-    a.engine.onWorkoutFinished();
+    a.engine.onWorkoutStarted();
     await settle();
     expect((await a.store.getState()).workoutsWithoutAccount).toBe(FREE_WORKOUTS_WITHOUT_ACCOUNT);
     expect(a.engine.getSnapshot().registroRequerido).toBe(false); // offline: never
@@ -359,7 +359,7 @@ describe('no-account margin', () => {
     const a = await phone(server, clock);
     await a.engine.login(server.createSession('a@x.com'));
     await a.repos.routines.create({ name: 'R' });
-    a.engine.onWorkoutFinished();
+    a.engine.onWorkoutStarted();
     await settle();
     expect((await a.store.getState()).workoutsWithoutAccount).toBe(0);
     expect(a.engine.getSnapshot().pending).toBe(0);
@@ -382,7 +382,7 @@ describe('logout', () => {
     expect(forced).toEqual({ loggedOut: true, pending: 2 });
     expect(a.tokens.session).toBeNull();
     expect(a.engine.getSnapshot().hasAccount).toBe(false);
-    expect(await routineNames(a)).toEqual(['Sin subir']); // local data stays
+    expect(await routineNames(a)).toEqual([]); // the phone is a fresh install again
   });
 
   it('logs out cleanly with nothing pending and a later login starts from the new account', async () => {

@@ -169,8 +169,8 @@ describe('sync engine against the real Worker', () => {
     expect(w.requests).toContain('/auth/refresh');
     expect(a.tokens.session?.refreshToken).not.toBe(session.refreshToken);
 
-    // logout with nothing pending, and the local data stays
+    // logout with nothing pending wipes the phone (the data is in the account)
     expect(await a.engine.logout()).toEqual({ loggedOut: true, pending: 0 });
-    expect(await names(a)).toEqual(['Después']);
+    expect(await names(a)).toEqual([]);
   });
 });

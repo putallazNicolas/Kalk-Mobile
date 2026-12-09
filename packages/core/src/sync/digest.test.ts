@@ -412,7 +412,6 @@ describe('readPending: workoutId and local-only fields', () => {
 
   it('never sends onlyInAccount', async () => {
     const ctx = await setup();
-    await ctx.driver.run('ALTER TABLE workouts ADD COLUMN "onlyInAccount" INTEGER');
     await ctx.driver.run('UPDATE workouts SET "onlyInAccount" = 1 WHERE "id" = ?', [ctx.ids.w1]);
     const store = createSyncStore(ctx.driver);
     const changes = await store.readPending(5000);

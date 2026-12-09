@@ -4,11 +4,14 @@ import {
   SYNC_PUSH_MAX_CHANGES,
   type AuthRefreshRequest,
   type AuthSession,
+  type SyncBootstrapResponse,
   type SyncPullResponse,
   type SyncPushRequest,
   type SyncPushResponse,
   type SyncSnapshot,
   type SyncStatus,
+  type SyncWorkoutResponse,
+  type WorkoutDownloadResult,
 } from '../contracts';
 import type { SyncStore } from '../sqlite/syncStore';
 
@@ -33,6 +36,10 @@ export type SyncEngineStore = Pick<
   | 'markSent'
   | 'applyRemote'
   | 'assignAccount'
+  | 'applyBootstrap'
+  | 'applyWorkoutDownload'
+  | 'workoutLocalState'
+  | 'wipeLocalData'
 >;
 
 /** The minimal slice of `fetch` the engine uses (React Native's global `fetch` fits). */
@@ -159,7 +166,7 @@ export class SyncEngine {
   private serverTimeMs: number | undefined;
   private firstUpload: { sent: number; total: number } | undefined;
   private refreshing: Promise<AuthSession> | null = null;
-  /** Serializes the counter updates (read-modify-write) of `onWorkoutFinished`. */
+  /** Serializes the counter updates (read-modify-write) of `onWorkoutStarted`. */
   private counterChain: Promise<unknown> = Promise.resolve();
 
   constructor(options: SyncEngineOptions) {
@@ -203,6 +210,9 @@ export class SyncEngine {
       registroRequerido:
         !hasAccount && state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT && this.online,
       ...(state.lastBackupAt === undefined ? {} : { lastBackupAt: state.lastBackupAt }),
+      ...(state.bootstrap === undefined
+        ? {}
+        : { bootstrap: { received: state.bootstrap.received, total: state.bootstrap.total } }),
       ...(this.firstUpload === undefined ? {} : { firstUpload: { ...this.firstUpload } }),
       ...(this.lastError === undefined ? {} : { lastError: this.lastError }),
     };
@@ -259,8 +269,11 @@ export class SyncEngine {
     this.requestSync();
   }
 
-  /** Call after a workout is finished: counts it while there is no account, then syncs. */
-  onWorkoutFinished(): void {
+  /**
+   * Call when a workout is STARTED (V2 counts starts, not finishes): counts it while there is no
+   * account, then syncs.
+   */
+  onWorkoutStarted(): void {
     this.counterChain = this.counterChain
       .then(async () => {
         const state = await this.store.getState();
@@ -329,19 +342,49 @@ export class SyncEngine {
 
   /**
    * Ends the session. With changes still pending and no `force`, nothing happens and the pending
-   * count comes back so the app can warn. Local data always stays.
+   * count comes back so the app can warn. Otherwise the phone goes back to a fresh install (the
+   * account's data is in the account): tokens, rows, outbox, digests and sync state are wiped and
+   * the catalog seed comes back. A phone without an account is never wiped (nothing to log out of).
    */
   async logout(options: { force?: boolean } = {}): Promise<LogoutResult> {
+    const state = await this.store.getState();
     const pending = await this.store.pendingCount();
-    if (pending > 0 && !options.force) return { loggedOut: false, pending };
+    if (state.accountId === '' || (pending > 0 && !options.force)) {
+      return { loggedOut: false, pending };
+    }
     await this.tokens.clear();
-    // No account any more: the next login starts from the beginning of the new account.
-    await this.store.updateState({ accountId: '', since: 0 });
+    if (this.retryHandle !== undefined) {
+      this.clock.clearTimeout(this.retryHandle);
+      this.retryHandle = undefined;
+    }
+    // A run in flight cannot reach the server any more; let it end before the wipe.
+    await this.running?.catch(() => undefined);
+    await this.store.wipeLocalData();
     this.lastError = undefined;
     this.failures = 0;
     this.firstUpload = undefined;
     await this.refresh();
     return { loggedOut: true, pending };
+  }
+
+  /**
+   * Brings one workout that is only in the account complete (every row), so it can be opened and
+   * edited. "offline" when there is no signal: the digest and the mark stay as they are.
+   */
+  async downloadWorkout(workoutId: string): Promise<WorkoutDownloadResult> {
+    try {
+      if ((await this.store.workoutLocalState(workoutId)) === 'complete') return 'alreadyLocal';
+      if ((await this.store.getState()).accountId === '') return 'error';
+      if (!(await this.network.isOnline())) return 'offline';
+      return await this.fetchWorkout(workoutId);
+    } catch (error) {
+      if (error instanceof SyncNetworkError) {
+        this.reachable = false;
+        return 'offline';
+      }
+      if (error instanceof SyncHttpError && error.status === 404) return 'notFound';
+      return 'error';
+    }
   }
 
   // -- internals ---------------------------------------------------------------
@@ -376,8 +419,9 @@ export class SyncEngine {
       }
       this.online = true;
       await this.refresh();
-      // A new account (or phone) starts by pulling what is already there.
-      if (state.since === 0) await this.pull();
+      // A new account (or an empty phone) starts with the bootstrap (newest workouts complete,
+      // older ones as digests); an interrupted one resumes from its stored cursor.
+      if (state.since === 0 || state.bootstrap !== undefined) await this.bootstrap();
       await this.push();
       await this.pull();
       const pending = await this.store.pendingCount();
@@ -447,10 +491,46 @@ export class SyncEngine {
         `/sync/pull?since=${since}&limit=${this.pullLimit}`,
       );
       this.noteServerTime(response.serverTime);
-      await this.store.applyRemote(response.changes);
+      const result = await this.store.applyRemote(response.changes);
+      // A workout that was only in the account has news: it comes complete right away, before the
+      // cursor moves (a failure repeats this page).
+      for (const workoutId of result.touchedOnlyInAccount) {
+        try {
+          await this.fetchWorkout(workoutId);
+        } catch (error) {
+          if (!(error instanceof SyncHttpError && error.status === 404)) throw error;
+        }
+      }
       await this.store.updateState({ since: response.nextSince });
       if (!response.hasMore) return;
     }
+  }
+
+  private async bootstrap(): Promise<void> {
+    for (;;) {
+      const { bootstrap } = await this.store.getState();
+      const cursor = bootstrap?.cursor;
+      const page = await this.request<SyncBootstrapResponse>(
+        'GET',
+        `/sync/bootstrap?limit=${this.pullLimit}${
+          cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`
+        }`,
+      );
+      this.noteServerTime(page.serverTime);
+      await this.store.applyBootstrap(page);
+      await this.refresh();
+      if (!page.hasMore) return;
+    }
+  }
+
+  private async fetchWorkout(workoutId: string): Promise<WorkoutDownloadResult> {
+    const response = await this.request<SyncWorkoutResponse>(
+      'GET',
+      `/sync/workouts/${encodeURIComponent(workoutId)}`,
+    );
+    this.noteServerTime(response.serverTime);
+    await this.store.applyWorkoutDownload(workoutId, response.changes);
+    return 'downloaded';
   }
 
   private noteServerTime(serverTime: string): void {
