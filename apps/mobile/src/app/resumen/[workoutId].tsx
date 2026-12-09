@@ -24,6 +24,7 @@ import {
   Text,
   TextField,
 } from '../../components';
+import { GuestSavedBox } from '../../components/account/GuestSavedBox';
 import { GroupBadge } from '../../components/GroupBadge';
 import { ResultNote } from '../../components/ResultNote';
 import { PlanChangesCard } from '../../components/summary/PlanChangesCard';
@@ -43,6 +44,8 @@ import {
   kgToUnit,
 } from '../../lib/format';
 import { formatSet } from '../../lib/formatSet';
+import { guestRemaining, marginNotice } from '../../lib/sync/margin';
+import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, motion, radii, space, stroke } from '../../theme';
 
@@ -317,12 +320,13 @@ function PrTag() {
 }
 
 export default function SummaryScreen() {
-  const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
+  const { workoutId, fresh } = useLocalSearchParams<{ workoutId: string; fresh?: string }>();
   const repos = useRepositories();
   const services = useServices();
   const router = useRouter();
   const settings = useSettings();
   const accessories = useAccessoryNames();
+  const sync = useSyncSnapshot();
   const { data, loading, error, reload } = useAsync(async (): Promise<SummaryData> => {
     const [summary, detail, plan] = await Promise.all([
       services.getWorkoutSummary(workoutId),
@@ -465,6 +469,13 @@ export default function SummaryScreen() {
             </Stat>
           ) : null}
         </View>
+
+        {fresh === '1' && marginNotice(sync) ? (
+          <GuestSavedBox
+            remaining={guestRemaining(sync)}
+            onCreateAccount={() => router.push('/cuenta/bienvenida')}
+          />
+        ) : null}
 
         {rows.length > 0 ? (
           <View style={styles.records} accessibilityLabel="Récords nuevos">

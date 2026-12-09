@@ -6,6 +6,7 @@ import {
   type WorkoutListItem,
 } from '@gym/core';
 import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -20,6 +21,7 @@ import {
 } from '../../components';
 // Not in the barrel: it pulls in gesture-handler, which the screens that do not swipe never load.
 import { SwipeHint } from '../../components/SwipeHint';
+import { GuestAllowance } from '../../components/account/GuestAllowance';
 import { SwipeToDelete, deleteAccessibility } from '../../components/SwipeToDelete';
 import { FreeWorkoutRow } from '../../components/home/FreeWorkoutRow';
 import { HomeEmpty } from '../../components/home/HomeEmpty';
@@ -49,6 +51,9 @@ import { formatSet } from '../../lib/formatSet';
 import { deleteFinishedWorkout } from '../../lib/deleteWorkout';
 import { useHistoryVersion } from '../../lib/historyVersion';
 import { RECENT_PR_DAYS, inProgressLine, lastWorkoutLine } from '../../lib/hoyHeadline';
+import { guestRemaining, marginNotice, shouldShowSignalGate } from '../../lib/sync/margin';
+import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
+import { useStartWorkout } from '../../lib/sync/useStartWorkout';
 import { useNow } from '../../lib/useNow';
 import { colors, radii, space, stroke } from '../../theme';
 
@@ -135,6 +140,9 @@ export default function HoyScreen() {
   const services = useServices();
   const router = useRouter();
   const settings = useSettings();
+  const startWorkout = useStartWorkout();
+  const sync = useSyncSnapshot();
+  const margin = marginNotice(sync);
   const swipeHint = useHint('swipeWorkout');
   // A delete or an undo (also from the Resumen) changes the history under this screen.
   const historyVersion = useHistoryVersion();
@@ -180,20 +188,41 @@ export default function HoyScreen() {
 
   /** "Entreno libre" (design/F1 2A/2B): an empty workout, exercises are added on the fly. */
   async function startFree() {
-    const workout = await attempt(() => services.startFreeWorkout());
+    const started = await startWorkout(() => attempt(() => services.startFreeWorkout()));
     // `addFirst`: Entrenando opens the QuickAddSheet right away (design/G1-3).
-    if (workout)
+    if (started)
       router.push({
         pathname: '/entrenando/[workoutId]',
-        params: { workoutId: workout.id, addFirst: '1' },
+        params: {
+          workoutId: started.workout.id,
+          addFirst: '1',
+          ...(started.offlineNotice ? { offlineNotice: '1' } : {}),
+        },
       });
   }
 
   async function start(dayId: string) {
-    const workout = await attempt(() => services.startWorkoutFromDay(dayId));
-    if (workout)
-      router.push({ pathname: '/entrenando/[workoutId]', params: { workoutId: workout.id } });
+    const started = await startWorkout(() => attempt(() => services.startWorkoutFromDay(dayId)));
+    if (started)
+      router.push({
+        pathname: '/entrenando/[workoutId]',
+        params: {
+          workoutId: started.workout.id,
+          ...(started.offlineNotice ? { offlineNotice: '1' } : {}),
+        },
+      });
   }
+
+  // "Volvió la señal" (design/A7 phone 5): a workout was started offline over the allowance, and
+  // now there is signal. Once per opening; a workout in progress is never interrupted.
+  const askedAgain = useRef(false);
+  const signalGate = shouldShowSignalGate(sync);
+  const hasInProgress = data?.inProgress != null;
+  useEffect(() => {
+    if (!signalGate || data === undefined || hasInProgress || askedAgain.current) return;
+    askedAgain.current = true;
+    router.push({ pathname: '/cuenta/pedido', params: { variant: 'senal' } });
+  }, [signalGate, data, hasInProgress, router]);
 
   // First use: no routines and nothing trained. With free workouts in the history, Hoy shows them.
   const isEmpty =
@@ -289,6 +318,12 @@ export default function HoyScreen() {
 
     body = (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {margin ? (
+          <GuestAllowance
+            remaining={guestRemaining(sync)}
+            onPress={() => router.push('/cuenta/bienvenida')}
+          />
+        ) : null}
         {inProgress ? (
           <Banner
             title="Continuar entrenamiento"

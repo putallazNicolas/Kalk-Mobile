@@ -12,18 +12,26 @@ import {
 import { useRepositories, useServices } from '../data/DataProvider';
 import { useAsync } from '../data/useAsync';
 import { attempt } from '../lib/errors';
+import { useStartWorkout } from '../lib/sync/useStartWorkout';
 import { space } from '../theme';
 
 export default function PickDayScreen() {
   const repos = useRepositories();
   const services = useServices();
   const router = useRouter();
+  const startWorkout = useStartWorkout();
   const { data, loading, error, reload } = useAsync(() => repos.routines.getActive());
 
   async function start(dayId: string) {
-    const workout = await attempt(() => services.startWorkoutFromDay(dayId));
-    if (workout)
-      router.replace({ pathname: '/entrenando/[workoutId]', params: { workoutId: workout.id } });
+    const started = await startWorkout(() => attempt(() => services.startWorkoutFromDay(dayId)));
+    if (started)
+      router.replace({
+        pathname: '/entrenando/[workoutId]',
+        params: {
+          workoutId: started.workout.id,
+          ...(started.offlineNotice ? { offlineNotice: '1' } : {}),
+        },
+      });
   }
 
   let body;
