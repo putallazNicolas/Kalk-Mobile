@@ -164,6 +164,17 @@ const ICONS = {
       <Path d="M4 4l16 16" />
     </>
   ),
+  /** Plain cloud: a workout that is only in the account (design/A4 phone 4, S11). */
+  cloud: <Path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18z" />,
+  /** Cloud with an up arrow: "Pasando tus datos" (design/A4). */
+  cloudUp: (
+    <>
+      <Path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18z" />
+      <Path d="M12 15.5v-5M9.8 12.6 12 10.4l2.2 2.2" />
+    </>
+  ),
+  /** Arrow into a tray: "Bajando tu cuenta" (design/A4 phone 3). */
+  trayDown: <Path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   /** Triangle with an exclamation mark: inline error of the account flow (design/A2, A3). */
   alert: (
     <>

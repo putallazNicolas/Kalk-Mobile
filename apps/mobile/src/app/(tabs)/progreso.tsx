@@ -52,7 +52,11 @@ import {
 } from '../../lib/progress';
 import { NoteComposer } from '../../components/NoteComposer';
 import { PinnedNote } from '../../components/PinnedNote';
+import { PREVIEW_CLOUD } from '../../lib/account/previewParams';
+import { AuthNotice } from '../../components/account/AuthNotice';
 import { formatSet } from '../../lib/formatSet';
+import { useIsOnline } from '../../lib/sync/useIsOnline';
+import { OFFLINE_WORKOUT_TEXT } from '../../lib/sync/useWorkoutDownload';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, hit, radii, space, stroke } from '../../theme';
 
@@ -64,6 +68,7 @@ export default function ProgresoScreen() {
   const repos = useRepositories();
   const services = useServices();
   const router = useRouter();
+  const online = useIsOnline();
   const { unit, accessoriesEnabled } = useSettings();
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   const [pickedRange, setPickedRange] = useState<RangeKey | undefined>(undefined);
@@ -319,6 +324,12 @@ export default function ProgresoScreen() {
               </Text>
             </View>
             <HistoryList rows={timeHistoryRows(visibleTime, data.dayNames, unit, selected?.name)} />
+            {!online &&
+            visibleTime.some(
+              (e, i) => e.point.fromDigest || (PREVIEW_CLOUD && i < visibleTime.length - 2),
+            ) ? (
+              <AuthNotice text={OFFLINE_WORKOUT_TEXT} />
+            ) : null}
           </>
         ) : null}
         {!isTime && visible.length > 0 ? (
@@ -330,6 +341,12 @@ export default function ProgresoScreen() {
               </Text>
             </View>
             <HistoryList rows={historyRows(visible, data.dayNames, unit, selected?.name)} />
+            {!online &&
+            visible.some(
+              (e, i) => e.point.fromDigest || (PREVIEW_CLOUD && i < visible.length - 2),
+            ) ? (
+              <AuthNotice text={OFFLINE_WORKOUT_TEXT} />
+            ) : null}
           </>
         ) : null}
       </ScrollView>
@@ -424,15 +441,16 @@ function timeHistoryRows(
   unit: 'kg' | 'lb',
   exerciseName?: string,
 ): HistoryRow[] {
-  return [...entries].reverse().map((e) => {
+  return [...entries].reverse().map((e, index) => {
     const day = dayNames.get(e.point.workoutId);
     const sets = `${e.point.sets.length} ${e.point.sets.length === 1 ? 'serie' : 'series'}`;
     return {
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
-      detail: day ? `${day} · ${sets}` : sets,
+      detail: e.point.fromDigest ? (day ?? '') : day ? `${day} · ${sets}` : sets,
       note: e.point.note,
       exerciseName,
+      cloud: e.point.fromDigest === true || (PREVIEW_CLOUD && index >= 2),
       bestSet: formatTimeSet(e.best, unit),
       tag: e.pr ? 'PR' : undefined,
     };
@@ -445,15 +463,16 @@ function historyRows(
   unit: 'kg' | 'lb',
   exerciseName?: string,
 ): HistoryRow[] {
-  return [...entries].reverse().map((e) => {
+  return [...entries].reverse().map((e, index) => {
     const day = dayNames.get(e.point.workoutId);
     const sets = `${e.point.sets.length} ${e.point.sets.length === 1 ? 'serie' : 'series'}`;
     return {
       key: e.point.workoutId,
       date: formatWeekdayDayMonth(e.point.date),
-      detail: day ? `${day} · ${sets}` : sets,
+      detail: e.point.fromDigest ? (day ?? '') : day ? `${day} · ${sets}` : sets,
       note: e.point.note,
       exerciseName,
+      cloud: e.point.fromDigest === true || (PREVIEW_CLOUD && index >= 2),
       bestSet: formatSet(e.bestSet, unit),
       e1rm: formatNumber(kgToUnit(e.point.bestE1rmKg, unit)),
       tag: e.prE1rm ? 'PR' : e.prWeight ? 'PR PESO' : undefined,

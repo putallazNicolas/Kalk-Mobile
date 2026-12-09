@@ -26,6 +26,8 @@ export type SyncEngineLike = Pick<
   | 'syncNow'
   | 'setPendingAccountGate'
   | 'markWelcomeSeen'
+  | 'acknowledgeMerged'
+  | 'downloadWorkout'
 >;
 
 interface SyncContextValue {
@@ -59,6 +61,8 @@ export const idleSyncEngine: SyncEngineLike = {
   syncNow: async () => undefined,
   setPendingAccountGate: async () => undefined,
   markWelcomeSeen: async () => undefined,
+  acknowledgeMerged: async () => undefined,
+  downloadWorkout: async () => 'alreadyLocal',
 };
 
 const SyncContext = createContext<SyncContextValue>({

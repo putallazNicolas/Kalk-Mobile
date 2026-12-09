@@ -24,6 +24,7 @@ import {
   Text,
   TextField,
 } from '../../components';
+import { AuthNotice } from '../../components/account/AuthNotice';
 import { GuestSavedBox } from '../../components/account/GuestSavedBox';
 import { GroupBadge } from '../../components/GroupBadge';
 import { ResultNote } from '../../components/ResultNote';
@@ -44,8 +45,16 @@ import {
   kgToUnit,
 } from '../../lib/format';
 import { formatSet } from '../../lib/formatSet';
+import { PREVIEW_CLOUD, PREVIEW_CLOUD_STATE } from '../../lib/account/previewParams';
 import { guestRemaining, marginNotice } from '../../lib/sync/margin';
 import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
+import { useIsOnline } from '../../lib/sync/useIsOnline';
+import {
+  ERROR_WORKOUT_TEXT,
+  NOT_FOUND_WORKOUT_TEXT,
+  OFFLINE_WORKOUT_TEXT,
+  useWorkoutDownload,
+} from '../../lib/sync/useWorkoutDownload';
 import { formatTimeSet } from '../../lib/timeFormat';
 import { colors, motion, radii, space, stroke } from '../../theme';
 
@@ -331,19 +340,32 @@ export default function SummaryScreen() {
     const [summary, detail, plan] = await Promise.all([
       services.getWorkoutSummary(workoutId),
       repos.workouts.getById(workoutId),
-      services.getPlanChanges(workoutId),
+      // A workout that is only in the account has no plan to compare (and no rows).
+      services.getPlanChanges(workoutId).catch((): PlanChanges => ({ status: 'none', items: [] })),
     ]);
     return { ...summary, heaviest: heaviestSets(detail), plan, detail };
   }, [workoutId]);
+  // Opening an old workout that is only in the account (the cloud in the history and in Progreso):
+  // with signal it comes down complete; without, the digest view and a notice.
+  const online = useIsOnline();
+  const onlyInAccount =
+    data?.workout.onlyInAccount === true || (PREVIEW_CLOUD && data !== undefined);
+  const realDownload = useWorkoutDownload(workoutId, onlyInAccount, online, reload);
+  const download = PREVIEW_CLOUD_STATE
+    ? { ...realDownload, state: PREVIEW_CLOUD_STATE }
+    : realDownload;
+  const locked = onlyInAccount && download.state !== 'ready';
   const [notes, setNotes] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [planDecision, setPlanDecision] = useState<PlanChangeDecision | undefined>(undefined);
   const [deciding, setDeciding] = useState(false);
 
-  if (loading && !data)
+  if ((loading && !data) || download.state === 'downloading')
     return (
       <ScreenContainer edges={['bottom', 'left', 'right']}>
-        <LoadingState />
+        <LoadingState
+          message={download.state === 'downloading' ? 'Bajando el entreno…' : undefined}
+        />
       </ScreenContainer>
     );
   if (error || !data)
@@ -439,6 +461,16 @@ export default function SummaryScreen() {
           </Text>
         </View>
 
+        {download.state === 'offline' ? <AuthNotice text={OFFLINE_WORKOUT_TEXT} /> : null}
+        {download.state === 'notFound' ? <AuthNotice text={NOT_FOUND_WORKOUT_TEXT} /> : null}
+        {download.state === 'error' ? (
+          <AuthNotice
+            text={ERROR_WORKOUT_TEXT}
+            actionLabel="Reintentar"
+            onAction={download.retry}
+          />
+        ) : null}
+
         <View style={styles.grid}>
           <Stat label="Duración" index={0}>
             <DurationValue seconds={data.durationSeconds} />
@@ -507,13 +539,15 @@ export default function SummaryScreen() {
           </View>
         ) : null}
 
-        <PlanChangesCard
-          changes={data.plan}
-          decision={planDecision}
-          busy={deciding}
-          onApply={() => void decidePlan('applied')}
-          onKeep={() => void decidePlan('kept')}
-        />
+        {locked ? null : (
+          <PlanChangesCard
+            changes={data.plan}
+            decision={planDecision}
+            busy={deciding}
+            onApply={() => void decidePlan('applied')}
+            onKeep={() => void decidePlan('kept')}
+          />
+        )}
 
         <View style={styles.best}>
           <Text variant="label" style={styles.sectionLabel}>
@@ -601,23 +635,40 @@ export default function SummaryScreen() {
           unit={unit}
         />
 
-        <View style={styles.notes}>
-          <TextField
-            label="Notas"
-            value={noteValue}
-            onChangeText={setNotes}
-            placeholder="¿Cómo te sentiste? Técnica, molestias, sueño…"
-            multiline
-            style={styles.notesInput}
-          />
-        </View>
-        <Button title="Guardar y volver" size="lg" loading={saving} onPress={saveAndExit} />
-        <Button
-          title="Eliminar entrenamiento"
-          variant="dangerGhost"
-          icon="trash"
-          onPress={removeWorkout}
-        />
+        {locked ? (
+          data.workout.notes ? (
+            <View style={styles.best}>
+              <Text variant="label" style={styles.sectionLabel}>
+                Notas
+              </Text>
+              <Text variant="bodyS">{data.workout.notes}</Text>
+            </View>
+          ) : null
+        ) : (
+          <View style={styles.notes}>
+            <TextField
+              label="Notas"
+              value={noteValue}
+              onChangeText={setNotes}
+              placeholder="¿Cómo te sentiste? Técnica, molestias, sueño…"
+              multiline
+              style={styles.notesInput}
+            />
+          </View>
+        )}
+        {locked ? (
+          <Button title="Volver" size="lg" variant="secondary" onPress={() => router.back()} />
+        ) : (
+          <>
+            <Button title="Guardar y volver" size="lg" loading={saving} onPress={saveAndExit} />
+            <Button
+              title="Eliminar entrenamiento"
+              variant="dangerGhost"
+              icon="trash"
+              onPress={removeWorkout}
+            />
+          </>
+        )}
       </ScrollView>
     </ScreenContainer>
   );

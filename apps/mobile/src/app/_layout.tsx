@@ -221,6 +221,10 @@ function App({ data }: { data: AppData }) {
             <Stack.Screen name="cuenta/email" options={{ title: 'Email', headerShown: false }} />
             <Stack.Screen name="cuenta/codigo" options={{ title: 'Código', headerShown: false }} />
             <Stack.Screen
+              name="cuenta/datos"
+              options={{ title: 'Tus datos', headerShown: false, gestureEnabled: false }}
+            />
+            <Stack.Screen
               name="cuenta/pedido"
               options={{ title: 'Crear cuenta', headerShown: false, gestureEnabled: false }}
             />

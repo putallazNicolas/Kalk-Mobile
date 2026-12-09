@@ -135,6 +135,14 @@ export const type = {
   authNoteBold: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 19.6 },
   /** "Reintentar" inside a notice, 14 ExtraBold. */
   authNoteAction: { fontFamily: fonts.bodyHeavy, fontSize: 14, lineHeight: 17 },
+  /** The big count of A4 ("88"), Barlow Condensed 64 ExtraBold. */
+  transferNum: { fontFamily: fonts.display, fontSize: 64, lineHeight: 57.6, ...tnum },
+  /** "de 142 entrenos" next to it, 24 Bold. */
+  transferOf: { fontFamily: fonts.displayBold, fontSize: 24, lineHeight: 28, ...tnum },
+  /** "88 de 142" at the end of a row of A4, 18 Bold. */
+  transferValue: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 22, ...tnum },
+  /** Row label of A4, 15 SemiBold. */
+  authRowTitleSemi: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20 },
   /** Title of the AccountGate (design/A7), 46. */
   gateTitle: { fontFamily: fonts.display, fontSize: 46, lineHeight: 43.7, ...upper },
   /** The "2" in "te quedan 2 de 3 entrenos" (design/A7), Barlow Condensed 17 Bold. */

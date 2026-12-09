@@ -23,10 +23,18 @@ export const PREVIEW_ANDROID: boolean =
   new URLSearchParams(window.location.search).get('android') === '1';
 
 /**
- * Web preview only: fakes the sync snapshot to draw the margin of design/A7 without a database or a
+ * Web preview only: fakes the sync snapshot to draw design/A7 and A4 without a database or a
  * server. `?guest=N` is the number of workouts started without an account (it turns the override
- * on), `&offline=1` no signal, `&pending=1` the 4th was started offline, `&account=1` with an account.
+ * on), `&offline=1` no signal, `&pending=1` the 4th was started offline, `&account=1` with an
+ * account. A4: `&upload=88/142` (sent/total), `&download=3/142` (received/total) and
+ * `&merged=12/142` (phone/account) imply an account; `&cloud=1` marks the older workouts as only
+ * in the account.
  */
+function pair(raw: string | null): [number, number] | null {
+  const match = raw === null ? null : /^(\d+)\/(\d+)$/.exec(raw);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
 function readSync(): Partial<SyncSnapshot> | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
@@ -50,13 +58,30 @@ function readSync(): Partial<SyncSnapshot> | null {
   const used = raw === null ? NaN : Number(raw);
   if (!Number.isInteger(used) || used < 0) return null;
   const offline = params.get('offline') === '1';
-  const hasAccount = params.get('account') === '1';
+  const upload = pair(params.get('upload'));
+  const download = pair(params.get('download'));
+  const merged = pair(params.get('merged'));
+  const hasAccount = params.get('account') === '1' || !!(upload || download || merged);
   return {
     guestWorkoutsUsed: used,
     hasAccount,
     registroRequerido: !hasAccount && !offline && used >= FREE_WORKOUTS_WITHOUT_ACCOUNT,
     status: offline ? 'sinSeñal' : 'todoSubido',
     ...(params.get('pending') === '1' ? { pendingAccountGate: true } : {}),
+    ...(upload ? { firstUpload: { sent: upload[0], total: upload[1] } } : {}),
+    ...(download ? { bootstrap: { received: download[0], total: download[1] } } : {}),
+    ...(merged ? { merged: { phoneWorkouts: merged[0], accountWorkouts: merged[1] } } : {}),
   };
 }
 export const PREVIEW_SYNC: Partial<SyncSnapshot> | null = readSync();
+
+const cloudParam: string | null =
+  typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('cloud') : null;
+
+/** Web preview only: `?cloud=1` draws the history and Progreso rows older than the 2 newest with the cloud. */
+export const PREVIEW_CLOUD: boolean =
+  cloudParam === '1' || cloudParam === 'downloading' || cloudParam === 'error';
+
+/** Web preview only: `?cloud=downloading|error` freezes the old workout on that download state. */
+export const PREVIEW_CLOUD_STATE: 'downloading' | 'error' | undefined =
+  cloudParam === 'downloading' || cloudParam === 'error' ? cloudParam : undefined;
