@@ -60,7 +60,9 @@ export interface SyncStore {
    * The oldest `limit` pending rows as changes: the row's fields as `payload`, or a tombstone
    * (`payload: null`, `deletedAt` = when it was deleted) when the row is gone. Stamps unstamped
    * rows with the next HLC (`serverTimeMs` = the last `serverTime` seen, to correct a slow clock)
-   * and keeps the stamp, so reading again returns the same changes. Owner fields still
+   * and keeps the stamp, so reading again returns the same changes. `workoutId` is filled on
+   * "workout" and on WORKOUT_SCOPED_ENTITIES (a tombstone whose parent is gone omits it); a local
+   * `onlyInAccount` mark never travels. Owner fields still
    * "local-user" are sent as the account id once there is one.
    */
   readPending(limit: number, serverTimeMs?: number): Promise<SyncChange[]>;
@@ -174,6 +176,36 @@ export function createSyncStore(db: SqlDriver): SyncStore {
     return seen?.hlc ?? null;
   };
 
+  /**
+   * The workout a history row belongs to (SyncChange.workoutId). A tombstone whose parent is gone
+   * has none to give: the contract lets it omit it.
+   */
+  const workoutIdOf = async (
+    entity: SyncEntity,
+    id: ID,
+    payload: Record<string, unknown> | null,
+  ): Promise<ID | undefined> => {
+    if (entity === 'workout') return id;
+    if (payload === null) return undefined;
+    const text = (value: unknown): string | undefined =>
+      typeof value === 'string' ? value : undefined;
+    let found: { workoutId: string } | null = null;
+    if (entity === 'workoutExercise' || entity === 'workoutGroup') return text(payload.workoutId);
+    if (entity === 'workoutSet') {
+      found = await db.first<{ workoutId: string }>(
+        'SELECT "workoutId" FROM workout_exercises WHERE "id" = ?',
+        [text(payload.workoutExerciseId) ?? ''],
+      );
+    } else if (entity === 'workoutSetAccessory') {
+      found = await db.first<{ workoutId: string }>(
+        `SELECT we."workoutId" AS "workoutId" FROM workout_sets s
+           JOIN workout_exercises we ON we."id" = s."workoutExerciseId" WHERE s."id" = ?`,
+        [text(payload.workoutSetId) ?? ''],
+      );
+    }
+    return found?.workoutId;
+  };
+
   const writeRemote = async (change: SyncChange): Promise<void> => {
     const table = tableOf(change.entity);
     if (change.payload === null) {
@@ -248,7 +280,16 @@ export function createSyncStore(db: SqlDriver): SyncStore {
               : typeof payload.deletedAt === 'string'
                 ? payload.deletedAt
                 : null;
-          changes.push({ entity: row.entity, id: row.id, updatedAt: stamp, deletedAt, payload });
+          if (payload !== null) delete payload.onlyInAccount; // local only, never travels
+          const workoutId = await workoutIdOf(row.entity, row.id, payload);
+          changes.push({
+            entity: row.entity,
+            id: row.id,
+            updatedAt: stamp,
+            deletedAt,
+            payload,
+            ...(workoutId !== undefined ? { workoutId } : {}),
+          });
         }
         if (lastHlc !== state.lastHlc && lastHlc !== undefined) {
           await db.run('UPDATE sync_state SET "lastHlc" = ? WHERE "id" = 1', [lastHlc]);
