@@ -29,6 +29,7 @@ import {
   insertionPointOutsideGroups,
   withTodayNote,
   resolveGroups,
+  assertEditableWorkout,
 } from '../rules';
 import { newId } from '../utils';
 import type { SqliteContext } from './context';
@@ -136,7 +137,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
   const groupOps = createGroupOps<WorkoutExercise, WorkoutGroup>(
     {
       assertParent: async (workoutId) => {
-        await getWorkout(workoutId);
+        assertEditableWorkout(await getWorkout(workoutId));
       },
       getItem: getWorkoutExercise,
       parentOfItem: (e) => e.workoutId,
@@ -293,7 +294,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     },
 
     async update(id, patch) {
-      const current = await getWorkout(id);
+      const current = assertEditableWorkout(await getWorkout(id));
       const next = applyPatch(
         current,
         patch.name === undefined ? patch : { ...patch, name: assertWorkoutName(patch.name) },
@@ -303,7 +304,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     },
 
     async discard(id) {
-      const workout = await getWorkout(id);
+      const workout = assertEditableWorkout(await getWorkout(id));
       if (workout.finishedAt !== undefined) {
         throw new ValidationError('only a workout in progress can be discarded (use softDelete)');
       }
@@ -312,7 +313,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     },
 
     async softDelete(id) {
-      const workout = await getWorkout(id);
+      const workout = assertEditableWorkout(await getWorkout(id));
       if (workout.finishedAt === undefined) {
         throw new ValidationError('a workout in progress cannot be deleted (use discard)');
       }
@@ -336,7 +337,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     },
 
     async addWorkoutExercises(workoutId, inputs, options) {
-      await getWorkout(workoutId);
+      assertEditableWorkout(await getWorkout(workoutId));
       await assertExercisesExist(inputs);
       inputs.forEach(assertWorkoutExerciseInput);
       return inTransaction(db, async () => {
@@ -374,7 +375,7 @@ export function createWorkoutRepo({ db, now }: SqliteContext): WorkoutRepo {
     },
 
     async reorderWorkoutExercises(workoutId, orderedIds) {
-      await getWorkout(workoutId);
+      assertEditableWorkout(await getWorkout(workoutId));
       assertSameIds(
         (await exercisesOf(workoutId)).map((e) => e.id),
         orderedIds,

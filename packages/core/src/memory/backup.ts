@@ -68,6 +68,7 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
         ]),
       );
       next.settings = { ...snapshot.settings };
+      next.digests = ctx.state.digests; // only for workouts marked onlyInAccount: they survive
       Object.assign(ctx.state, next);
     },
   };

@@ -884,7 +884,10 @@ export function parseImportPayload(
 
 /** Tombstones (soft-deleted workouts) stay on the device: the file has neither them nor their rows. */
 export function withoutDeletedWorkouts(data: DataSnapshot): DataSnapshot {
-  const workouts = data.workouts.filter((w) => w.deletedAt === undefined);
+  // A workout only in the account has no rows on the phone: it stays out of the file (V2).
+  const workouts = data.workouts.filter(
+    (w) => w.deletedAt === undefined && w.onlyInAccount !== true,
+  );
   const workoutIds = new Set(workouts.map((w) => w.id));
   const workoutExercises = data.workoutExercises.filter((e) => workoutIds.has(e.workoutId));
   const exerciseIds = new Set(workoutExercises.map((e) => e.id));

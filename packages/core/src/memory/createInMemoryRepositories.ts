@@ -1,7 +1,9 @@
-import { LOCAL_USER_ID, type Exercise, type Repositories } from '../contracts';
+import { LOCAL_USER_ID, type Exercise } from '../contracts';
+import type { RepositoriesWithDigests } from '../sync/digestRepo';
 import { EXERCISE_SEED, buildSeedAccessories, seedExerciseId } from '../seed';
 import { createAccessoryRepo } from './accessories';
 import { createBackupRepo } from './backup';
+import { createDigestRepo } from './digests';
 import { createExerciseRepo } from './exercises';
 import { createRoutineRepo } from './routines';
 import { createSettingsRepo } from './settings';
@@ -38,7 +40,7 @@ export function buildSeedExercises(createdAt: string): Exercise[] {
 
 export function createInMemoryRepositories(
   options: InMemoryRepositoriesOptions = {},
-): Repositories {
+): RepositoriesWithDigests {
   const clock = options.now ?? (() => new Date());
   const ctx: MemoryContext = {
     state: createEmptyState(),
@@ -60,5 +62,6 @@ export function createInMemoryRepositories(
     settings: createSettingsRepo(ctx),
     accessories: createAccessoryRepo(ctx),
     backup: createBackupRepo(ctx),
+    digests: createDigestRepo(ctx),
   };
 }

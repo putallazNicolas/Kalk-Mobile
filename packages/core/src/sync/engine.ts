@@ -4,11 +4,14 @@ import {
   SYNC_PUSH_MAX_CHANGES,
   type AuthRefreshRequest,
   type AuthSession,
+  type SyncBootstrapResponse,
   type SyncPullResponse,
   type SyncPushRequest,
   type SyncPushResponse,
   type SyncSnapshot,
   type SyncStatus,
+  type SyncWorkoutResponse,
+  type WorkoutDownloadResult,
 } from '../contracts';
 import type { SyncStore } from '../sqlite/syncStore';
 
@@ -33,6 +36,11 @@ export type SyncEngineStore = Pick<
   | 'markSent'
   | 'applyRemote'
   | 'assignAccount'
+  | 'applyBootstrap'
+  | 'applyWorkoutDownload'
+  | 'workoutLocalState'
+  | 'workoutUploadCounts'
+  | 'wipeLocalData'
 >;
 
 /** The minimal slice of `fetch` the engine uses (React Native's global `fetch` fits). */
@@ -158,9 +166,8 @@ export class SyncEngine {
   private failures = 0;
   private lastError: string | undefined;
   private serverTimeMs: number | undefined;
-  private firstUpload: { sent: number; total: number } | undefined;
   private refreshing: Promise<AuthSession> | null = null;
-  /** Serializes the counter updates (read-modify-write) of `onWorkoutFinished`. */
+  /** Serializes the counter updates (read-modify-write) of `onWorkoutStarted`. */
   private counterChain: Promise<unknown> = Promise.resolve();
 
   constructor(options: SyncEngineOptions) {
@@ -192,6 +199,13 @@ export class SyncEngine {
     this.online = await this.network.isOnline();
     const [state, pending] = await Promise.all([this.store.getState(), this.store.pendingCount()]);
     const hasAccount = state.accountId !== '';
+    // «N de M entrenos»: a workout is sent once none of its rows is pending.
+    let firstUpload: SyncSnapshot['firstUpload'];
+    if (state.firstUploadTotal !== undefined) {
+      const { pending: unsent } = await this.store.workoutUploadCounts();
+      const total = state.firstUploadTotal;
+      firstUpload = { sent: Math.min(total, Math.max(0, total - unsent)), total };
+    }
     let status: SyncStatus = 'todoSubido';
     if (this.lastError !== undefined && this.failures >= this.errorAfter) status = 'error';
     else if (this.lastError === 'auth') status = 'error';
@@ -205,7 +219,13 @@ export class SyncEngine {
         !hasAccount && state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT && this.online,
       guestWorkoutsUsed: state.workoutsWithoutAccount,
       ...(state.lastBackupAt === undefined ? {} : { lastBackupAt: state.lastBackupAt }),
-      ...(this.firstUpload === undefined ? {} : { firstUpload: { ...this.firstUpload } }),
+      ...(state.bootstrap === undefined
+        ? {}
+        : { bootstrap: { received: state.bootstrap.received, total: state.bootstrap.total } }),
+      ...(firstUpload === undefined ? {} : { firstUpload }),
+      ...(state.pendingAccountGate ? { pendingAccountGate: true } : {}),
+      ...(state.welcomeSeen ? { welcomeSeen: true } : {}),
+      ...(state.merged === undefined ? {} : { merged: { ...state.merged } }),
       ...(this.lastError === undefined ? {} : { lastError: this.lastError }),
     };
     if (JSON.stringify(next) !== JSON.stringify(this.snapshot)) {
@@ -230,9 +250,17 @@ export class SyncEngine {
     });
     const state = await this.store.getState();
     const pending = await this.store.pendingCount();
-    // A first upload that was interrupted (app closed) continues from the outbox.
-    if (state.accountId !== '' && state.lastBackupAt === undefined && pending > 0) {
-      this.firstUpload = { sent: 0, total: pending };
+    // A first upload interrupted (app closed) continues from the outbox with the totals stored at
+    // login; a database from before they were stored falls back to what is left.
+    if (
+      state.accountId !== '' &&
+      state.lastBackupAt === undefined &&
+      state.firstUploadTotal === undefined &&
+      pending > 0
+    ) {
+      await this.store.updateState({
+        firstUploadTotal: (await this.store.workoutUploadCounts()).pending,
+      });
     }
     await this.refresh();
     this.scheduleTick();
@@ -261,8 +289,11 @@ export class SyncEngine {
     this.requestSync();
   }
 
-  /** Call after a workout is finished: counts it while there is no account, then syncs. */
-  onWorkoutFinished(): void {
+  /**
+   * Call when a workout is STARTED (V2 counts starts, not finishes): counts it while there is no
+   * account, then syncs.
+   */
+  onWorkoutStarted(): void {
     this.counterChain = this.counterChain
       .then(async () => {
         const state = await this.store.getState();
@@ -320,30 +351,83 @@ export class SyncEngine {
    */
   async login(session: AuthSession): Promise<void> {
     await this.tokens.save(session);
+    const phoneWorkouts = (await this.store.workoutUploadCounts()).total;
     await this.store.assignAccount(session.user.id);
+    await this.store.updateState({
+      pendingAccountGate: false,
+      firstUploadTotal: phoneWorkouts,
+      loginPhoneWorkouts: phoneWorkouts,
+      loginAccountWorkouts: null,
+    });
     this.lastError = undefined;
     this.failures = 0;
     this.reachable = true;
-    this.firstUpload = { sent: 0, total: await this.store.pendingCount() };
     await this.refresh();
     await this.syncNow();
   }
 
   /**
    * Ends the session. With changes still pending and no `force`, nothing happens and the pending
-   * count comes back so the app can warn. Local data always stays.
+   * count comes back so the app can warn. Otherwise the phone goes back to a fresh install (the
+   * account's data is in the account): tokens, rows, outbox, digests and sync state are wiped and
+   * the catalog seed comes back. A phone without an account is never wiped (nothing to log out of).
    */
   async logout(options: { force?: boolean } = {}): Promise<LogoutResult> {
+    const state = await this.store.getState();
     const pending = await this.store.pendingCount();
-    if (pending > 0 && !options.force) return { loggedOut: false, pending };
+    if (state.accountId === '' || (pending > 0 && !options.force)) {
+      return { loggedOut: false, pending };
+    }
     await this.tokens.clear();
-    // No account any more: the next login starts from the beginning of the new account.
-    await this.store.updateState({ accountId: '', since: 0 });
+    if (this.retryHandle !== undefined) {
+      this.clock.clearTimeout(this.retryHandle);
+      this.retryHandle = undefined;
+    }
+    // A run in flight cannot reach the server any more; let it end before the wipe.
+    await this.running?.catch(() => undefined);
+    await this.store.wipeLocalData();
     this.lastError = undefined;
     this.failures = 0;
-    this.firstUpload = undefined;
     await this.refresh();
     return { loggedOut: true, pending };
+  }
+
+  /** The app showed «Listo · se juntaron» (A4): the `merged` mark goes away. */
+  async acknowledgeMerged(): Promise<void> {
+    await this.store.updateState({ merged: null });
+    await this.refresh();
+  }
+
+  /** The welcome (A1) was answered: it is never shown again. */
+  async markWelcomeSeen(): Promise<void> {
+    await this.store.updateState({ welcomeSeen: true });
+    await this.refresh();
+  }
+
+  /** The app started a workout offline over the free allowance (or showed the gate again). */
+  async setPendingAccountGate(on: boolean): Promise<void> {
+    await this.store.updateState({ pendingAccountGate: on });
+    await this.refresh();
+  }
+
+  /**
+   * Brings one workout that is only in the account complete (every row), so it can be opened and
+   * edited. "offline" when there is no signal: the digest and the mark stay as they are.
+   */
+  async downloadWorkout(workoutId: string): Promise<WorkoutDownloadResult> {
+    try {
+      if ((await this.store.workoutLocalState(workoutId)) === 'complete') return 'alreadyLocal';
+      if ((await this.store.getState()).accountId === '') return 'error';
+      if (!(await this.network.isOnline())) return 'offline';
+      return await this.fetchWorkout(workoutId);
+    } catch (error) {
+      if (error instanceof SyncNetworkError) {
+        this.reachable = false;
+        return 'offline';
+      }
+      if (error instanceof SyncHttpError && error.status === 404) return 'notFound';
+      return 'error';
+    }
   }
 
   // -- internals ---------------------------------------------------------------
@@ -378,14 +462,29 @@ export class SyncEngine {
       }
       this.online = true;
       await this.refresh();
-      // A new account (or phone) starts by pulling what is already there.
-      if (state.since === 0) await this.pull();
+      // A new account (or an empty phone) starts with the bootstrap (newest workouts complete,
+      // older ones as digests); an interrupted one resumes from its stored cursor.
+      if (state.since === 0 || state.bootstrap !== undefined) await this.bootstrap();
       await this.push();
       await this.pull();
       const pending = await this.store.pendingCount();
       if (pending === 0) {
         await this.store.updateState({ lastBackupAt: new Date(this.clock.nowMs()).toISOString() });
-        this.firstUpload = undefined;
+        // C-3a: the login joined this phone's workouts with the account's.
+        const login = await this.store.getState();
+        const phoneWorkouts = login.loginPhoneWorkouts;
+        const accountWorkouts = login.loginAccountWorkouts;
+        await this.store.updateState({
+          firstUploadTotal: null,
+          loginPhoneWorkouts: null,
+          loginAccountWorkouts: null,
+          ...(phoneWorkouts !== undefined &&
+          accountWorkouts !== undefined &&
+          phoneWorkouts > 0 &&
+          accountWorkouts > 0
+            ? { merged: { phoneWorkouts, accountWorkouts } }
+            : {}),
+        });
       }
       this.failures = 0;
       this.lastError = undefined;
@@ -433,10 +532,7 @@ export class SyncEngine {
       const answered = new Set(response.results.map((r) => `${r.entity}:${r.id}`));
       const done = changes.filter((c) => answered.has(`${c.entity}:${c.id}`));
       await this.store.markSent(done);
-      if (this.firstUpload) {
-        this.firstUpload = { ...this.firstUpload, sent: this.firstUpload.sent + done.length };
-        await this.refresh();
-      }
+      await this.refresh();
       if (done.length === 0) return; // the server answered nothing: do not loop forever
     }
   }
@@ -449,10 +545,51 @@ export class SyncEngine {
         `/sync/pull?since=${since}&limit=${this.pullLimit}`,
       );
       this.noteServerTime(response.serverTime);
-      await this.store.applyRemote(response.changes);
+      const result = await this.store.applyRemote(response.changes);
+      // A workout that was only in the account has news: it comes complete right away, before the
+      // cursor moves (a failure repeats this page).
+      for (const workoutId of result.touchedOnlyInAccount) {
+        try {
+          await this.fetchWorkout(workoutId);
+        } catch (error) {
+          if (!(error instanceof SyncHttpError && error.status === 404)) throw error;
+        }
+      }
       await this.store.updateState({ since: response.nextSince });
       if (!response.hasMore) return;
     }
+  }
+
+  private async bootstrap(): Promise<void> {
+    for (;;) {
+      const { bootstrap } = await this.store.getState();
+      const cursor = bootstrap?.cursor;
+      const page = await this.request<SyncBootstrapResponse>(
+        'GET',
+        `/sync/bootstrap?limit=${this.pullLimit}${
+          cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`
+        }`,
+      );
+      this.noteServerTime(page.serverTime);
+      await this.store.applyBootstrap(page);
+      await this.refresh();
+      if (!page.hasMore) {
+        if ((await this.store.getState()).loginPhoneWorkouts !== undefined) {
+          await this.store.updateState({ loginAccountWorkouts: page.totalWorkouts });
+        }
+        return;
+      }
+    }
+  }
+
+  private async fetchWorkout(workoutId: string): Promise<WorkoutDownloadResult> {
+    const response = await this.request<SyncWorkoutResponse>(
+      'GET',
+      `/sync/workouts/${encodeURIComponent(workoutId)}`,
+    );
+    this.noteServerTime(response.serverTime);
+    await this.store.applyWorkoutDownload(workoutId, response.changes);
+    return 'downloaded';
   }
 
   private noteServerTime(serverTime: string): void {

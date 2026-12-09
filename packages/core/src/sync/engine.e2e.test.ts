@@ -2,6 +2,9 @@
  * End to end: the real sync engine and SQLite stores against the real Worker (apps/api) running
  * locally with workerd and a local D1. Runs in the root `npm test` and in CI.
  */
+import { createDomainServices } from '../services';
+import { DEADLIFT, SQUAT, TOTAL, fillAccount } from '../testing/historyBuilder';
+import { digestsOf } from './digestRepo';
 import type { FetchLike } from './engine';
 import { ManualClock, phone, settle, type Client } from '../testing/syncHarness';
 import { startWorker, type RunningWorker } from '../testing/workerHarness';
@@ -9,7 +12,7 @@ import { startWorker, type RunningWorker } from '../testing/workerHarness';
 jest.setTimeout(180_000);
 
 let worker: RunningWorker;
-const EMAILS = ['one@e2e.test', 'two@e2e.test', 'three@e2e.test', 'four@e2e.test'];
+const EMAILS = ['one@e2e.test', 'two@e2e.test', 'three@e2e.test', 'four@e2e.test', 'five@e2e.test'];
 
 beforeAll(async () => {
   worker = await startWorker(EMAILS);
@@ -46,6 +49,27 @@ function wire(): Wire {
   };
   return w;
 }
+
+/** A finished workout with one exercise and two sets (4 rows in the outbox). */
+const finishedWorkout = async (c: Client, i: number) => {
+  const workout = await c.repos.workouts.create({
+    kind: 'free',
+    name: `Entreno ${i}`,
+    startedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+    exercises: [
+      {
+        exerciseId: 'seed-squat',
+        plannedSets: 2,
+        plannedReps: '5',
+        plannedSetReps: ['5', '5'],
+        sets: [{}, {}],
+      },
+    ],
+  });
+  await c.repos.workouts.update(workout.id, {
+    finishedAt: new Date(Date.UTC(2026, 0, 1 + i, 1)).toISOString(),
+  });
+};
 
 const names = async (c: Client) =>
   (await c.repos.routines.list({ includeArchived: true })).map((r) => r.name).sort();
@@ -128,6 +152,7 @@ describe('sync engine against the real Worker', () => {
     const clock = new ManualClock();
     const w = wire();
     const a = await phone(w, clock, { batchSize: 4 });
+    for (let i = 0; i < 3; i++) await finishedWorkout(a, i);
     for (let i = 0; i < 8; i++) await a.repos.routines.create({ name: `R${i}` });
     const total = await a.store.pendingCount();
     w.cut = (path, n) => (path.startsWith('/sync/push') && n >= 4 ? 'cut-before' : undefined);
@@ -142,8 +167,10 @@ describe('sync engine against the real Worker', () => {
       tokens: a.tokens,
       batchSize: 4,
     });
+    const unsent = (await a.store.workoutUploadCounts()).pending;
+    expect(unsent).toBeGreaterThan(0);
     await reopened.engine.start();
-    expect(reopened.engine.getSnapshot().firstUpload).toMatchObject({ total: left });
+    expect(reopened.engine.getSnapshot().firstUpload).toEqual({ sent: 3 - unsent, total: 3 });
     await reopened.engine.syncNow();
     expect(reopened.engine.getSnapshot()).toMatchObject({ status: 'todoSubido', pending: 0 });
     reopened.engine.stop();
@@ -169,8 +196,74 @@ describe('sync engine against the real Worker', () => {
     expect(w.requests).toContain('/auth/refresh');
     expect(a.tokens.session?.refreshToken).not.toBe(session.refreshToken);
 
-    // logout with nothing pending, and the local data stays
+    // logout with nothing pending wipes the phone (the data is in the account)
     expect(await a.engine.logout()).toEqual({ loggedOut: true, pending: 0 });
-    expect(await names(a)).toEqual(['Después']);
+    expect(await names(a)).toEqual([]);
+  });
+});
+
+describe('bootstrap against the real Worker', () => {
+  it('an empty phone gets 4 workouts complete and 196 as digests, and opens an old one with signal', async () => {
+    const clock = new ManualClock();
+    const a = await phone(wire(), clock);
+    const curl = await a.repos.exercises.create({ name: 'Mi curl', muscleGroup: 'biceps' });
+    const plank = await a.repos.exercises.create({
+      name: 'Mi plancha',
+      muscleGroup: 'core',
+      trackingType: 'time',
+    });
+    const ids = await fillAccount(a, { curl: curl.id, plank: plank.id });
+    await a.engine.login(await worker.login('five@e2e.test', 'dev-a'));
+    expect(await a.store.pendingCount()).toBe(0);
+
+    const w = wire();
+    const b = await phone(w, clock);
+    await b.engine.login(await worker.login('five@e2e.test', 'dev-b'));
+    const finished = await b.repos.workouts.listFinished();
+    expect(finished).toHaveLength(TOTAL);
+    const marked = finished.filter((x) => x.onlyInAccount === true);
+    expect(marked).toHaveLength(TOTAL - 4);
+    expect(
+      finished
+        .filter((x) => x.onlyInAccount !== true)
+        .map((x) => x.id)
+        .sort(),
+    ).toEqual(ids.slice(-4).sort());
+    expect((await digestsOf(b.repos)!.all()).size).toBe(TOTAL - 4);
+    expect(await b.store.pendingCount()).toBe(0);
+    expect(b.engine.getSnapshot()).toMatchObject({ status: 'todoSubido', pending: 0 });
+    expect((await b.store.getState()).bootstrap).toBeUndefined();
+
+    // the Worker's digests give the same numbers as the phone that has everything, offline
+    b.network.set(false);
+    const full = createDomainServices(a.repos);
+    const light = createDomainServices(b.repos);
+    for (const exerciseId of [SQUAT, DEADLIFT, curl.id, plank.id]) {
+      const strip = (points: Awaited<ReturnType<typeof full.getExerciseProgress>>) =>
+        points.map(({ sets: _sets, fromDigest: _fromDigest, ...point }) => point);
+      expect(strip(await light.getExerciseProgress(exerciseId))).toEqual(
+        strip(await full.getExerciseProgress(exerciseId)),
+      );
+    }
+    for (const id of ids.slice(-4)) {
+      expect((await light.getWorkoutSummary(id)).personalRecords).toEqual(
+        (await full.getWorkoutSummary(id)).personalRecords,
+      );
+    }
+    const previous = await light.getPreviousPerformance(curl.id);
+    expect(previous).toMatchObject({ fromDigest: true, note: 'sin dolor' });
+    expect(await b.engine.downloadWorkout(ids[10]!)).toBe('offline');
+
+    // with signal the old workout comes complete and editable
+    b.network.set(true);
+    expect(await b.engine.downloadWorkout(ids[10]!)).toBe('downloaded');
+    expect(w.requests).toContain(`/sync/workouts/${ids[10]}`);
+    const detail = (await b.repos.workouts.getById(ids[10]!))!;
+    expect(detail.onlyInAccount).toBeUndefined();
+    expect(detail.exercises.length).toBeGreaterThan(0);
+    await b.repos.workouts.updateSet(detail.exercises[0]!.sets[0]!.id, { weightKg: 31.5 });
+    await b.engine.syncNow();
+    await a.engine.syncNow();
+    expect((await a.repos.workouts.getById(ids[10]!))!.exercises[0]!.sets[0]!.weightKg).toBe(31.5);
   });
 });
