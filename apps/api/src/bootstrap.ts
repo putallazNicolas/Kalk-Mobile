@@ -1,19 +1,22 @@
 import {
   BOOTSTRAP_FULL_WORKOUTS,
   SYNC_PULL_MAX_LIMIT,
+  WORKOUT_SCOPED_ENTITIES,
   type SyncBootstrapResponse,
   type SyncWorkoutResponse,
   type WorkoutDigest,
 } from '@gym/core';
 import type { Hono } from 'hono';
 import { requireAuth, type AppEnv, type Deps } from './auth';
-import { countDirty, DIGEST_RECOMPUTE_BUDGET, recomputeDirty } from './digests';
+import { DIGEST_RECOMPUTE_BUDGET, recomputeDirty } from './digests';
 import { ROW_COLUMNS, rowToChange, type StoredRow } from './rows';
 
 const ID_RE = /^[A-Za-z0-9_.:-]{1,200}$/;
 /** Unfinished workouts that also travel complete (normally 0 or 1; the cap bounds the cursor). */
 const MAX_UNFINISHED_FULL = 20;
 const IN_CHUNK = 90;
+/** Entities that are history: the workout itself and everything that hangs from it. */
+const HISTORY_ENTITIES: readonly string[] = ['workout', ...WORKOUT_SCOPED_ENTITIES];
 
 /**
  * Opaque pagination cursor (base64url JSON). Fixed on the first page so every page sees the same
@@ -113,14 +116,9 @@ export function registerBootstrapRoutes(routes: Hono<AppEnv>, deps: Deps): void 
       serverTime,
     });
 
-    // Digests must be current before they are served. If the budget did not finish them, answer an
-    // empty page with the same cursor: the phone asks again and each call makes progress.
-    await recomputeDirty(db, ownerId, DIGEST_RECOMPUTE_BUDGET, nowIso);
-    if ((await countDirty(db, ownerId)) > 0) {
-      const total = await countWorkouts(db, ownerId, cursor.since);
-      return c.json(empty(true, cursor, total));
-    }
-
+    // Rows of this page, by entity (never by workout_id): every not-history row, every "workout"
+    // row, and the rows of the workouts that go complete. A history row with no workout_id never
+    // matches, so it can never leave as not-history.
     const fullClause =
       cursor.full.length > 0 ? `OR workout_id IN (${cursor.full.map(() => '?').join(',')})` : '';
     const [rowsRes, totalRes] = await db.batch<StoredRow & { n?: number }>([
@@ -128,22 +126,36 @@ export function registerBootstrapRoutes(routes: Hono<AppEnv>, deps: Deps): void 
         .prepare(
           `SELECT ${ROW_COLUMNS} FROM sync_rows
            WHERE owner_id = ? AND deleted_at IS NULL AND server_seq <= ? AND server_seq > ?
-             AND (workout_id IS NULL OR entity = 'workout' ${fullClause})
+             AND (entity NOT IN (${HISTORY_ENTITIES.map(() => '?').join(',')})
+                  OR entity = 'workout' ${fullClause})
            ORDER BY server_seq LIMIT ?`,
         )
-        .bind(ownerId, cursor.since, cursor.after, ...cursor.full, limit + 1),
+        .bind(ownerId, cursor.since, cursor.after, ...HISTORY_ENTITIES, ...cursor.full, limit + 1),
       totalStatement(db, ownerId, cursor.since),
     ]);
     const rows = rowsRes?.results ?? [];
     const total = (totalRes?.results[0] as { n?: number } | undefined)?.n ?? 0;
     const hasMore = rows.length > limit;
     const page = rows.slice(0, limit);
-    const changes = page.map(rowToChange);
+    const last = page[page.length - 1];
+    const nextCursor = hasMore && last ? { ...cursor, after: last.server_seq } : undefined;
 
-    // Digests of the older workouts whose "workout" row is in this page.
+    // Digests of this page's older workouts must be current before they are served, but only the
+    // ones that went stale before `since`: later changes reach the phone through the incremental
+    // pull, so a nonstop pusher cannot starve the bootstrap. If the budget did not finish them,
+    // answer an empty page with the same cursor: the phone asks again and each call progresses.
     const fullSet = new Set(cursor.full);
     const older = page.filter((r) => r.entity === 'workout' && !fullSet.has(r.id)).map((r) => r.id);
+    if (older.length > 0) {
+      const { remaining } = await recomputeDirty(db, ownerId, DIGEST_RECOMPUTE_BUDGET, nowIso, {
+        ids: older,
+        since: cursor.since,
+      });
+      if (remaining > 0) return c.json(empty(true, cursor, total));
+    }
+
     const digests: WorkoutDigest[] = [];
+    const changes = page.map(rowToChange);
     if (older.length > 0) {
       const lookups = [];
       for (let i = 0; i < older.length; i += IN_CHUNK) {
@@ -152,7 +164,7 @@ export function registerBootstrapRoutes(routes: Hono<AppEnv>, deps: Deps): void 
           db
             .prepare(
               `SELECT workout_id, payload FROM workout_digests
-               WHERE owner_id = ? AND dirty = 0 AND payload IS NOT NULL
+               WHERE owner_id = ? AND payload IS NOT NULL
                  AND workout_id IN (${chunk.map(() => '?').join(',')})`,
             )
             .bind(ownerId, ...chunk),
@@ -162,17 +174,39 @@ export function registerBootstrapRoutes(routes: Hono<AppEnv>, deps: Deps): void 
       for (const res of await db.batch<{ workout_id: string; payload: string }>(lookups)) {
         for (const r of res.results) byId.set(r.workout_id, JSON.parse(r.payload) as WorkoutDigest);
       }
+      const unusable: string[] = [];
       for (const id of older) {
         const d = byId.get(id);
         if (d) digests.push(d);
+        else unusable.push(id);
+      }
+      // A workout with no usable digest (its computation failed) travels complete, as if in `full`.
+      // Its other rows are not in the stream (not in `full`), so they cannot repeat on another page.
+      if (unusable.length > 0) {
+        const children = [];
+        for (let i = 0; i < unusable.length; i += IN_CHUNK) {
+          const chunk = unusable.slice(i, i + IN_CHUNK);
+          children.push(
+            db
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM sync_rows
+                 WHERE owner_id = ? AND deleted_at IS NULL AND server_seq <= ? AND entity <> 'workout'
+                   AND workout_id IN (${chunk.map(() => '?').join(',')})`,
+              )
+              .bind(ownerId, cursor.since, ...chunk),
+          );
+        }
+        for (const res of await db.batch<StoredRow>(children)) {
+          changes.push(...res.results.map(rowToChange));
+        }
+        changes.sort((a, b) => a.serverSeq - b.serverSeq);
       }
     }
 
-    const last = page[page.length - 1];
     const body: SyncBootstrapResponse = {
       changes,
       digests,
-      ...(hasMore && last ? { cursor: encodeCursor({ ...cursor, after: last.server_seq }) } : {}),
+      ...(nextCursor ? { cursor: encodeCursor(nextCursor) } : {}),
       hasMore,
       since: cursor.since,
       totalWorkouts: total,
@@ -207,9 +241,4 @@ function totalStatement(db: D1Database, ownerId: string, since: number): D1Prepa
        WHERE owner_id = ? AND entity = 'workout' AND deleted_at IS NULL AND server_seq <= ?`,
     )
     .bind(ownerId, since);
-}
-
-async function countWorkouts(db: D1Database, ownerId: string, since: number): Promise<number> {
-  const row = await totalStatement(db, ownerId, since).first<{ n: number }>();
-  return row?.n ?? 0;
 }

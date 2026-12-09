@@ -12,6 +12,8 @@ CREATE TABLE workout_digests (
   payload TEXT,
   -- 1 = the workout's rows changed since payload was computed.
   dirty INTEGER NOT NULL DEFAULT 1,
+  -- users.seq when it first became stale (kept while stale); 0 = stale before any snapshot.
+  dirty_seq INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (owner_id, workout_id)
 );

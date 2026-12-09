@@ -10,7 +10,7 @@ import {
   type WorkoutDigest,
 } from '@gym/core';
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DIGEST_RECOMPUTE_BUDGET } from '../src/digests';
 import { makeHarness, START, type Harness } from './helpers';
 
@@ -75,6 +75,33 @@ type Client = ReturnType<typeof client>;
 
 const wid = (i: number) => `w-${String(i).padStart(3, '0')}`;
 
+const weRow = (i: number): Record<string, unknown> => ({
+  id: `we-${i}`,
+  workoutId: wid(i),
+  exerciseId: 'ex-1',
+  order: 0,
+  origin: 'added',
+  skipped: false,
+  plannedSets: 0,
+  plannedReps: '',
+  plannedSetReps: [],
+});
+
+const setRow = (
+  i: number,
+  setIndex: number,
+  weightKg: number,
+  reps: number,
+): Record<string, unknown> => ({
+  id: `ws-${i}-${setIndex}`,
+  workoutExerciseId: `we-${i}`,
+  setIndex,
+  source: 'added',
+  weightKg,
+  reps,
+  completed: true,
+});
+
 /** Workout `i` started `i` hours after START: a higher i is a newer workout. */
 function workoutRows(
   i: number,
@@ -97,14 +124,15 @@ function workoutRows(
   });
   return [
     row('workout', id, {
+      id,
       kind: 'free',
       name: `Entreno ${i}`,
       startedAt,
       ...(opts.unfinished ? {} : { finishedAt: startedAt }),
     }),
-    row('workoutExercise', `we-${i}`, { exerciseId: 'ex-1', order: 0 }),
-    row('workoutSet', `ws-${i}-0`, { weightKg: 60, reps: 8, completed: true }),
-    row('workoutSet', `ws-${i}-1`, { weightKg: 62.5, reps: 6, completed: true }),
+    row('workoutExercise', `we-${i}`, weRow(i)),
+    row('workoutSet', `ws-${i}-0`, setRow(i, 0, 60, 8)),
+    row('workoutSet', `ws-${i}-1`, setRow(i, 1, 62.5, 6)),
   ];
 }
 
@@ -192,7 +220,8 @@ describe('bootstrap of a big account', () => {
     expect(all.digests).toHaveLength(200 - BOOTSTRAP_FULL_WORKOUTS);
     expect(new Set(all.digests.map((d) => d.workoutId)).size).toBe(196);
     expect(all.digests.some((d) => full.has(d.workoutId))).toBe(false);
-    expect(await dirtyIds()).toEqual([]);
+    // Only the complete workouts may still wait for a digest nobody needs.
+    expect(await dirtyIds()).toEqual([196, 197, 198, 199].map(wid));
     // Several pages, the same `since` and the real total on all of them.
     expect(all.pages.length).toBeGreaterThan(2);
     expect(new Set(all.pages.map((p) => p.since)).size).toBe(1);
@@ -309,7 +338,7 @@ describe('digests', () => {
         id: 'ws-0-2',
         updatedAt: stamp(7000),
         deletedAt: null,
-        payload: { weightKg: 65, reps: 5, completed: true },
+        payload: setRow(0, 2, 65, 5),
         workoutId: wid(0),
       },
     ]);
@@ -352,7 +381,8 @@ describe('digests', () => {
 
     // A bootstrap page computes up to the budget again; 12 < 25, so it finishes and serves.
     const page = await c.bootstrap();
-    expect(await dirtyIds()).toEqual([]);
+    // The 4 complete workouts need no digest, so those stay as they were.
+    expect(await dirtyIds()).toEqual([33, 34, 35, 36].map(wid));
     expect(page.digests.length + BOOTSTRAP_FULL_WORKOUTS).toBeLessThanOrEqual(total);
     const all = await c.bootstrapAll();
     expect(all.digests).toHaveLength(total - BOOTSTRAP_FULL_WORKOUTS);
@@ -372,10 +402,10 @@ describe('digests', () => {
     const p2 = await c.bootstrap(p1.cursor);
     expect(p2).toMatchObject({ changes: [], hasMore: true, cursor: p1.cursor });
     expect((await dirtyIds()).length).toBe(total - 2 * DIGEST_RECOMPUTE_BUDGET);
-    // Third call: 10 left, they get done and the first real page comes back.
+    // Third call: 6 of this page's workouts left (the 4 complete ones need no digest): done, served.
     const p3 = await c.bootstrap(p2.cursor);
     expect(p3.changes.length).toBeGreaterThan(0);
-    expect(await dirtyIds()).toEqual([]);
+    expect(await dirtyIds()).toHaveLength(BOOTSTRAP_FULL_WORKOUTS);
     const all = await c.bootstrapAll();
     expect(all.digests).toHaveLength(total - BOOTSTRAP_FULL_WORKOUTS);
     expect(all.changes.filter((r) => r.entity === 'workout')).toHaveLength(total);
@@ -388,6 +418,102 @@ describe('digests', () => {
     expect(d).toMatchObject({ version: 1, kind: 'free' });
     expect(d.name).toMatch(/^Entreno \d$/);
     expect(typeof d.startedAt).toBe('string');
+  });
+});
+
+describe('robustness', () => {
+  it('sends a workout whose digest throws complete, and the bootstrap is not wedged', async () => {
+    const { c } = await setup();
+    await seed(c, 8);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // A completed set whose accessoryIds is not a list: the digest code throws on it.
+    const res = await c.push([
+      {
+        entity: 'workoutSet',
+        id: 'ws-1-9',
+        updatedAt: stamp(7500),
+        deletedAt: null,
+        payload: { ...setRow(1, 9, 50, 5), accessoryIds: 5 },
+        workoutId: wid(1),
+      },
+    ]);
+    expect(res.results[0]?.status).toBe('accepted');
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+
+    // Stored clean, with no payload: it will not be retried on every request.
+    const stored = await env.DB.prepare(
+      'SELECT payload, dirty FROM workout_digests WHERE workout_id = ?',
+    )
+      .bind(wid(1))
+      .first<{ payload: string | null; dirty: number }>();
+    expect(stored).toEqual({ payload: null, dirty: 0 });
+
+    const all = await c.bootstrapAll();
+    expect(all.digests.some((d) => d.workoutId === wid(1))).toBe(false);
+    expect(all.digests.map((d) => d.workoutId).sort()).toEqual([wid(0), wid(2), wid(3)]);
+    // Workout 1 came complete: its row and all its children.
+    const mine = all.changes.filter((r) => r.workoutId === wid(1)).map((r) => r.id);
+    expect(mine.sort()).toEqual(['we-1', 'ws-1-0', 'ws-1-1', 'ws-1-9', wid(1)].sort());
+    expect(new Set(all.changes.map((r) => r.id)).size).toBe(all.changes.length);
+  });
+
+  it('never sends a history row without workout_id as a not-history row', async () => {
+    const { c, session } = await setup();
+    await seed(c, 6);
+    for (const [entity, id] of [
+      ['workoutSet', 'legacy-set'],
+      ['workoutExercise', 'legacy-we'],
+      ['workoutGroup', 'legacy-group'],
+      ['workoutSetAccessory', 'legacy-set:acc'],
+    ]) {
+      await env.DB.prepare(
+        `INSERT INTO sync_rows (entity, id, owner_id, payload, updated_at, device_id, server_seq)
+         VALUES (?, ?, ?, '{}', 'x', 'd', 2)`,
+      )
+        .bind(entity, id, session.user.id)
+        .run();
+    }
+    const all = await c.bootstrapAll();
+    expect(all.changes.some((r) => r.id.startsWith('legacy-'))).toBe(false);
+    // Real not-history rows are still all there.
+    expect(all.changes.some((r) => r.entity === 'exercise')).toBe(true);
+  });
+
+  it('is not starved by pushes that keep coming during the bootstrap', async () => {
+    const { c } = await setup();
+    await seed(c, 40);
+    await env.DB.prepare('UPDATE workout_digests SET dirty = 1').run();
+
+    let calls = 0;
+    let cursor: string | undefined;
+    let served: SyncBootstrapResponse | undefined;
+    while (!served) {
+      // Changes after the snapshot: they re-flag digests that were already clean, every single call.
+      await env.DB.prepare(
+        'UPDATE workout_digests SET dirty = 1, dirty_seq = 1000000 WHERE dirty = 0',
+      ).run();
+      await c.push([
+        {
+          entity: 'workoutSet',
+          id: `ws-30-${100 + calls}`,
+          updatedAt: stamp(8100 + calls),
+          deletedAt: null,
+          payload: setRow(30, 100 + calls, 40, 5),
+          workoutId: wid(30),
+        },
+      ]);
+      const page = await c.bootstrap(cursor, undefined);
+      calls++;
+      expect(calls).toBeLessThanOrEqual(4);
+      if (page.changes.length > 0) served = page;
+      cursor = page.cursor;
+    }
+    // 36 older workouts: 25 + 11 in two calls, then served (3 calls at most with the empty page).
+    expect(calls).toBeLessThanOrEqual(3);
+    expect(served.digests).toHaveLength(36);
+    // Rows pushed after `since` are not in the snapshot: they arrive through the incremental pull.
+    expect(served.changes.some((r) => r.id.startsWith('ws-30-1'))).toBe(false);
   });
 });
 
