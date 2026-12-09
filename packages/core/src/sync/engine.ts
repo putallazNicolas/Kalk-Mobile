@@ -166,11 +166,6 @@ export class SyncEngine {
   private failures = 0;
   private lastError: string | undefined;
   private serverTimeMs: number | undefined;
-  /** First-login upload in progress: the workouts the phone had when it logged in. */
-  private firstUpload: { total: number } | undefined;
-  /** Workouts the phone had at login and the account's total (from the bootstrap): for `merged`. */
-  private loginPhoneWorkouts: number | undefined;
-  private accountWorkouts: number | undefined;
   private refreshing: Promise<AuthSession> | null = null;
   /** Serializes the counter updates (read-modify-write) of `onWorkoutStarted`. */
   private counterChain: Promise<unknown> = Promise.resolve();
@@ -206,12 +201,10 @@ export class SyncEngine {
     const hasAccount = state.accountId !== '';
     // «N de M entrenos»: a workout is sent once none of its rows is pending.
     let firstUpload: SyncSnapshot['firstUpload'];
-    if (this.firstUpload !== undefined) {
+    if (state.firstUploadTotal !== undefined) {
       const { pending: unsent } = await this.store.workoutUploadCounts();
-      firstUpload = {
-        sent: Math.min(this.firstUpload.total, Math.max(0, this.firstUpload.total - unsent)),
-        total: this.firstUpload.total,
-      };
+      const total = state.firstUploadTotal;
+      firstUpload = { sent: Math.min(total, Math.max(0, total - unsent)), total };
     }
     let status: SyncStatus = 'todoSubido';
     if (this.lastError !== undefined && this.failures >= this.errorAfter) status = 'error';
@@ -257,9 +250,17 @@ export class SyncEngine {
     });
     const state = await this.store.getState();
     const pending = await this.store.pendingCount();
-    // A first upload that was interrupted (app closed) continues from the outbox.
-    if (state.accountId !== '' && state.lastBackupAt === undefined && pending > 0) {
-      this.firstUpload = { total: (await this.store.workoutUploadCounts()).pending };
+    // A first upload interrupted (app closed) continues from the outbox with the totals stored at
+    // login; a database from before they were stored falls back to what is left.
+    if (
+      state.accountId !== '' &&
+      state.lastBackupAt === undefined &&
+      state.firstUploadTotal === undefined &&
+      pending > 0
+    ) {
+      await this.store.updateState({
+        firstUploadTotal: (await this.store.workoutUploadCounts()).pending,
+      });
     }
     await this.refresh();
     this.scheduleTick();
@@ -352,13 +353,15 @@ export class SyncEngine {
     await this.tokens.save(session);
     const phoneWorkouts = (await this.store.workoutUploadCounts()).total;
     await this.store.assignAccount(session.user.id);
-    await this.store.updateState({ pendingAccountGate: false });
+    await this.store.updateState({
+      pendingAccountGate: false,
+      firstUploadTotal: phoneWorkouts,
+      loginPhoneWorkouts: phoneWorkouts,
+      loginAccountWorkouts: null,
+    });
     this.lastError = undefined;
     this.failures = 0;
     this.reachable = true;
-    this.firstUpload = { total: phoneWorkouts };
-    this.loginPhoneWorkouts = phoneWorkouts;
-    this.accountWorkouts = undefined;
     await this.refresh();
     await this.syncNow();
   }
@@ -385,9 +388,6 @@ export class SyncEngine {
     await this.store.wipeLocalData();
     this.lastError = undefined;
     this.failures = 0;
-    this.firstUpload = undefined;
-    this.loginPhoneWorkouts = undefined;
-    this.accountWorkouts = undefined;
     await this.refresh();
     return { loggedOut: true, pending };
   }
@@ -470,23 +470,21 @@ export class SyncEngine {
       const pending = await this.store.pendingCount();
       if (pending === 0) {
         await this.store.updateState({ lastBackupAt: new Date(this.clock.nowMs()).toISOString() });
-        this.firstUpload = undefined;
         // C-3a: the login joined this phone's workouts with the account's.
-        if (
-          this.loginPhoneWorkouts !== undefined &&
-          this.accountWorkouts !== undefined &&
-          this.loginPhoneWorkouts > 0 &&
-          this.accountWorkouts > 0
-        ) {
-          await this.store.updateState({
-            merged: {
-              phoneWorkouts: this.loginPhoneWorkouts,
-              accountWorkouts: this.accountWorkouts,
-            },
-          });
-        }
-        this.loginPhoneWorkouts = undefined;
-        this.accountWorkouts = undefined;
+        const login = await this.store.getState();
+        const phoneWorkouts = login.loginPhoneWorkouts;
+        const accountWorkouts = login.loginAccountWorkouts;
+        await this.store.updateState({
+          firstUploadTotal: null,
+          loginPhoneWorkouts: null,
+          loginAccountWorkouts: null,
+          ...(phoneWorkouts !== undefined &&
+          accountWorkouts !== undefined &&
+          phoneWorkouts > 0 &&
+          accountWorkouts > 0
+            ? { merged: { phoneWorkouts, accountWorkouts } }
+            : {}),
+        });
       }
       this.failures = 0;
       this.lastError = undefined;
@@ -534,7 +532,7 @@ export class SyncEngine {
       const answered = new Set(response.results.map((r) => `${r.entity}:${r.id}`));
       const done = changes.filter((c) => answered.has(`${c.entity}:${c.id}`));
       await this.store.markSent(done);
-      if (this.firstUpload) await this.refresh();
+      await this.refresh();
       if (done.length === 0) return; // the server answered nothing: do not loop forever
     }
   }
@@ -576,7 +574,9 @@ export class SyncEngine {
       await this.store.applyBootstrap(page);
       await this.refresh();
       if (!page.hasMore) {
-        if (this.loginPhoneWorkouts !== undefined) this.accountWorkouts = page.totalWorkouts;
+        if ((await this.store.getState()).loginPhoneWorkouts !== undefined) {
+          await this.store.updateState({ loginAccountWorkouts: page.totalWorkouts });
+        }
         return;
       }
     }

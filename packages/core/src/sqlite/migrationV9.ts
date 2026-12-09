@@ -10,7 +10,9 @@ import type { MigrationStep } from './migrations';
  * - `sync_state`: where an interrupted bootstrap resumes (cursor, the `since` it fixed and how many
  *   workouts it has received of how many).
  * - `sync_state` also keeps the marks of the account flow, local to the phone: `pendingAccountGate`,
- *   `welcomeSeen` and `merged` (design/S11 A1, A4, A7).
+ *   `welcomeSeen` and `merged` (design/S11 A1, A4, A7), and the login-time numbers that let the
+ *   first sync resume after the app closes (`firstUploadTotal`, `loginPhoneWorkouts`,
+ *   `loginAccountWorkouts`).
  * - The free-workout counter now counts STARTED workouts since V2: a phone without an account
  *   starts again from 0 (the 3 free workouts are counted from here on).
  */
@@ -34,5 +36,8 @@ export const MIGRATION_V9_STEPS: MigrationStep[] = [
   `ALTER TABLE sync_state ADD COLUMN "welcomeSeen" INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE sync_state ADD COLUMN "mergedPhoneWorkouts" INTEGER`,
   `ALTER TABLE sync_state ADD COLUMN "mergedAccountWorkouts" INTEGER`,
+  `ALTER TABLE sync_state ADD COLUMN "firstUploadTotal" INTEGER`,
+  `ALTER TABLE sync_state ADD COLUMN "loginPhoneWorkouts" INTEGER`,
+  `ALTER TABLE sync_state ADD COLUMN "loginAccountWorkouts" INTEGER`,
   resetGuestCounter,
 ];

@@ -396,3 +396,59 @@ describe('marks of the account flow', () => {
     expect(reopened.engine.getSnapshot().welcomeSeen).toBeUndefined();
   });
 });
+
+describe('the first login resumes after the app closes', () => {
+  it('keeps «N de M entrenos» and the merge notice across a reopening mid-upload', async () => {
+    const { clock, server } = world;
+    const live = () =>
+      server
+        .rowsOf(world.session.user.id)
+        .filter((r) => r.entity === 'workout' && r.payload !== null).length;
+    const accountBefore = live();
+    const c = await phone(server, clock, { batchSize: 3 });
+    for (const i of [600, 601]) {
+      await logWorkout(c, i, {
+        exercises: [{ exerciseId: SQUAT, sets: [{ weightKg: 70, reps: 5 }] }],
+      });
+    }
+    const pushes = () => server.requests.filter((r) => r.path === '/sync/push').length;
+    const before = pushes();
+    server.cut = (request) =>
+      request.path === '/sync/push' && pushes() - before >= 2 ? 'cut-before' : undefined;
+    await c.engine.login(server.createSession('a@x.com'));
+    server.cut = () => undefined;
+
+    const mid = await state(c);
+    expect(mid).toMatchObject({
+      firstUploadTotal: 2,
+      loginPhoneWorkouts: 2,
+      loginAccountWorkouts: accountBefore,
+    });
+    expect(await c.store.pendingCount()).toBeGreaterThan(0);
+
+    // closed and reopened: a new engine over the same store
+    const reopened = await phone(server, clock, {
+      batchSize: 3,
+      driver: c.driver,
+      tokens: c.tokens,
+    });
+    await reopened.engine.start();
+    const resumed = reopened.engine.getSnapshot().firstUpload!;
+    expect(resumed.total).toBe(2);
+    expect(resumed.sent).toBeLessThan(2);
+    expect(reopened.engine.getSnapshot().merged).toBeUndefined();
+    await reopened.engine.syncNow();
+    reopened.engine.stop();
+
+    expect(reopened.engine.getSnapshot().firstUpload).toBeUndefined();
+    expect(reopened.engine.getSnapshot().merged).toEqual({
+      phoneWorkouts: 2,
+      accountWorkouts: accountBefore,
+    });
+    const end = await state(reopened);
+    expect(end.firstUploadTotal).toBeUndefined();
+    expect(end.loginPhoneWorkouts).toBeUndefined();
+    expect(end.loginAccountWorkouts).toBeUndefined();
+    expect(live()).toBe(accountBefore + 2);
+  });
+});

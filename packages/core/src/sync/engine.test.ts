@@ -123,7 +123,7 @@ describe('first login', () => {
     const unsent = (await a.store.workoutUploadCounts()).pending;
     expect(unsent).toBeGreaterThan(0);
     await reopened.engine.start();
-    expect(reopened.engine.getSnapshot().firstUpload).toEqual({ sent: 0, total: unsent });
+    expect(reopened.engine.getSnapshot().firstUpload).toEqual({ sent: 3 - unsent, total: 3 });
     await reopened.engine.syncNow();
     expect(await reopened.store.pendingCount()).toBe(0);
     const ids = server.rowsOf('user-1').map((r) => `${r.entity}|${r.id}`);

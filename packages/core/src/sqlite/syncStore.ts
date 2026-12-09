@@ -54,6 +54,12 @@ export interface SyncState {
   welcomeSeen: boolean;
   /** The first login joined the phone's workouts with the account's, until acknowledged. */
   merged?: MergedCounts;
+  /** First upload in progress: the workouts to upload at login. Absent when none. */
+  firstUploadTotal?: number;
+  /** Workouts the phone had at login, until the first sync ends (for `merged`). */
+  loginPhoneWorkouts?: number;
+  /** The account's workouts as the bootstrap reported them, until the first sync ends. */
+  loginAccountWorkouts?: number;
 }
 
 export interface MergedCounts {
@@ -72,9 +78,22 @@ export interface BootstrapProgress {
   total: number;
 }
 
-export type SyncStatePatch = Partial<Omit<SyncState, 'deviceId' | 'bootstrap' | 'merged'>> & {
+export type SyncStatePatch = Partial<
+  Omit<
+    SyncState,
+    | 'deviceId'
+    | 'bootstrap'
+    | 'merged'
+    | 'firstUploadTotal'
+    | 'loginPhoneWorkouts'
+    | 'loginAccountWorkouts'
+  >
+> & {
   bootstrap?: BootstrapProgress | null;
   merged?: MergedCounts | null;
+  firstUploadTotal?: number | null;
+  loginPhoneWorkouts?: number | null;
+  loginAccountWorkouts?: number | null;
 };
 
 export interface ApplyResult {
@@ -225,6 +244,9 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       welcomeSeen: number;
       mergedPhoneWorkouts: number | null;
       mergedAccountWorkouts: number | null;
+      firstUploadTotal: number | null;
+      loginPhoneWorkouts: number | null;
+      loginAccountWorkouts: number | null;
     }>('SELECT * FROM sync_state WHERE "id" = 1');
     if (!row) throw new Error('sync_state is missing: the database is not on schema v9');
     return {
@@ -234,6 +256,11 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       ...(row.lastBackupAt === null ? {} : { lastBackupAt: row.lastBackupAt }),
       ...(row.lastHlc === null ? {} : { lastHlc: row.lastHlc }),
       workoutsWithoutAccount: row.workoutsWithoutAccount,
+      ...(row.firstUploadTotal === null ? {} : { firstUploadTotal: row.firstUploadTotal }),
+      ...(row.loginPhoneWorkouts === null ? {} : { loginPhoneWorkouts: row.loginPhoneWorkouts }),
+      ...(row.loginAccountWorkouts === null
+        ? {}
+        : { loginAccountWorkouts: row.loginAccountWorkouts }),
       pendingAccountGate: row.pendingAccountGate === 1,
       welcomeSeen: row.welcomeSeen === 1,
       ...(row.mergedPhoneWorkouts === null || row.mergedAccountWorkouts === null
@@ -437,6 +464,13 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       if (patch.bootstrap !== undefined) columns.push(...bootstrapColumns(patch.bootstrap));
       if (patch.pendingAccountGate !== undefined) {
         columns.push(['pendingAccountGate', patch.pendingAccountGate ? 1 : 0]);
+      }
+      for (const key of [
+        'firstUploadTotal',
+        'loginPhoneWorkouts',
+        'loginAccountWorkouts',
+      ] as const) {
+        if (patch[key] !== undefined) columns.push([key, patch[key] ?? null]);
       }
       if (patch.welcomeSeen !== undefined) columns.push(['welcomeSeen', patch.welcomeSeen ? 1 : 0]);
       if (patch.merged !== undefined) {
@@ -650,6 +684,7 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
             `UPDATE sync_state SET "accountId" = '', "since" = 0, "lastBackupAt" = NULL,
                "workoutsWithoutAccount" = ?, "pendingAccountGate" = 0, "welcomeSeen" = 0,
                "mergedPhoneWorkouts" = NULL, "mergedAccountWorkouts" = NULL,
+               "firstUploadTotal" = NULL, "loginPhoneWorkouts" = NULL, "loginAccountWorkouts" = NULL,
                ${bootstrapColumns(null)
                  .map(([c]) => `"${c}" = ?`)
                  .join(', ')}

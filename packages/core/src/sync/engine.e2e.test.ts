@@ -170,7 +170,7 @@ describe('sync engine against the real Worker', () => {
     const unsent = (await a.store.workoutUploadCounts()).pending;
     expect(unsent).toBeGreaterThan(0);
     await reopened.engine.start();
-    expect(reopened.engine.getSnapshot().firstUpload).toMatchObject({ total: unsent });
+    expect(reopened.engine.getSnapshot().firstUpload).toEqual({ sent: 3 - unsent, total: 3 });
     await reopened.engine.syncNow();
     expect(reopened.engine.getSnapshot()).toMatchObject({ status: 'todoSubido', pending: 0 });
     reopened.engine.stop();
