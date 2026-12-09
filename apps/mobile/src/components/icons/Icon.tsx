@@ -155,8 +155,6 @@ const ICONS = {
       <Path d="M4 7l8 6 8-6" />
     </>
   ),
-  /** Cloud: everything uploaded (design/A6). */
-  cloud: <Path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18z" />,
   /** Cloud with a slash: no signal (design/A2, A3). */
   cloudOff: (
     <>
