@@ -562,7 +562,9 @@ export function patchPlannedExercise(
 }
 
 /** V2: a workout only in the account (digest, no rows) cannot be edited, deleted or finished. */
-export function assertEditableWorkout<T extends { id: ID; onlyInAccount?: boolean }>(workout: T): T {
+export function assertEditableWorkout<T extends { id: ID; onlyInAccount?: boolean }>(
+  workout: T,
+): T {
   if (workout.onlyInAccount === true) throw new WorkoutOnlyInAccountError([workout.id]);
   return workout;
 }

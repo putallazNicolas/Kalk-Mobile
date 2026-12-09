@@ -5,6 +5,7 @@ import {
   MAX_PLANNED_SETS,
   NotFoundError,
   ValidationError,
+  WorkoutOnlyInAccountError,
   type Accessory,
   type CreateDomainServices,
   type DataSnapshot,
@@ -24,7 +25,12 @@ import {
   type RoutineDayDetail,
   type TrackingType,
   type WeeklyStat,
+  type BestSet,
+  type BestTimeSet,
+  type Workout,
   type WorkoutDetail,
+  type WorkoutDigest,
+  type WorkoutDigestExercise,
   type WorkoutExercise,
   type WorkoutListItem,
   type WorkoutSet,
@@ -34,9 +40,10 @@ import {
 } from '../contracts';
 import { groupLabels } from '../groups';
 import { summarizePlannedSets } from '../plan';
-import { sortAccessoryIds, trackingFields } from '../rules';
+import { assertEditableWorkout, sortAccessoryIds, trackingFields } from '../rules';
+import { digestsOf } from '../sync/digestRepo';
 import { convertPlannedSets, repsListToDurations, repsToSeconds } from '../trackingConversion';
-import { combinationRecords, setBehind } from './accessoryRecords';
+import { combinationRecords, setBehind, type DigestCombination } from './accessoryRecords';
 import {
   buildExportPayload,
   importResultOf,
@@ -126,6 +133,38 @@ function convertHistory(data: DataSnapshot, exercise: Exercise): void {
   });
 }
 
+/** The strongest of several best sets (highest e1RM; ties: heavier). */
+function strongestSet(sets: (BestSet | undefined)[]): BestSet | undefined {
+  let best: BestSet | undefined;
+  for (const s of sets) {
+    if (!s) continue;
+    if (
+      !best ||
+      s.e1rmKg > best.e1rmKg ||
+      (s.e1rmKg === best.e1rmKg && s.weightKg > best.weightKg)
+    ) {
+      best = s;
+    }
+  }
+  return best;
+}
+
+/** The longest of several best timed sets (ties: heavier). */
+function longestTime(sets: (BestTimeSet | undefined)[]): BestTimeSet | undefined {
+  let best: BestTimeSet | undefined;
+  for (const s of sets) {
+    if (!s) continue;
+    if (
+      !best ||
+      s.durationSeconds > best.durationSeconds ||
+      (s.durationSeconds === best.durationSeconds && (s.weightKg ?? 0) > (best.weightKg ?? 0))
+    ) {
+      best = s;
+    }
+  }
+  return best;
+}
+
 export const createDomainServices: CreateDomainServices = (repos, options = {}) => {
   const clock = options.now ?? (() => new Date());
   const nowIso = (): string => clock().toISOString();
@@ -137,6 +176,110 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
   };
 
   const allSets = (w: WorkoutDetail) => w.exercises.flatMap((e) => e.sets);
+
+  // --- Workouts only in the account (V2): their digests stand in for the rows they do not have ---
+
+  /** One session of an exercise inside a digest (a workout only in the account). */
+  interface DigestHit {
+    workout: Workout;
+    digest: WorkoutDigest;
+    entry: WorkoutDigestExercise;
+  }
+
+  /** The workouts only in the account that have a digest, most recent first. */
+  const onlyInAccountWorkouts = async (): Promise<
+    { workout: Workout; digest: WorkoutDigest }[]
+  > => {
+    const store = digestsOf(repos);
+    if (!store) return [];
+    const digests = await store.all();
+    if (digests.size === 0) return [];
+    return (await repos.workouts.listFinished()).flatMap((workout) => {
+      const digest = workout.onlyInAccount === true ? digests.get(workout.id) : undefined;
+      return digest ? [{ workout, digest }] : [];
+    });
+  };
+
+  /** Digest sessions by exercise, each list most recent first. */
+  const digestIndex = async (excludeWorkoutId?: ID): Promise<Map<ID, DigestHit[]>> => {
+    const index = new Map<ID, DigestHit[]>();
+    for (const { workout, digest } of await onlyInAccountWorkouts()) {
+      if (workout.id === excludeWorkoutId) continue;
+      for (const entry of digest.exercises) {
+        index.set(entry.exerciseId, [
+          ...(index.get(entry.exerciseId) ?? []),
+          { workout, digest, entry },
+        ]);
+      }
+    }
+    return index;
+  };
+
+  const digestHistory = async (exerciseId: ID, excludeWorkoutId?: ID): Promise<DigestHit[]> =>
+    (await digestIndex(excludeWorkoutId)).get(exerciseId) ?? [];
+
+  /** The best set of a digest session as the single set "Anterior" / "Reciente" can show. */
+  const digestSets = (entry: WorkoutDigestExercise): PreviousPerformance['sets'] => {
+    if (entry.bestSet) {
+      return [{ setIndex: 1, weightKg: entry.bestSet.weightKg, reps: entry.bestSet.reps }];
+    }
+    if (entry.bestTimeSet) {
+      return [
+        {
+          setIndex: 1,
+          durationSeconds: entry.bestTimeSet.durationSeconds,
+          ...(entry.bestTimeSet.weightKg !== undefined
+            ? { weightKg: entry.bestTimeSet.weightKg }
+            : {}),
+        },
+      ];
+    }
+    return [];
+  };
+
+  /** The bests of a digest session per accessory combination ([] = no accessories). */
+  const digestCombinations = (hit: DigestHit): DigestCombination[] =>
+    hit.entry.byAccessories?.map((b) => ({ accessoryIds: b.accessoryIds, bests: b })) ?? [
+      { accessoryIds: [], bests: hit.entry.bests },
+    ];
+
+  /** Only a digest workout that has no digest is a bug; it still must not be edited. */
+  /** The offline view of a workout only in the account: everything comes from its digest. */
+  const summaryFromDigest = async (detail: WorkoutDetail): Promise<WorkoutSummary> => {
+    const digest = await digestsOf(repos)?.get(detail.id);
+    if (!digest) throw new WorkoutOnlyInAccountError([detail.id]);
+    const { exercises: _exercises, groups: _groups, ...workout } = detail;
+    const catalog = await exerciseCatalog(digest.exercises.map((e) => e.exerciseId));
+    return {
+      workout,
+      durationSeconds: digest.durationSeconds,
+      completedSets: digest.completedSets,
+      totalSets: digest.totalSets,
+      volumeKg: digest.volumeKg,
+      timedSecondsTotal: digest.timedSecondsTotal,
+      exerciseCount: digest.exerciseCount,
+      exercises: digest.exercises.map((e): WorkoutSummaryExercise => ({
+        workoutExerciseId: e.workoutExerciseId,
+        exerciseId: e.exerciseId,
+        exerciseName: catalog.get(e.exerciseId)?.name ?? '',
+        completedSets: e.completedSets,
+        totalSets: e.totalSets,
+        volumeKg: e.volumeKg,
+        skipped: e.skipped,
+        ...(e.bestSet ? { bestSet: e.bestSet } : {}),
+        ...(e.bestTimeSet ? { bestTimeSet: e.bestTimeSet } : {}),
+        durationSecondsTotal: e.durationSecondsTotal,
+        ...(e.note !== undefined ? { note: e.note } : {}),
+        ...(e.groupLabel !== undefined ? { groupLabel: e.groupLabel } : {}),
+      })),
+      groups: [],
+      personalRecords: [],
+      fromDigest: true,
+    };
+  };
+
+  const requireEditable = async (id: ID): Promise<WorkoutDetail> =>
+    assertEditableWorkout(await requireWorkout(id));
 
   // --- Accessories (v6, design/S9) ---
 
@@ -223,9 +366,13 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       excludeWorkoutId: opts?.excludeWorkoutId,
     });
     // Most recent finished session that actually has completed sets.
+    const fromDigest = (await digestHistory(exerciseId, opts?.excludeWorkoutId)).find(
+      (hit) => hit.entry.completedSets > 0,
+    );
     for (const entry of history) {
       const done = completedSets(entry.sets);
       if (done.length === 0) continue;
+      if (fromDigest && fromDigest.workout.startedAt > entry.workout.startedAt) break;
       return {
         workoutId: entry.workout.id,
         date: entry.workout.startedAt,
@@ -239,7 +386,15 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         ...(entry.workoutExercise.note !== undefined ? { note: entry.workoutExercise.note } : {}),
       };
     }
-    return null;
+    return fromDigest
+      ? {
+          workoutId: fromDigest.workout.id,
+          date: fromDigest.workout.startedAt,
+          sets: digestSets(fromDigest.entry),
+          ...(fromDigest.entry.note !== undefined ? { note: fromDigest.entry.note } : {}),
+          fromDigest: true,
+        }
+      : null;
   };
 
   /** Pending sets whose weight is prefilled from the last session of the exercise. */
@@ -307,7 +462,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
   };
 
   const requireInProgress = async (workoutId: ID): Promise<WorkoutDetail> => {
-    const workout = await requireWorkout(workoutId);
+    const workout = await requireEditable(workoutId);
     if (workout.finishedAt !== undefined) throw new ValidationError('the workout is finished');
     return workout;
   };
@@ -333,13 +488,21 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const previous = history
         .filter((h) => h.workout.startedAt < detail.startedAt)
         .flatMap((h) => completedSets(h.sets));
-      if (previous.length === 0) continue;
+      const digestPrevious = (await digestHistory(exerciseId, detail.id)).filter(
+        (h) => h.workout.startedAt < detail.startedAt && h.entry.completedSets > 0,
+      );
+      if (previous.length === 0 && digestPrevious.length === 0) continue;
       const exercise = catalog.get(exerciseId);
       const exerciseName = exercise?.name ?? '';
       const timed = exercise?.trackingType === 'time';
       const usesLoad = exercise?.usesLoad === true;
       if (timed) {
-        const result = timeRecordOf(current, previous, usesLoad);
+        const result = timeRecordOf(
+          current,
+          previous,
+          usesLoad,
+          digestPrevious.flatMap((h) => h.entry.bests.timedFront),
+        );
         if (result) {
           personalRecords.push({
             exerciseId,
@@ -352,8 +515,22 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         }
       } else {
         const checks = [
-          { type: 'weight' as const, now: maxWeightOf(current), before: maxWeightOf(previous) },
-          { type: 'e1rm' as const, now: maxE1rmOf(current), before: maxE1rmOf(previous) },
+          {
+            type: 'weight' as const,
+            now: maxWeightOf(current),
+            before: Math.max(
+              maxWeightOf(previous),
+              ...digestPrevious.map((h) => h.entry.bests.maxWeightKg),
+            ),
+          },
+          {
+            type: 'e1rm' as const,
+            now: maxE1rmOf(current),
+            before: Math.max(
+              maxE1rmOf(previous),
+              ...digestPrevious.map((h) => h.entry.bests.maxE1rmKg),
+            ),
+          },
         ];
         for (const c of checks) {
           if (c.now > c.before) {
@@ -377,6 +554,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
             usesLoad,
             current,
             previous,
+            previousDigest: digestPrevious.flatMap(digestCombinations),
           }),
         );
       }
@@ -563,11 +741,21 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const count = Math.floor(limit);
       if (!(count > 0)) return [];
       const found: RecentExercise[] = [];
+      const digests = await digestIndex();
       for (const exercise of await repos.exercises.list()) {
         const [last] = await repos.workouts.getExerciseHistory(exercise.id, {
           limit: 1,
           includeInProgress: true,
         });
+        const [hit] = digests.get(exercise.id) ?? [];
+        if (hit && (!last || hit.workout.startedAt > last.workout.startedAt)) {
+          found.push({
+            exercise,
+            lastDate: hit.workout.startedAt,
+            lastSets: digestSets(hit.entry),
+          });
+          continue;
+        }
         if (!last) continue;
         const done = completedSets(last.sets);
         found.push({
@@ -596,7 +784,9 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       for (let offset = 0; result.length < count; offset += pageSize) {
         const page = await repos.workouts.listFinished({ limit: pageSize, offset });
         for (const workout of page) {
-          if (workout.kind !== 'free' || result.length >= count) continue;
+          if (workout.kind !== 'free' || workout.onlyInAccount === true || result.length >= count) {
+            continue;
+          }
           const detail = await requireWorkout(workout.id);
           const items = detail.exercises.filter((e) => !e.skipped && e.sets.length > 0);
           if (items.length === 0) continue;
@@ -623,7 +813,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         throw new ValidationError('the workout already has exercises');
       }
       const tracking = await trackingForAdding(target);
-      const source = await requireWorkout(sourceWorkoutId);
+      const source = await requireEditable(sourceWorkoutId);
       const items = source.exercises.filter((e) => !e.skipped && e.sets.length > 0);
       const catalog = await requireExercises(items.map((i) => i.exerciseId));
       const inputs: NewWorkoutExerciseInput[] = [];
@@ -639,10 +829,18 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const history = await repos.workouts.getExerciseHistory(exerciseId, {
         includeInProgress: true,
       });
-      return history.reduce((sum, h) => sum + completedSets(h.sets).length, 0);
+      const fromDigests = (await digestHistory(exerciseId)).reduce(
+        (sum, h) => sum + h.entry.completedSets,
+        0,
+      );
+      return history.reduce((sum, h) => sum + completedSets(h.sets).length, fromDigests);
     },
 
     async changeTrackingType(exerciseId, change) {
+      // Converting rewrites the sets of every workout with the exercise: the ones only in the
+      // account have to be downloaded first.
+      const blocking = (await digestHistory(exerciseId)).map((h) => h.workout.id);
+      if (blocking.length > 0) throw new WorkoutOnlyInAccountError([...new Set(blocking)]);
       // The catalog cannot be edited through ExerciseRepo, and history has to change together
       // with the exercise, so the whole thing is one snapshot -> edit -> restore (atomic).
       const snapshot = await repos.backup.snapshot();
@@ -745,7 +943,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     },
 
     async finishWorkout(workoutId, opts) {
-      const workout = await requireWorkout(workoutId);
+      const workout = await requireEditable(workoutId);
       const autoName =
         workout.kind === 'free' && workout.name === FREE_WORKOUT_DEFAULT_NAME
           ? freeWorkoutName(
@@ -763,6 +961,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     getPlanChanges,
 
     async applyPlanChanges(workoutId) {
+      await requireEditable(workoutId);
       const changes = await getPlanChanges(workoutId);
       if (changes.status !== 'changed') {
         throw new ValidationError(`the plan has nothing to apply (${changes.status})`);
@@ -815,7 +1014,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
     },
 
     async keepPlan(workoutId) {
-      await requireWorkout(workoutId);
+      await requireEditable(workoutId);
       await repos.workouts.update(workoutId, { planChangeDecision: 'kept' });
     },
 
@@ -832,17 +1031,26 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           excludeWorkoutId: workoutId,
         });
         const earlier = history.filter((h) => h.workout.startedAt < detail.startedAt);
+        const digestEarlier = (await digestHistory(exerciseId, workoutId)).filter(
+          (h) => h.workout.startedAt < detail.startedAt,
+        );
         const exercise = catalog.get(exerciseId);
         const exerciseName = exercise?.name ?? '';
         if (exercise?.trackingType === 'time') {
-          const previousTime = bestTimeSetOf(
-            earlier.flatMap((h) => h.sets),
-            exercise.usesLoad === true,
-          );
+          const previousTime = longestTime([
+            bestTimeSetOf(
+              earlier.flatMap((h) => h.sets),
+              exercise.usesLoad === true,
+            ),
+            ...digestEarlier.map((h) => h.entry.bestTimeSet),
+          ]);
           impact.push({ exerciseId, exerciseName, ...(previousTime ? { previousTime } : {}) });
           continue;
         }
-        const previous = bestSetOf(earlier.flatMap((h) => h.sets));
+        const previous = strongestSet([
+          bestSetOf(earlier.flatMap((h) => h.sets)),
+          ...digestEarlier.map((h) => h.entry.bestSet),
+        ]);
         impact.push({ exerciseId, exerciseName, ...(previous ? { previous } : {}) });
       }
       return impact;
@@ -850,6 +1058,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
 
     async getWorkoutSummary(workoutId): Promise<WorkoutSummary> {
       const detail = await requireWorkout(workoutId);
+      if (detail.onlyInAccount === true) return summaryFromDigest(detail);
       const { exercises: workoutExercises, groups: workoutGroups, ...workout } = detail;
       const sets = allSets(detail);
       const catalog = await exerciseCatalog(workoutExercises.map((e) => e.exerciseId));
@@ -916,7 +1125,18 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       if (!(limit > 0)) return [];
       const finished = await repos.workouts.listFinished({ limit: Math.floor(limit) });
       const items: WorkoutListItem[] = [];
+      const digests = digestsOf(repos);
       for (const w of finished) {
+        if (w.onlyInAccount === true) {
+          const digest = await digests?.get(w.id);
+          items.push({
+            workout: w,
+            durationSeconds: digest?.durationSeconds ?? durationSeconds(w.startedAt, workoutEnd(w)),
+            volumeKg: digest?.volumeKg ?? 0,
+            completedSets: digest?.completedSets ?? 0,
+          });
+          continue;
+        }
         const detail = await requireWorkout(w.id);
         const sets = allSets(detail);
         items.push({
@@ -934,6 +1154,24 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const usesLoad = (await repos.exercises.getById(exerciseId))?.usesLoad === true;
       const filter = options?.filter;
       const points: ExerciseProgressPoint[] = [];
+      // Sessions only in the account join by date; the digest has no per-set data, so an
+      // accessory filter leaves them out.
+      const digestPoints: (ExerciseProgressPoint & { startedAt: string })[] = filter
+        ? []
+        : (await digestHistory(exerciseId))
+            .filter((h) => h.entry.completedSets > 0)
+            .map((h) => ({
+              workoutId: h.workout.id,
+              date: h.workout.startedAt,
+              startedAt: h.workout.startedAt,
+              bestWeightKg: h.entry.bests.maxWeightKg,
+              bestE1rmKg: h.entry.bests.maxE1rmKg,
+              volumeKg: h.entry.volumeKg,
+              ...(h.entry.bestTimeSet ? { bestTimeSet: h.entry.bestTimeSet } : {}),
+              sets: [],
+              ...(h.entry.note !== undefined ? { note: h.entry.note } : {}),
+              fromDigest: true as const,
+            }));
       for (const entry of [...history].reverse()) {
         // AC-4b: "Con X" / "Sin X" keeps only the matching sets; sessions left empty are dropped.
         const done = completedSets(entry.sets).filter(
@@ -952,7 +1190,10 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
           ...(entry.workoutExercise.note !== undefined ? { note: entry.workoutExercise.note } : {}),
         });
       }
-      return points;
+      if (digestPoints.length === 0) return points;
+      return [...points, ...digestPoints.map(({ startedAt: _startedAt, ...point }) => point)].sort(
+        (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0),
+      );
     },
 
     async getWeeklyStats(weeks) {
@@ -975,7 +1216,10 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
         const stat = stats.get(weekStartOf(new Date(w.startedAt)).getTime());
         if (!stat) continue;
         stat.workouts += 1;
-        stat.volumeKg += volumeOf(allSets(await requireWorkout(w.id)));
+        stat.volumeKg +=
+          w.onlyInAccount === true
+            ? ((await digestsOf(repos)?.get(w.id))?.volumeKg ?? 0)
+            : volumeOf(allSets(await requireWorkout(w.id)));
       }
       return starts.flatMap((d) => {
         const s = stats.get(d.getTime());

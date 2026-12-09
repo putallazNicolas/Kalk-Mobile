@@ -544,7 +544,7 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
     async applyWorkoutDownload(workoutId, changes) {
       return applyInTransaction(async (result) => {
         await applyChanges(changes, result, false);
-        await db.run('UPDATE workouts SET "onlyInAccount" = 0 WHERE "id" = ?', [workoutId]);
+        await db.run('UPDATE workouts SET "onlyInAccount" = NULL WHERE "id" = ?', [workoutId]);
         await db.run('DELETE FROM workout_digests WHERE "workoutId" = ?', [workoutId]);
       });
     },
