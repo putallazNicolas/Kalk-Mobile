@@ -212,6 +212,17 @@ function App({ repositories }: { repositories: Repositories }) {
               animation: 'fade',
             }}
           />
+          {/* Account flow (design/S11): full screens, no native header, A1 is a root (no back). */}
+          <Stack.Screen
+            name="cuenta/bienvenida"
+            options={{ title: 'Bienvenida', headerShown: false, gestureEnabled: false }}
+          />
+          <Stack.Screen name="cuenta/email" options={{ title: 'Email', headerShown: false }} />
+          <Stack.Screen name="cuenta/codigo" options={{ title: 'Código', headerShown: false }} />
+          <Stack.Screen
+            name="cuenta/privacidad"
+            options={{ title: 'Privacidad', headerShown: false }}
+          />
           <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
           <Stack.Screen
             name="reordenar/[workoutId]"

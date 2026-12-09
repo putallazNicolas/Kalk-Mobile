@@ -34,7 +34,8 @@
         "foregroundImage": "./assets/brand/android/adaptive-foreground-1024.png",
         "monochromeImage": "./assets/brand/android/adaptive-monochrome-1024.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "bundler": "metro",

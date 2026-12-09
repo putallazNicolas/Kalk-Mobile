@@ -104,6 +104,32 @@ export const type = {
   prNum: { fontFamily: fonts.displayBold, fontSize: 16, lineHeight: 20, ...tnum },
   /** The "x/N" of the weekly meter on Hoy (design/P01, L5). */
   meterNum: { fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 18, ...tnum },
+  /** Welcome screen title of the account flow (design/A1), 52. */
+  authTitle: { fontFamily: fonts.display, fontSize: 52, lineHeight: 49.4, ...upper },
+  /** Welcome screen paragraph (design/A1), 17. */
+  authLead: { fontFamily: fonts.bodyRegular, fontSize: 17, lineHeight: 24.65 },
+  /** Paragraph under the title of the email, code and privacy screens (design/A2, A3, A9), 15. */
+  authBody: { fontFamily: fonts.bodyRegular, fontSize: 15, lineHeight: 21.75 },
+  /** The email inside that paragraph. */
+  authBodyBold: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 21.75 },
+  /** AuthButton label (design/S11), 17 ExtraBold. */
+  authButton: { fontFamily: fonts.bodyHeavy, fontSize: 17, lineHeight: 20 },
+  /** Underlined text button under the AuthButton ("Entrenar ahora…"), 16. */
+  authLink: { fontFamily: fonts.bodyBold, fontSize: 16, lineHeight: 20 },
+  /** Smaller underlined text button ("Entrenar sin cuenta · te quedan 3"), 15. */
+  authLinkS: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20 },
+  /** Error, status and notice lines of the account flow, 14. */
+  authNote: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 19.6 },
+  /** "Reintentar" inside a notice, 14 ExtraBold. */
+  authNoteAction: { fontFamily: fonts.bodyHeavy, fontSize: 14, lineHeight: 17 },
+  /** Fine print of the account flow ("Al seguir aceptás…"), 12.5. */
+  authHint: { fontFamily: fonts.bodyRegular, fontSize: 12.5, lineHeight: 18.125 },
+  /** "Reenviar en 0:42" / "Reenviar código" (ResendTimer), 15 Bold. */
+  authResend: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 18 },
+  /** "Pegar" button of the CodeInput, 14 Bold. */
+  authSmallButton: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
+  /** Row title of the privacy screen, 15 Bold. */
+  authRowTitle: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 18 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.bodyBold, fontSize: 16, lineHeight: 22 },
   /** Rows of a checklist sheet (ExerciseAccessorySheet), 16 semibold. */
@@ -168,6 +194,8 @@ const bodyInput = toInput(type.body);
 /** Multiline field of the NoteComposer (design/S10), 17. */
 const noteInput = { fontFamily: fonts.body, fontSize: 17 };
 const bodySInput = toInput(type.bodyS);
+/** Text of the EmailField (design/S11 A2): Barlow SemiBold 17. */
+const emailInput = { fontFamily: fonts.bodySemi, fontSize: 17 };
 /** Reps inputs of the edit sheet (44 for "same", 26 / 18 inside a per-set row). */
 const repsBigInput = { fontFamily: fonts.display, fontSize: 44, ...tnum };
 const repsSetInput = { fontFamily: fonts.display, fontSize: 26, ...tnum };
@@ -180,6 +208,7 @@ export const inputType = {
   bodyInput,
   noteInput,
   bodySInput,
+  emailInput,
   repsBigInput,
   repsSetInput,
   repsSetTextInput,
