@@ -1,7 +1,7 @@
 import { createDomainServices } from '../services';
 import { createSqlJsDriver } from '../testing/sqlJsDriver';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations } from './migrations';
-import { withoutV8Columns } from '../testing/v8Columns';
+import { withoutV8Columns, withoutV9Columns } from '../testing/v8Columns';
 import { createSqliteRepositories } from './index';
 
 const NOW = new Date('2026-11-29T12:00:00.000Z');
@@ -108,10 +108,10 @@ const snapshotTables = async (driver: Driver) => {
 
 describe('sqlite migration v4 -> v5 with real v4 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(8);
+    expect(LATEST_SCHEMA_VERSION).toBe(9);
     const driver = await buildV4Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(8);
+    expect(await version(driver)).toBe(9);
     const before = await snapshotTables(driver);
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await snapshotTables(driver)).toEqual(before);
@@ -145,7 +145,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
     expect(after.planned_exercises).toEqual(
       before.planned_exercises.map((row) => ({ ...row, groupId: null, notes: null })),
     );
-    expect(after.workouts).toEqual(
+    expect(withoutV9Columns(after.workouts)).toEqual(
       before.workouts.map((row) => ({
         ...row,
         planGroupsSnapshot: null,

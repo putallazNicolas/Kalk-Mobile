@@ -180,7 +180,7 @@ describe('sync store: applying remote changes', () => {
         order: 0,
       }),
     ]);
-    expect(result).toEqual({ applied: 3, skipped: 0, invalid: 0 });
+    expect(result).toEqual({ applied: 3, skipped: 0, invalid: 0, touchedOnlyInAccount: [] });
     expect(await store.pendingCount()).toBe(0);
     const routine = await repos.routines.getById('r-remote');
     expect(routine?.name).toBe('De otro teléfono');
@@ -326,7 +326,7 @@ describe('sync store: applying remote changes', () => {
       }),
       change('routine', 'bad', stamp(FAR), { id: 'bad' }), // NOT NULL columns missing
     ]);
-    expect(result).toEqual({ applied: 4, skipped: 0, invalid: 1 });
+    expect(result).toEqual({ applied: 4, skipped: 0, invalid: 1, touchedOnlyInAccount: [] });
     expect((await repos.settings.get()).unit).toBe('lb');
     expect((await repos.exercises.getById('e1'))?.name).toBe('E');
     expect(await repos.routines.getById('bad')).toBeNull();

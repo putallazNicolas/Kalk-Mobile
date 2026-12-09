@@ -57,6 +57,7 @@ export function createBackupRepo({ db }: SqliteContext): BackupRepo {
           await db.run(`DELETE FROM ${spec.table}`);
         }
         await db.run('DELETE FROM settings');
+        await db.run('DELETE FROM workout_digests');
         for (const [key, spec] of INSERT_ORDER) {
           for (const row of (snapshot[key] ?? []) as object[]) {
             await insertRow(db, spec as TableSpec<object>, row);

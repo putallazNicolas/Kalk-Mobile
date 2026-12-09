@@ -1,8 +1,9 @@
-import type { Repositories } from '../contracts';
+import type { RepositoriesWithDigests } from '../sync/digestRepo';
 import { buildSeedExercises } from '../memory';
 import type { SqliteContext } from './context';
 import { createAccessoryRepo } from './accessories';
 import { createBackupRepo } from './backup';
+import { createDigestRepo } from './digests';
 import type { SqlDriver } from './driver';
 import { inTransaction } from './driver';
 import { createExerciseRepo } from './exercises';
@@ -31,7 +32,7 @@ async function seedExercises(ctx: SqliteContext): Promise<void> {
 export async function createSqliteRepositories(
   driver: SqlDriver,
   options: SqliteRepositoriesOptions = {},
-): Promise<Repositories> {
+): Promise<RepositoriesWithDigests> {
   await runMigrations(driver);
   const clock = options.now ?? (() => new Date());
   const ctx: SqliteContext = { db: driver, now: () => clock().toISOString() };
@@ -43,5 +44,6 @@ export async function createSqliteRepositories(
     settings: createSettingsRepo(ctx),
     accessories: createAccessoryRepo(ctx),
     backup: createBackupRepo(ctx),
+    digests: createDigestRepo(ctx),
   };
 }

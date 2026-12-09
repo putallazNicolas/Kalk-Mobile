@@ -1,4 +1,15 @@
-import { LOCAL_USER_ID, type Hlc, type ID, type SyncChange, type SyncEntity } from '../contracts';
+import {
+  FREE_WORKOUTS_WITHOUT_ACCOUNT,
+  LOCAL_USER_ID,
+  type Hlc,
+  type ID,
+  type SyncBootstrapResponse,
+  type SyncChange,
+  type SyncEntity,
+  type SyncPulledChange,
+} from '../contracts';
+import { buildSeedExercises } from '../memory';
+import { buildSeedAccessories } from '../seed';
 import { compareHlc, formatHlc, nextHlc } from '../sync/hlc';
 import { inTransaction, type SqlDriver } from './driver';
 import { SYNCED_TABLES, type SyncedTable } from './migrationV8';
@@ -11,12 +22,13 @@ import {
   ROUTINES,
   ROUTINE_DAYS,
   ROUTINE_WEEKS,
-  WORKOUTS,
+  WORKOUTS_SYNC,
   WORKOUT_EXERCISES,
   WORKOUT_GROUPS,
   WORKOUT_SETS,
   WORKOUT_SET_ACCESSORIES,
   fromRow,
+  insertRow,
   upsertRow,
   type TableSpec,
 } from './tables';
@@ -32,11 +44,26 @@ export interface SyncState {
   lastBackupAt?: string;
   /** Last HLC given to a local change. */
   lastHlc?: Hlc;
-  /** Finished workouts while there was no account (drives `registroRequerido`). */
+  /** Workouts started while there was no account (drives `registroRequerido`). */
   workoutsWithoutAccount: number;
+  /** A bootstrap download in progress; absent when none (V2 stage 3). */
+  bootstrap?: BootstrapProgress;
 }
 
-export type SyncStatePatch = Partial<Omit<SyncState, 'deviceId'>>;
+/** Where an interrupted bootstrap resumes. */
+export interface BootstrapProgress {
+  /** The `since` the first page fixed: the incremental pull starts here once the bootstrap ends. */
+  since: number;
+  /** Cursor of the next page. */
+  cursor?: string;
+  /** Workouts received so far (complete or digest) of `total`. */
+  received: number;
+  total: number;
+}
+
+export type SyncStatePatch = Partial<Omit<SyncState, 'deviceId' | 'bootstrap'>> & {
+  bootstrap?: BootstrapProgress | null;
+};
 
 export interface ApplyResult {
   /** Rows written or deleted locally. */
@@ -45,7 +72,14 @@ export interface ApplyResult {
   skipped: number;
   /** Rows that could not be written (malformed payload); the rest of the batch goes on. */
   invalid: number;
+  /**
+   * Workouts only in the account (Workout.onlyInAccount) that this batch brought a child row of.
+   * The row is not written (the workout is not complete): download the workout.
+   */
+  touchedOnlyInAccount: ID[];
 }
+
+export type WorkoutLocalState = 'missing' | 'onlyInAccount' | 'complete';
 
 /**
  * Local side of sync (docs/V2-PLAN.md §5, §7, §8). The engine (next PR) talks to the API and uses
@@ -83,6 +117,25 @@ export interface SyncStore {
    * account, without queuing it again, and the id is stored in `sync_state`.
    */
   assignAccount(accountId: string): Promise<void>;
+  /**
+   * One page of a bootstrap, in one transaction: applies its rows like `applyRemote` (no outbox),
+   * stores the digests and marks as only in the account each workout that came with a digest
+   * unless the phone already has it complete, and records the progress (cursor, received, total).
+   * The last page ends the bootstrap and sets the pull cursor to the page's `since`.
+   */
+  applyBootstrap(page: SyncBootstrapResponse): Promise<ApplyResult>;
+  /**
+   * Applies the rows of one downloaded workout (every one, even of a workout marked as only in the
+   * account) and then clears the mark and the digest: the workout is complete and editable.
+   */
+  applyWorkoutDownload(workoutId: ID, changes: SyncPulledChange[]): Promise<ApplyResult>;
+  workoutLocalState(workoutId: ID): Promise<WorkoutLocalState>;
+  /**
+   * Back to a fresh install: the catalog seed only, no digests, outbox, row stamps or sync state
+   * (the device id, the HLC and the per-device `hintsSeen` stay), no account, and the free-workout
+   * counter used up (the next workout asks for an account).
+   */
+  wipeLocalData(): Promise<void>;
 }
 
 /** Table spec and key columns of every entity stored as plain rows (settings are key/value). */
@@ -96,7 +149,7 @@ const SPECS: Record<Exclude<SyncEntity, 'setting'>, [TableSpec<object>, readonly
   routineDay: [erase(ROUTINE_DAYS), ['id']],
   plannedExercise: [erase(PLANNED_EXERCISES), ['id']],
   plannedGroup: [erase(PLANNED_GROUPS), ['id']],
-  workout: [erase(WORKOUTS), ['id']],
+  workout: [erase(WORKOUTS_SYNC), ['id']],
   workoutExercise: [erase(WORKOUT_EXERCISES), ['id']],
   workoutGroup: [erase(WORKOUT_GROUPS), ['id']],
   workoutSet: [erase(WORKOUT_SETS), ['id']],
@@ -120,7 +173,24 @@ interface OutboxRow {
   hlc: string | null;
 }
 
-export function createSyncStore(db: SqlDriver): SyncStore {
+/** Entities that belong to one workout (their rows are only complete once it is downloaded). */
+const WORKOUT_CHILDREN: ReadonlySet<SyncEntity> = new Set<SyncEntity>([
+  'workoutExercise',
+  'workoutGroup',
+  'workoutSet',
+  'workoutSetAccessory',
+]);
+
+const bootstrapColumns = (
+  progress: BootstrapProgress | null,
+): [string, string | number | null][] => [
+  ['bootstrapSince', progress?.since ?? null],
+  ['bootstrapCursor', progress?.cursor ?? null],
+  ['bootstrapReceived', progress?.received ?? 0],
+  ['bootstrapTotal', progress?.total ?? 0],
+];
+
+export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date()): SyncStore {
   const getState = async (): Promise<SyncState> => {
     const row = await db.first<{
       deviceId: string;
@@ -129,8 +199,12 @@ export function createSyncStore(db: SqlDriver): SyncStore {
       lastBackupAt: string | null;
       lastHlc: string | null;
       workoutsWithoutAccount: number;
+      bootstrapCursor: string | null;
+      bootstrapSince: number | null;
+      bootstrapReceived: number;
+      bootstrapTotal: number;
     }>('SELECT * FROM sync_state WHERE "id" = 1');
-    if (!row) throw new Error('sync_state is missing: the database is not on schema v8');
+    if (!row) throw new Error('sync_state is missing: the database is not on schema v9');
     return {
       deviceId: row.deviceId,
       accountId: row.accountId,
@@ -138,6 +212,16 @@ export function createSyncStore(db: SqlDriver): SyncStore {
       ...(row.lastBackupAt === null ? {} : { lastBackupAt: row.lastBackupAt }),
       ...(row.lastHlc === null ? {} : { lastHlc: row.lastHlc }),
       workoutsWithoutAccount: row.workoutsWithoutAccount,
+      ...(row.bootstrapSince === null
+        ? {}
+        : {
+            bootstrap: {
+              since: row.bootstrapSince,
+              ...(row.bootstrapCursor === null ? {} : { cursor: row.bootstrapCursor }),
+              received: row.bootstrapReceived,
+              total: row.bootstrapTotal,
+            },
+          }),
     };
   };
 
@@ -222,6 +306,90 @@ export function createSyncStore(db: SqlDriver): SyncStore {
     }
   };
 
+  const isOnlyInAccount = async (workoutId: ID): Promise<boolean> =>
+    (await db.first('SELECT 1 AS one FROM workouts WHERE "id" = ? AND "onlyInAccount" = 1', [
+      workoutId,
+    ])) !== null;
+
+  /**
+   * Writes the changes that are newer than the local version (the caller owns the transaction, the
+   * foreign keys and the applying flag). With `guardMarked`, a child row of a workout that is only
+   * in the account is not written and the workout is reported instead: it comes complete by
+   * download.
+   */
+  const applyChanges = async (
+    changes: SyncChange[],
+    result: ApplyResult,
+    guardMarked: boolean,
+  ): Promise<void> => {
+    const { deviceId } = await getState();
+    for (const change of changes) {
+      if (guardMarked && WORKOUT_CHILDREN.has(change.entity)) {
+        const workoutId =
+          change.workoutId ?? (await workoutIdOf(change.entity, change.id, change.payload));
+        if (workoutId !== undefined && (await isOnlyInAccount(workoutId))) {
+          if (!result.touchedOnlyInAccount.includes(workoutId)) {
+            result.touchedOnlyInAccount.push(workoutId);
+          }
+          result.skipped += 1;
+          continue;
+        }
+      }
+      const local = await localStamp(change.entity, change.id, deviceId);
+      if (local !== null && compareHlc(change.updatedAt, local) <= 0) {
+        result.skipped += 1;
+        continue;
+      }
+      try {
+        await writeRemote(change);
+      } catch {
+        result.invalid += 1;
+        continue;
+      }
+      if (
+        change.entity === 'workout' &&
+        (change.payload === null || typeof change.payload.deletedAt === 'string')
+      ) {
+        await db.run('DELETE FROM workout_digests WHERE "workoutId" = ?', [change.id]);
+      }
+      await db.run('DELETE FROM sync_outbox WHERE "entity" = ? AND "id" = ?', [
+        change.entity,
+        change.id,
+      ]);
+      await db.run(
+        `INSERT INTO sync_row_hlc ("entity", "id", "hlc") VALUES (?, ?, ?)
+         ON CONFLICT("entity", "id") DO UPDATE SET "hlc" = excluded."hlc"`,
+        [change.entity, change.id, change.updatedAt],
+      );
+      result.applied += 1;
+    }
+  };
+
+  /**
+   * Rows come in any order and across pages (a child can arrive before its parent): foreign keys
+   * are off while applying, the triggers are off too (no echo). Every cascaded delete already
+   * travels as its own tombstone.
+   */
+  const applyInTransaction = async (
+    body: (result: ApplyResult) => Promise<void>,
+  ): Promise<ApplyResult> => {
+    const result: ApplyResult = { applied: 0, skipped: 0, invalid: 0, touchedOnlyInAccount: [] };
+    await db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      await inTransaction(db, async () => {
+        await setApplying(true);
+        try {
+          await body(result);
+        } finally {
+          await setApplying(false);
+        }
+      });
+    } finally {
+      await db.exec('PRAGMA foreign_keys = ON');
+    }
+    return result;
+  };
+
   return {
     getState,
 
@@ -234,6 +402,7 @@ export function createSyncStore(db: SqlDriver): SyncStore {
       if (patch.workoutsWithoutAccount !== undefined) {
         columns.push(['workoutsWithoutAccount', patch.workoutsWithoutAccount]);
       }
+      if (patch.bootstrap !== undefined) columns.push(...bootstrapColumns(patch.bootstrap));
       if (columns.length > 0) {
         await db.run(
           `UPDATE sync_state SET ${columns.map(([c]) => `"${c}" = ?`).join(', ')} WHERE "id" = 1`,
@@ -280,7 +449,6 @@ export function createSyncStore(db: SqlDriver): SyncStore {
               : typeof payload.deletedAt === 'string'
                 ? payload.deletedAt
                 : null;
-          if (payload !== null) delete payload.onlyInAccount; // local only, never travels
           const workoutId = await workoutIdOf(row.entity, row.id, payload);
           changes.push({
             entity: row.entity,
@@ -317,47 +485,118 @@ export function createSyncStore(db: SqlDriver): SyncStore {
     },
 
     async applyRemote(changes) {
-      const result: ApplyResult = { applied: 0, skipped: 0, invalid: 0 };
-      if (changes.length === 0) return result;
-      const { deviceId } = await getState();
-      // Rows come in any order and across pages (a child can arrive before its parent): foreign
-      // keys are off while applying. Every cascaded delete already travels as its own tombstone.
+      if (changes.length === 0) {
+        return { applied: 0, skipped: 0, invalid: 0, touchedOnlyInAccount: [] };
+      }
+      return applyInTransaction(async (result) => {
+        await applyChanges(changes, result, true);
+      });
+    },
+
+    async applyBootstrap(page) {
+      return applyInTransaction(async (result) => {
+        await applyChanges(page.changes, result, true);
+        for (const digest of page.digests) {
+          const local = await db.first<{ rows: number }>(
+            `SELECT (SELECT COUNT(*) FROM workout_exercises WHERE "workoutId" = w."id") AS rows
+               FROM workouts w WHERE w."id" = ? AND w."deletedAt" IS NULL`,
+            [digest.workoutId],
+          );
+          // Nothing to mark when the phone does not have the workout or has it complete already.
+          if (local === null || local.rows > 0) continue;
+          await db.run('UPDATE workouts SET "onlyInAccount" = 1 WHERE "id" = ?', [
+            digest.workoutId,
+          ]);
+          await db.run(
+            `INSERT INTO workout_digests ("workoutId", "digest") VALUES (?, ?)
+             ON CONFLICT("workoutId") DO UPDATE SET "digest" = excluded."digest"`,
+            [digest.workoutId, JSON.stringify(digest)],
+          );
+        }
+        const state = await getState();
+        const received =
+          (state.bootstrap?.received ?? 0) +
+          page.changes.filter((c) => c.entity === 'workout').length;
+        if (page.hasMore) {
+          const next: BootstrapProgress = {
+            since: page.since,
+            ...(page.cursor === undefined ? {} : { cursor: page.cursor }),
+            received,
+            total: page.totalWorkouts,
+          };
+          await db.run(
+            `UPDATE sync_state SET ${bootstrapColumns(next)
+              .map(([c]) => `"${c}" = ?`)
+              .join(', ')} WHERE "id" = 1`,
+            bootstrapColumns(next).map(([, v]) => v),
+          );
+        } else {
+          await db.run(
+            `UPDATE sync_state SET "since" = ?, ${bootstrapColumns(null)
+              .map(([c]) => `"${c}" = ?`)
+              .join(', ')} WHERE "id" = 1`,
+            [page.since, ...bootstrapColumns(null).map(([, v]) => v)],
+          );
+        }
+      });
+    },
+
+    async applyWorkoutDownload(workoutId, changes) {
+      return applyInTransaction(async (result) => {
+        await applyChanges(changes, result, false);
+        await db.run('UPDATE workouts SET "onlyInAccount" = 0 WHERE "id" = ?', [workoutId]);
+        await db.run('DELETE FROM workout_digests WHERE "workoutId" = ?', [workoutId]);
+      });
+    },
+
+    async workoutLocalState(workoutId) {
+      const row = await db.first<{ onlyInAccount: number }>(
+        'SELECT "onlyInAccount" FROM workouts WHERE "id" = ?',
+        [workoutId],
+      );
+      if (row === null) return 'missing';
+      return row.onlyInAccount === 1 ? 'onlyInAccount' : 'complete';
+    },
+
+    async wipeLocalData() {
       await db.exec('PRAGMA foreign_keys = OFF');
       try {
         await inTransaction(db, async () => {
           await setApplying(true);
           try {
-            for (const change of changes) {
-              const local = await localStamp(change.entity, change.id, deviceId);
-              if (local !== null && compareHlc(change.updatedAt, local) <= 0) {
-                result.skipped += 1;
-                continue;
+            for (const t of SYNCED_TABLES) {
+              if (t.table === 'settings') {
+                await db.run(`DELETE FROM settings WHERE "key" <> 'hintsSeen'`);
+              } else {
+                await db.run(`DELETE FROM ${t.table}`);
               }
-              try {
-                await writeRemote(change);
-              } catch {
-                result.invalid += 1;
-                continue;
-              }
-              await db.run('DELETE FROM sync_outbox WHERE "entity" = ? AND "id" = ?', [
-                change.entity,
-                change.id,
-              ]);
-              await db.run(
-                `INSERT INTO sync_row_hlc ("entity", "id", "hlc") VALUES (?, ?, ?)
-                 ON CONFLICT("entity", "id") DO UPDATE SET "hlc" = excluded."hlc"`,
-                [change.entity, change.id, change.updatedAt],
-              );
-              result.applied += 1;
+            }
+            await db.run('DELETE FROM workout_digests');
+            await db.run('DELETE FROM sync_outbox');
+            await db.run('DELETE FROM sync_row_hlc');
+            const at = now().toISOString();
+            for (const exercise of buildSeedExercises(at)) {
+              await insertRow(db, EXERCISES, exercise, { orIgnore: true });
+            }
+            for (const accessory of buildSeedAccessories(at)) {
+              await insertRow(db, ACCESSORIES, accessory, { orIgnore: true });
             }
           } finally {
             await setApplying(false);
           }
+          await db.run(
+            `UPDATE sync_state SET "accountId" = '', "since" = 0, "lastBackupAt" = NULL,
+               "workoutsWithoutAccount" = ?,
+               ${bootstrapColumns(null)
+                 .map(([c]) => `"${c}" = ?`)
+                 .join(', ')}
+             WHERE "id" = 1`,
+            [FREE_WORKOUTS_WITHOUT_ACCOUNT, ...bootstrapColumns(null).map(([, v]) => v)],
+          );
         });
       } finally {
         await db.exec('PRAGMA foreign_keys = ON');
       }
-      return result;
     },
 
     async assignAccount(accountId) {
