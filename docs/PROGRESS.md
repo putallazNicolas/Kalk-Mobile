@@ -1,5 +1,26 @@
 # Progreso
 
+## Teléfono vacío: baja solo lo último (2026-12-09)
+
+PRs: #98 (contratos y plan §9), #99 (parches de Expo 58.1), #100 (resumen liviano por entreno en `@gym/core`), #102
+(servidor: `GET /sync/bootstrap`, `GET /sync/workouts/:id`, resúmenes guardados en D1), #103 (por qué falló el código +
+cliente de login) y #104 (teléfono: SQLite v9, bootstrap, bajar un entreno viejo, cerrar sesión vacía el teléfono).
+
+**Qué quedó hecho.** Un teléfono vacío baja todo lo que no es historial, los 4 últimos entrenos completos y un resumen de
+cada entreno viejo (fecha, nombre, duración, mejor serie por ejercicio). Progreso, récords y «Anterior» funcionan sin
+señal con esos resúmenes. Un entreno viejo se baja entero al abrirlo con señal; sin señal se ve el resumen. Uno «solo en
+la cuenta» no se edita hasta bajarlo. La bajada y la primera subida se retoman tras cortes o al cerrar la app. Cerrar
+sesión avisa si hay cambios sin subir y, confirmado, deja el teléfono vacío (reemplaza el punto 5 de la etapa 1).
+Exportar no cambió (formato v8, sin los entrenos solo en la cuenta). **La app todavía no cambió para el usuario**: el
+motor se conecta con las pantallas de cuenta (etapa 2).
+
+**Para confirmar:** el tiempo de CPU del Worker al recalcular resúmenes (tope de 25 por pedido, plan gratis de 10 ms) se
+mide recién con el primer deploy.
+
+**Pendiente:** subir `digests` al contrato `Repositories` (hoy `RepositoriesWithDigests` en core).
+
+Consumo: 2 subagentes (`sonnet`): servidor y teléfono, reusados con `SendMessage`; 1 ronda de feedback cada uno.
+
 ## V2 · etapa 1: servidor, login por código y sincronización (2026-12-06)
 
 Plan técnico: `docs/V2-PLAN.md`. PRs: #89 (plan), #90 (contratos), #91 (Worker base: Hono + D1 + tests en workerd),
