@@ -7,9 +7,11 @@ import {
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AccountCard, AccountRow } from '../../components/account/AccountRow';
 import {
   AboutKalk,
   AccessoriesSetting,
@@ -29,12 +31,15 @@ import {
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
 import { useFocusAsync } from '../../data/useFocusAsync';
+import { syncSummary } from '../../lib/account/syncStatus';
+import { MOSTRAR_RESPALDO_ARCHIVO } from '../../lib/account/constants';
 import { configVersion } from '../../lib/appVersion';
 import { attempt } from '../../lib/errors';
 import { formatDayMonth, formatMonthYear, formatNumber } from '../../lib/format';
 import { formatSet } from '../../lib/formatSet';
 import { haptics } from '../../lib/haptics';
 import { restNotificationsSupported } from '../../lib/restNotifications';
+import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { colors, hit, radii, space, stroke } from '../../theme';
 
 const UNITS: WeightUnit[] = ['kg', 'lb'];
@@ -68,6 +73,8 @@ async function writeLastExport(date: Date): Promise<void> {
 }
 
 export default function PerfilScreen() {
+  const router = useRouter();
+  const account = useSyncSnapshot();
   const repos = useRepositories();
   const services = useServices();
   const { data, loading, error, reload } = useFocusAsync(() => repos.settings.get());
@@ -193,6 +200,27 @@ export default function PerfilScreen() {
         </View>
 
         <Text variant="label" style={styles.section}>
+          CUENTA
+        </Text>
+        <AccountCard>
+          {account.hasAccount ? (
+            <AccountRow
+              title="Cuenta"
+              detail={account.status === 'todoSubido' ? 'Todo subido' : syncSummary(account).title}
+              trailing={<Icon name="chevron" size={18} color="textTertiary" />}
+              onPress={() => router.push('/cuenta')}
+            />
+          ) : (
+            <AccountRow
+              title="Crear cuenta"
+              detail="Guardá tus entrenos en la nube."
+              trailing={<Icon name="chevron" size={18} color="textTertiary" />}
+              onPress={() => router.push('/cuenta/bienvenida')}
+            />
+          )}
+        </AccountCard>
+
+        <Text variant="label" style={styles.section}>
           UNIDAD DE PESO
         </Text>
         <SegmentedControl
@@ -250,42 +278,46 @@ export default function PerfilScreen() {
           onEnabledChange={(v) => void update({ accessoriesEnabled: v })}
         />
 
-        <Text variant="label" style={styles.section}>
-          TUS DATOS
-        </Text>
-        <View style={styles.dataCard}>
-          <View style={styles.notice} accessibilityRole="alert">
-            <Icon name="phone" size={22} color="accent" />
-            <View style={styles.noticeTexts}>
-              <Text variant="bodyMSemi">
-                Tus datos se guardan solo en este teléfono. Si borrás la app, se pierden. Exportalos
-                seguido.
+        {MOSTRAR_RESPALDO_ARCHIVO ? (
+          <>
+            <Text variant="label" style={styles.section}>
+              TUS DATOS
+            </Text>
+            <View style={styles.dataCard}>
+              <View style={styles.notice} accessibilityRole="alert">
+                <Icon name="phone" size={22} color="accent" />
+                <View style={styles.noticeTexts}>
+                  <Text variant="bodyMSemi">
+                    Tus datos se guardan solo en este teléfono. Si borrás la app, se pierden.
+                    Exportalos seguido.
+                  </Text>
+                  {lastExport ? (
+                    <Text variant="caption" color="textBody">
+                      {`Última exportación: ${sinceText(lastExport)}`}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <Button
+                title="Exportar datos"
+                size="lg"
+                icon="upload"
+                loading={exporting}
+                onPress={exportData}
+              />
+              <Button
+                title="Importar datos"
+                variant="secondary"
+                icon="download"
+                loading={importing}
+                onPress={importData}
+              />
+              <Text variant="caption" color="textTertiary" style={styles.center}>
+                Se exporta {exportFileName(new Date())}
               </Text>
-              {lastExport ? (
-                <Text variant="caption" color="textBody">
-                  {`Última exportación: ${sinceText(lastExport)}`}
-                </Text>
-              ) : null}
             </View>
-          </View>
-          <Button
-            title="Exportar datos"
-            size="lg"
-            icon="upload"
-            loading={exporting}
-            onPress={exportData}
-          />
-          <Button
-            title="Importar datos"
-            variant="secondary"
-            icon="download"
-            loading={importing}
-            onPress={importData}
-          />
-          <Text variant="caption" color="textTertiary" style={styles.center}>
-            Se exporta {exportFileName(new Date())}
-          </Text>
-        </View>
+          </>
+        ) : null}
 
         <View style={styles.about}>
           <AboutKalk

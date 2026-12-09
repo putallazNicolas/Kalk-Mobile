@@ -106,8 +106,19 @@ export const type = {
   meterNum: { fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 18, ...tnum },
   /** Welcome screen title of the account flow (design/A1), 52. */
   authTitle: { fontFamily: fonts.display, fontSize: 52, lineHeight: 49.4, ...upper },
+  /** Title of "Cuenta borrada" (design/A6), 46. */
+  authTitleS: { fontFamily: fonts.display, fontSize: 46, lineHeight: 43.7, ...upper },
+  /** The word to type in Borrar cuenta (design/A6), 17 / 700 spaced. */
+  authConfirmWord: { fontFamily: fonts.displayBold, fontSize: 17, letterSpacing: 1.36 },
   /** Welcome screen paragraph (design/A1), 17. */
   authLead: { fontFamily: fonts.bodyRegular, fontSize: 17, lineHeight: 24.65 },
+  /** Android top bar title (design/A6 Android): 20 / 600. */
+  appBarTitle: { fontFamily: fonts.bodySemi, fontSize: 20, lineHeight: 24 },
+  /** Count next to the sync indicator of Hoy (design/A5), 12 / 700. */
+  syncCount: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 16 },
+  /** Row title and subtitle of Cuenta (design/A6): 16 / 600 and 13 / 400. */
+  accountRowTitle: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 19 },
+  accountRowDetail: { fontFamily: fonts.bodyRegular, fontSize: 13, lineHeight: 16 },
   /** Paragraph under the title of the email, code and privacy screens (design/A2, A3, A9), 15. */
   authBody: { fontFamily: fonts.bodyRegular, fontSize: 15, lineHeight: 21.75 },
   /** The email inside that paragraph. */
