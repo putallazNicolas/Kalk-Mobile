@@ -65,7 +65,7 @@ export function HistoryList({ rows, collapsedCount = DEFAULT_COLLAPSED }: Histor
             </Text>
             {r.cloud ? (
               <View accessibilityLabel="Está en tu cuenta" accessible>
-                <Icon name="cloud" size={14} color="textTertiary" />
+                <Icon name="cloud" size={16} color="textTertiary" />
               </View>
             ) : null}
             {r.e1rm !== undefined ? (

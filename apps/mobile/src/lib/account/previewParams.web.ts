@@ -59,6 +59,13 @@ function readSync(): Partial<SyncSnapshot> | null {
 }
 export const PREVIEW_SYNC: Partial<SyncSnapshot> | null = readSync();
 
-/** Web preview only: `?cloud=1` draws the history and Progreso rows older than the 3 newest with the cloud. */
+const cloudParam: string | null =
+  typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('cloud') : null;
+
+/** Web preview only: `?cloud=1` draws the history and Progreso rows older than the 2 newest with the cloud. */
 export const PREVIEW_CLOUD: boolean =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cloud') === '1';
+  cloudParam === '1' || cloudParam === 'downloading' || cloudParam === 'error';
+
+/** Web preview only: `?cloud=downloading|error` freezes the old workout on that download state. */
+export const PREVIEW_CLOUD_STATE: 'downloading' | 'error' | undefined =
+  cloudParam === 'downloading' || cloudParam === 'error' ? cloudParam : undefined;

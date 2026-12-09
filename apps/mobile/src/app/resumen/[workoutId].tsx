@@ -45,7 +45,7 @@ import {
   kgToUnit,
 } from '../../lib/format';
 import { formatSet } from '../../lib/formatSet';
-import { PREVIEW_CLOUD } from '../../lib/account/previewParams';
+import { PREVIEW_CLOUD, PREVIEW_CLOUD_STATE } from '../../lib/account/previewParams';
 import { guestRemaining, marginNotice } from '../../lib/sync/margin';
 import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { useIsOnline } from '../../lib/sync/useIsOnline';
@@ -350,7 +350,10 @@ export default function SummaryScreen() {
   const online = useIsOnline();
   const onlyInAccount =
     data?.workout.onlyInAccount === true || (PREVIEW_CLOUD && data !== undefined);
-  const download = useWorkoutDownload(workoutId, onlyInAccount, online, reload);
+  const realDownload = useWorkoutDownload(workoutId, onlyInAccount, online, reload);
+  const download = PREVIEW_CLOUD_STATE
+    ? { ...realDownload, state: PREVIEW_CLOUD_STATE }
+    : realDownload;
   const locked = onlyInAccount && download.state !== 'ready';
   const [notes, setNotes] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
