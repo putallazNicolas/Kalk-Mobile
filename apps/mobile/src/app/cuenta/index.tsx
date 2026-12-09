@@ -190,7 +190,8 @@ function SyncIcon({
   tone: 'ok' | 'waiting' | 'error';
 }) {
   if (tone === 'error') return <Icon name="alert" size={18} color="danger" />;
-  if (snapshot.status === 'sinSeñal') return <Icon name="cloudOff" size={18} color="textDisabled" />;
+  if (snapshot.status === 'sinSeñal')
+    return <Icon name="cloudOff" size={18} color="textDisabled" />;
   return <Icon name="cloud" size={18} color={tone === 'ok' ? 'success' : 'textDisabled'} />;
 }
 
