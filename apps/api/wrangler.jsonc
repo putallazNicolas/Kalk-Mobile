@@ -56,7 +56,7 @@
         "ENVIRONMENT": "production",
         // Never "reveal" here: the Worker refuses to start with that combination.
         "EMAIL_MODE": "send",
-        "EMAIL_FROM": "Kalk <login@<YOUR_DOMAIN>>",
+        "EMAIL_FROM": "Kalk <codigo@kalk.com.ar>",
         "TEST_EMAILS": "",
       },
       "send_email": [{ "name": "EMAIL" }],
