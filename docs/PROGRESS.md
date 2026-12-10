@@ -14,6 +14,10 @@ modo prueba: el código vuelve en la respuesta para `TEST_EMAILS`). El EAS Updat
 4. En la pantalla del código aparece el recuadro **Modo prueba** con los 6 dígitos: tocalo y se completa solo.
 5. Entrás a la cuenta: la app sube tus entrenos (A4) y el ícono de la nube en Hoy pasa a «Todo subido».
 
+Verificado con `curl` (2026-12-10): `/health` → `{"ok":true,"environment":"test"}`; `POST /auth/code` con el email de
+prueba devuelve `testMode` + código (otro email: solo `{"ok":true}`); `POST /auth/verify` da la sesión;
+`GET /sync/bootstrap` → 200. Esa cuenta de prueba se borró (`DELETE /account`): tu primer registro arranca limpio.
+
 Consumo: 0 subagentes.
 
 ## El pedido de cuenta ya no bloquea sin servidor (`fix/pedido-sin-servidor`, 2026-12-10)
