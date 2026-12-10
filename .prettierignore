@@ -7,5 +7,6 @@ apps/mobile/assets
 design/*.dc.html
 design/canvas.json
 apps/api/worker-configuration.d.ts
+apps/site/worker-configuration.d.ts
 # Wrangler local state and cache (created by `wrangler types`, `wrangler dev` and the tests).
 **/.wrangler
