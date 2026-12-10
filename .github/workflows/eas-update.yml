@@ -61,6 +61,9 @@ jobs:
         working-directory: apps/mobile
         env:
           COMMIT_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+          # The API the app talks to (inlined at bundle time; not a secret): the test Worker, where the
+          # code comes back in the response for the TEST_EMAILS ("modo prueba"). See docs/SETUP-CLOUDFLARE.md.
+          EXPO_PUBLIC_API_URL: https://kalk-api-test.kalk-putallaz.workers.dev
         run: |
           MESSAGE="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
           eas update --branch preview --environment preview --non-interactive --message "$MESSAGE"
