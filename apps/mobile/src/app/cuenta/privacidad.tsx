@@ -8,6 +8,9 @@ import { Text } from '../../components/Text';
 import { PRIVACY_URL } from '../../lib/account/constants';
 import { colors, radii, space } from '../../theme';
 
+/** The address as people read it: no scheme. */
+const PRIVACY_LABEL = PRIVACY_URL.replace(/^https?:\/\//, '');
+
 const POINTS = [
   { title: 'Qué guardamos', text: 'Tu email y lo que anotás: rutinas, entrenos, notas y ajustes.' },
   { title: 'Para qué', text: 'Para respaldarlo y mostrártelo en tus teléfonos. Nada más.' },
@@ -45,7 +48,7 @@ export default function PrivacyRoute() {
           onPress={() => void openBrowserAsync(PRIVACY_URL)}
         />
         <Text variant="authHint" color="textTertiary" style={styles.note}>
-          Se abre en el navegador de la app, en getkalk.app/privacidad.
+          Se abre en el navegador de la app, en {PRIVACY_LABEL}.
         </Text>
       </ScrollView>
     </AuthScreen>

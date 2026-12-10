@@ -2,6 +2,8 @@
  * Account flow constants (design/S11). One file for the switches and numbers the screens share.
  */
 
+import { SITE_URL } from './config';
+
 /**
  * "Continuar con Apple" (design/A1, A2). Off until the app has its own build and the Apple Developer
  * account: off, A1 and A2 are the "hoy" variant, without Apple. See docs/DECISIONS.md.
@@ -12,7 +14,7 @@ export const appleSignIn = false;
 export const GUEST_ALLOWANCE = 3;
 
 /** Where "Leer la política completa" goes (design/A9). */
-export const PRIVACY_URL = 'https://getkalk.app/privacidad';
+export const PRIVACY_URL = `${SITE_URL}/privacidad`;
 
 /** Seconds between two code requests (ResendTimer, design/A3). */
 export const RESEND_SECONDS = 60;
