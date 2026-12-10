@@ -13,6 +13,7 @@ import { Text } from '../../components/Text';
 import { signOut } from '../../lib/account/accountFlows';
 import { ask } from '../../lib/account/ask';
 import { androidLook } from '../../lib/account/platformLook';
+import { ACCOUNTS_AVAILABLE } from '../../lib/account/config';
 import { PRIVACY_URL } from '../../lib/account/constants';
 import { syncSummary } from '../../lib/account/syncStatus';
 import { tokenStore } from '../../lib/account/tokenStore';
@@ -85,11 +86,15 @@ export default function CuentaRoute() {
       <AuthScreen onBack={() => router.back()} barTitle="Cuenta" topSpace={0}>
         <Header />
         <Text variant="authBody" color="textBody" style={styles.noAccount}>
-          Todavía no tenés cuenta. Creala para tener tus entrenos respaldados.
+          {ACCOUNTS_AVAILABLE
+            ? 'Todavía no tenés cuenta. Creala para tener tus entrenos respaldados.'
+            : 'Las cuentas todavía no están disponibles. Tus entrenos siguen guardados en este teléfono.'}
         </Text>
-        <View style={styles.cta}>
-          <AuthButton title="Crear cuenta" onPress={() => router.push('/cuenta/bienvenida')} />
-        </View>
+        {ACCOUNTS_AVAILABLE ? (
+          <View style={styles.cta}>
+            <AuthButton title="Crear cuenta" onPress={() => router.push('/cuenta/bienvenida')} />
+          </View>
+        ) : null}
       </AuthScreen>
     );
   }

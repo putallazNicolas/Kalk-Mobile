@@ -132,6 +132,7 @@ export class FakeSyncServer {
 
   private handle(request: FakeRequest, authorization: string | undefined) {
     const reply = (status: number, body: unknown) => ({ status, body });
+    if (request.path === '/health') return reply(200, { ok: true, environment: 'fake' });
     if (request.path === '/auth/refresh') {
       const token = (request.body as { refreshToken?: string } | undefined)?.refreshToken ?? '';
       const found = this.refresh.get(token);

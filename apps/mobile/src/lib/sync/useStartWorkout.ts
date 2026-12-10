@@ -13,8 +13,9 @@ export interface StartedWorkout<T> {
 /**
  * Wraps every way of starting a workout with the margin of design/A7:
  * - allowance left or an account: starts, and counts it (`onWorkoutStarted`);
- * - allowance used and signal: nothing starts, the AccountGate opens (`cuenta/pedido`);
- * - allowance used and no signal: starts anyway and remembers to ask when the signal is back.
+ * - allowance used and a server that answers: nothing starts, the AccountGate opens (`cuenta/pedido`);
+ * - allowance used and no signal or no server: starts anyway and asks when the server answers.
+ *   When the last contact did not confirm the server, a short `GET /health` decides first.
  * Resolves to `undefined` when nothing started (the gate opened, or `create` failed).
  */
 export function useStartWorkout() {
@@ -24,7 +25,12 @@ export function useStartWorkout() {
 
   return useCallback(
     async <T>(create: () => Promise<T | undefined>): Promise<StartedWorkout<T> | undefined> => {
-      const decision = decideStart(readSnapshot());
+      let decision = decideStart(readSnapshot());
+      if (decision === 'startOffline') {
+        // The last contact may be old: ask the server briefly. No answer: the workout starts.
+        await engine.checkServer().catch(() => false);
+        decision = decideStart(readSnapshot());
+      }
       if (decision === 'gate') {
         router.push('/cuenta/pedido');
         return undefined;

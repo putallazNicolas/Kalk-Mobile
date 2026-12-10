@@ -10,3 +10,18 @@ export function resolveApiUrl(value: string | undefined = process.env.EXPO_PUBLI
 }
 
 export const API_URL = resolveApiUrl();
+
+/**
+ * Whether accounts exist in this build: an API URL was configured, or it is a development build
+ * (where `localhost` is the local `wrangler dev`). A published update without `EXPO_PUBLIC_API_URL`
+ * would point at `localhost`, which on a phone is nothing: there are no accounts yet, so no account
+ * gate, no margin line in Hoy, no box in the Resumen (docs/DECISIONS.md).
+ */
+export function accountsAvailable(
+  value: string | undefined = process.env.EXPO_PUBLIC_API_URL,
+  dev: boolean = __DEV__,
+): boolean {
+  return Boolean(value?.trim()) || dev;
+}
+
+export const ACCOUNTS_AVAILABLE = accountsAvailable();

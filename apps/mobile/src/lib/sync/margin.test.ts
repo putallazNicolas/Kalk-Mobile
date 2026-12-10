@@ -15,7 +15,7 @@ function snap(overrides: Partial<MarginSnapshot> & { online?: boolean } = {}): M
   return {
     hasAccount,
     guestWorkoutsUsed: used,
-    // Same rule as the engine: no account, 3 or more started, and signal.
+    // Same rule as the engine: no account, 3 or more started, signal and a server that answered.
     registroRequerido: rest.registroRequerido ?? (!hasAccount && used >= 3 && online),
     ...(rest.pendingAccountGate === undefined
       ? {}
@@ -115,5 +115,16 @@ describe('shouldShowSignalGate ("Volvió la señal")', () => {
         snap({ guestWorkoutsUsed: 4, pendingAccountGate: true, hasAccount: true }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('without an API configured (no accounts yet)', () => {
+  it.each([0, 2, 3, 7])('never asks, never shows the margin after %i workouts', (used) => {
+    for (const online of [true, false]) {
+      const s = snap({ guestWorkoutsUsed: used, online, pendingAccountGate: true });
+      expect(decideStart(s, false)).toBe('start');
+      expect(marginNotice(s, false)).toBeNull();
+      expect(shouldShowSignalGate(s, false)).toBe(false);
+    }
   });
 });

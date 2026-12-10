@@ -25,6 +25,7 @@ export type SyncEngineLike = Pick<
   | 'logout'
   | 'syncNow'
   | 'setPendingAccountGate'
+  | 'checkServer'
   | 'markWelcomeSeen'
   | 'acknowledgeMerged'
   | 'downloadWorkout'
@@ -60,6 +61,7 @@ export const idleSyncEngine: SyncEngineLike = {
   logout: async () => ({ loggedOut: false, pending: 0 }),
   syncNow: async () => undefined,
   setPendingAccountGate: async () => undefined,
+  checkServer: async () => false,
   markWelcomeSeen: async () => undefined,
   acknowledgeMerged: async () => undefined,
   downloadWorkout: async () => 'alreadyLocal',
