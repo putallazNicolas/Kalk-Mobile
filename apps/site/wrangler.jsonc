@@ -1,0 +1,15 @@
+// Kalk public site Worker. The custom domain is attached in the Cloudflare dashboard, never here:
+// nothing in the code depends on it. Placeholders in <ANGLE_BRACKETS> are filled at deploy time.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kalk-site",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "account_id": "<CLOUDFLARE_ACCOUNT_ID>",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    // Contact address shown in the privacy policy.
+    "CONTACT_EMAIL": "privacidad@kalk.com.ar",
+  },
+}
