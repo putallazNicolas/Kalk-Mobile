@@ -31,6 +31,7 @@ import {
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
 import { useFocusAsync } from '../../data/useFocusAsync';
+import { ACCOUNTS_AVAILABLE } from '../../lib/account/config';
 import { syncSummary } from '../../lib/account/syncStatus';
 import { MOSTRAR_RESPALDO_ARCHIVO } from '../../lib/account/constants';
 import { configVersion } from '../../lib/appVersion';
@@ -210,6 +211,8 @@ export default function PerfilScreen() {
               trailing={<Icon name="chevron" size={18} color="textTertiary" />}
               onPress={() => router.push('/cuenta')}
             />
+          ) : !ACCOUNTS_AVAILABLE ? (
+            <AccountRow title="Cuenta" detail="Todavía no está disponible." />
           ) : (
             <AccountRow
               title="Crear cuenta"

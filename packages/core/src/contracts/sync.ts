@@ -327,7 +327,10 @@ export interface SyncSnapshot {
   pending: number;
   /** Logged in (an account id is stored on the phone, even with expired tokens). */
   hasAccount: boolean;
-  /** No account, ≥ FREE_WORKOUTS_WITHOUT_ACCOUNT started workouts and online. Never true offline. */
+  /**
+   * No account, ≥ FREE_WORKOUTS_WITHOUT_ACCOUNT started workouts, online AND the API answered (a sync
+   * or `checkServer`). Never true offline or with no server: a workout is never blocked.
+   */
   registroRequerido: boolean;
   /**
    * First-login upload in progress (resumable), in WORKOUTS for A4 («N de M entrenos»): a workout

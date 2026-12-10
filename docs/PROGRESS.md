@@ -1,5 +1,15 @@
 # Progreso
 
+## El pedido de cuenta ya no bloquea sin servidor (`fix/pedido-sin-servidor`, 2026-12-10)
+
+Bug: con señal y sin servidor (el update apuntaba a `localhost`), al 4.º entreno se abría el pedido de cuenta y no se
+podía entrenar. Ahora el pedido exige un servidor que respondió (último sync o `GET /health` de 3 s); si no responde, el
+entreno arranca y se pide la cuenta cuando responda. Sin `EXPO_PUBLIC_API_URL` en una build publicada no hay cuentas
+(ni pedido, ni margen, ni recuadro); Perfil → Cuenta dice «Todavía no está disponible.». Tests: motor (sin servidor,
+servidor, sin red, timeout), `useStartWorkout` (con red sin servidor arranca; con servidor pide) y `margin`/`config`
+(sin API nunca pide). Mirar en el iPhone: Perfil → Cuenta «Todavía no está disponible.» (estado sin artboard).
+Consumo: 0 subagentes (el orquestador, por urgencia).
+
 ## V2 · etapa 2: pantallas de cuenta (S11, 2026-12-09)
 
 PRs: #101 (diseño A1–A10 y S11, §4.10 de SCREENS, decisiones del dueño, contratos), #103 (por qué falló el código +

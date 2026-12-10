@@ -157,6 +157,11 @@ export class SyncEngine {
   };
   private online = true;
   private reachable = true;
+  /**
+   * The API answered the last time it was asked (a sync run or `checkServer`). The account is only
+   * required when it did: no server is the same as no signal, and a workout is never blocked.
+   */
+  private serverConfirmed = false;
   private started = false;
   private unsubscribeNetwork: (() => void) | undefined;
   private tickHandle: unknown;
@@ -216,7 +221,10 @@ export class SyncEngine {
       pending,
       hasAccount,
       registroRequerido:
-        !hasAccount && state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT && this.online,
+        !hasAccount &&
+        state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT &&
+        this.online &&
+        this.serverConfirmed,
       guestWorkoutsUsed: state.workoutsWithoutAccount,
       ...(state.lastBackupAt === undefined ? {} : { lastBackupAt: state.lastBackupAt }),
       ...(state.bootstrap === undefined
@@ -245,6 +253,7 @@ export class SyncEngine {
     this.unsubscribeNetwork = this.network.subscribe((online) => {
       this.online = online;
       if (online) this.reachable = true;
+      else this.serverConfirmed = false;
       void this.refresh().catch(() => undefined);
       if (online) this.requestSync();
     });
@@ -287,6 +296,39 @@ export class SyncEngine {
     this.online = true;
     this.reachable = true;
     this.requestSync();
+  }
+
+  /**
+   * Asks the API (`GET /health`, at most `timeoutMs`) whether it answers, and refreshes the snapshot:
+   * `registroRequerido` needs a server that answered, not only a network. Never throws.
+   */
+  async checkServer(timeoutMs = 3000): Promise<boolean> {
+    let ok = false;
+    try {
+      this.online = await this.network.isOnline();
+      if (this.online) {
+        let handle: unknown;
+        const timeout = new Promise<null>((resolve) => {
+          handle = this.clock.setTimeout(() => resolve(null), timeoutMs);
+        });
+        const request = this.transport
+          .fetch(this.transport.baseUrl.replace(/\/+$/, '') + '/health', {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+          })
+          .then((res) => res.status === 200)
+          .catch(() => false);
+        const answer = await Promise.race([request, timeout]);
+        this.clock.clearTimeout(handle);
+        ok = answer === true;
+      }
+    } catch {
+      ok = false;
+    }
+    this.serverConfirmed = ok;
+    if (ok) this.reachable = true;
+    await this.refresh().catch(() => undefined);
+    return ok;
   }
 
   /**
@@ -452,7 +494,10 @@ export class SyncEngine {
     try {
       const state = await this.store.getState();
       if (state.accountId === '') {
-        await this.refresh();
+        // Over the allowance, ask the server each tick so the account is asked for ("Volvió la
+        // señal") only once it really answers.
+        if (state.workoutsWithoutAccount >= FREE_WORKOUTS_WITHOUT_ACCOUNT) await this.checkServer();
+        else await this.refresh();
         return true;
       }
       if (!(await this.network.isOnline())) {
@@ -489,6 +534,7 @@ export class SyncEngine {
       this.failures = 0;
       this.lastError = undefined;
       this.reachable = true;
+      this.serverConfirmed = true;
       await this.refresh();
       return true;
     } catch (error) {
@@ -510,7 +556,10 @@ export class SyncEngine {
       await this.refresh().catch(() => undefined);
       return; // the server refused it for good
     }
-    if (error instanceof SyncNetworkError) this.reachable = false;
+    if (error instanceof SyncNetworkError) {
+      this.reachable = false;
+      this.serverConfirmed = false;
+    }
     this.lastError = error instanceof Error ? error.message : 'sync failed';
     await this.refresh().catch(() => undefined);
     if (!this.started) return;

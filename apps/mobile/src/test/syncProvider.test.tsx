@@ -22,7 +22,7 @@ const base: SyncSnapshot = {
 };
 
 /** The engine's observable surface, with spies for everything the app calls. */
-function fakeEngine(initial: SyncSnapshot = base) {
+function fakeEngine(initial: SyncSnapshot = base, server: { up: boolean } = { up: false }) {
   let snapshot = initial;
   const listeners = new Set<(s: SyncSnapshot) => void>();
   const engine = {
@@ -38,6 +38,14 @@ function fakeEngine(initial: SyncSnapshot = base) {
     login: jest.fn(async () => undefined),
     setPendingAccountGate: jest.fn(async (_on: boolean) => undefined),
     markWelcomeSeen: jest.fn(async () => undefined),
+    // Like the engine: a server that answers makes registroRequerido follow the allowance.
+    checkServer: jest.fn(async () => {
+      snapshot = {
+        ...snapshot,
+        registroRequerido: server.up && !snapshot.hasAccount && snapshot.guestWorkoutsUsed >= 3,
+      };
+      return server.up;
+    }),
   };
   return {
     engine: engine as unknown as SyncEngineLike & typeof engine,
@@ -149,6 +157,30 @@ describe('useStartWorkout', () => {
     expect(engine.onWorkoutStarted).toHaveBeenCalledTimes(1);
     expect(engine.setPendingAccountGate).toHaveBeenCalledWith(true);
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('with signal and no server it starts: asks the server once and does not block', async () => {
+    const { engine } = fakeEngine({ ...base, guestWorkoutsUsed: 3 }, { up: false });
+    const { result } = await renderHook(() => useStartWorkout(), { wrapper: wrapperFor(engine) });
+    await expect(result.current(create)).resolves.toMatchObject({ offlineNotice: true });
+    expect(engine.checkServer).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('with signal and a server that answers now it asks for the account', async () => {
+    const { engine } = fakeEngine({ ...base, guestWorkoutsUsed: 3 }, { up: true });
+    const { result } = await renderHook(() => useStartWorkout(), { wrapper: wrapperFor(engine) });
+    await expect(result.current(create)).resolves.toBeUndefined();
+    expect(engine.checkServer).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith('/cuenta/pedido');
+  });
+
+  it('starts even if checking the server throws', async () => {
+    const { engine } = fakeEngine({ ...base, guestWorkoutsUsed: 3 });
+    engine.checkServer.mockRejectedValueOnce(new Error('boom'));
+    const { result } = await renderHook(() => useStartWorkout(), { wrapper: wrapperFor(engine) });
+    await expect(result.current(create)).resolves.toMatchObject({ offlineNotice: true });
   });
 
   it('still starts offline when flagging the gate fails', async () => {

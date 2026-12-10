@@ -371,10 +371,50 @@ describe('no-account margin', () => {
     a.network.set(true);
     await settle();
     expect(a.engine.getSnapshot().registroRequerido).toBe(true);
-    expect(server.requests).toHaveLength(0); // nothing is sent without an account
+    // without an account only the server check goes out, never data
+    expect(server.requests.every((r) => r.path === '/health')).toBe(true);
     await a.engine.login(server.createSession('a@x.com'));
     expect(a.engine.getSnapshot().registroRequerido).toBe(false);
     a.engine.stop();
+  });
+
+  it('with signal but no server it never asks: no server is the same as no signal', async () => {
+    const { clock, server } = setup();
+    const a = await phone(server, clock);
+    server.cut = (r) => (r.path === '/health' ? 'cut-before' : undefined);
+    await a.engine.start();
+    for (let i = 0; i < FREE_WORKOUTS_WITHOUT_ACCOUNT; i++) a.engine.onWorkoutStarted();
+    await settle();
+    expect(await a.engine.checkServer()).toBe(false);
+    expect(a.engine.getSnapshot()).toMatchObject({
+      registroRequerido: false,
+      guestWorkoutsUsed: 3,
+    });
+    // the server comes back: it asks
+    server.cut = () => undefined;
+    expect(await a.engine.checkServer()).toBe(true);
+    expect(a.engine.getSnapshot().registroRequerido).toBe(true);
+    // offline: never, even with a server
+    a.network.set(false);
+    await settle();
+    expect(a.engine.getSnapshot().registroRequerido).toBe(false);
+    expect(await a.engine.checkServer()).toBe(false);
+    a.engine.stop();
+  });
+
+  it('a server that does not answer in time counts as no server', async () => {
+    const { clock } = setup();
+    const a = await phone({ fetch: () => new Promise(() => undefined) }, clock);
+    for (let i = 0; i < FREE_WORKOUTS_WITHOUT_ACCOUNT; i++) a.engine.onWorkoutStarted();
+    await settle();
+    const answer = a.engine.checkServer(3000);
+    await settle();
+    await clock.advance(3000);
+    expect(await answer).toBe(false);
+    expect(a.engine.getSnapshot()).toMatchObject({
+      registroRequerido: false,
+      guestWorkoutsUsed: 3,
+    });
   });
 
   it('does not count workouts once there is an account, and syncs instead', async () => {
