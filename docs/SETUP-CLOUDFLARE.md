@@ -12,6 +12,9 @@ recién para mandar emails de verdad; mientras tanto podés probar con el **modo
 2. Confirmá el email que te mandan.
 3. En el panel, a la derecha de la pantalla de inicio (o en **Workers & Pages → Overview**), copiá el **Account ID**. Lo vas
    a usar en el paso 4.
+4. Elegí el subdominio de workers.dev (sin él no se puede publicar el servidor): abrí
+   `https://dash.cloudflare.com/<Account ID>/workers/onboarding` o **Workers & Pages → Subdomain**. El de Kalk es
+   `kalk-putallaz.workers.dev`: el servidor de pruebas queda en `https://kalk-api-test.kalk-putallaz.workers.dev`.
 
 ## 2 · Crear la base de datos (D1)
 
