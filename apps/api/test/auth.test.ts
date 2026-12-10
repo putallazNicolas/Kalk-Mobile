@@ -10,7 +10,7 @@ import {
 } from '@gym/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { renderLoginEmail } from '../src/email';
+import { cloudflareEmailSender, renderLoginEmail } from '../src/email';
 import { makeHarness } from './helpers';
 
 const EMAIL = 'ana@example.com';
@@ -99,6 +99,41 @@ describe('POST /auth/code', () => {
     expect(es.text).toContain('Vence en 10 minutos');
     expect(en.text).toContain('expires in 10 minutes');
     expect(en.subject).toContain('123456');
+    expect(es.subject).toContain('123456');
+  });
+
+  it('renders a self-contained HTML part in both locales', () => {
+    for (const locale of ['es', 'en'] as const) {
+      const { html, text } = renderLoginEmail({ locale, code: '123456' });
+      expect(html).toContain('123456');
+      expect(text).toContain('1 2 3 4 5 6');
+      expect(html).toContain(`lang="${locale}"`);
+      expect(html).toContain('<meta charset="utf-8">');
+      for (const forbidden of ['<img', 'src=', 'url(', 'http', '<link', '<a ', 'href']) {
+        expect(html).not.toContain(forbidden);
+      }
+    }
+    expect(renderLoginEmail({ locale: 'es', code: '123456' }).html).toContain(
+      'Vence en 10 minutos. Si no lo pediste vos, ignorá este email.',
+    );
+  });
+
+  it('refuses a code that is not 6 digits', () => {
+    expect(() => renderLoginEmail({ locale: 'es', code: '<b>1</b>' })).toThrow();
+  });
+
+  it('the Cloudflare sender passes both text and html', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const binding = { send: async (m: Record<string, unknown>) => void sent.push(m) };
+    await cloudflareEmailSender(binding as unknown as SendEmail, 'Kalk <a@b.c>').sendLoginCode({
+      to: EMAIL,
+      locale: 'es',
+      code: '123456',
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ from: 'Kalk <a@b.c>', to: EMAIL });
+    expect(String(sent[0]?.text)).toContain('1 2 3 4 5 6');
+    expect(String(sent[0]?.html)).toContain('<!doctype html>');
   });
 });
 
