@@ -80,7 +80,7 @@ export function privacyEs(contactEmail: string): string {
 <p class="muted">Última actualización: ${POLICY_UPDATED}</p>
 
 <h2>Qué guarda Kalk</h2>
-<p>Si no creás una cuenta, todo queda solo en tu teléfono y no enviamos nada a ningún servidor.</p>
+<p>Si no creás una cuenta, tus datos quedan solo en tu teléfono y nunca se envían al servidor.</p>
 <p>Si creás una cuenta, guardamos:</p>
 <ul>
 <li>tu email;</li>
@@ -96,16 +96,20 @@ export function privacyEs(contactEmail: string): string {
 
 <h2>Dónde</h2>
 <p>En Cloudflare: los servidores y la base de datos (Cloudflare D1). El email con el código de acceso se envía a través de Cloudflare Email.</p>
+<ul>
+<li>La conexión va cifrada (HTTPS) y Cloudflare guarda la base de datos cifrada.</li>
+<li>Para que el servicio funcione, Cloudflare procesa datos de conexión, como tu dirección IP. Kalk no los usa para nada más, y esos registros del servidor se borran solos en unos pocos días.</li>
+</ul>
 
 <h2>Qué no hacemos</h2>
 <ul>
-<li>No vendemos ni compartimos tus datos.</li>
+<li>No vendemos tus datos ni los compartimos con nadie, salvo con Cloudflare, que aloja el servicio.</li>
 <li>No mostramos publicidad.</li>
 <li>No usamos rastreadores de terceros ni SDK de analítica.</li>
 </ul>
 
 <h2>Cómo borrar tus datos</h2>
-<p>Desde la app: Perfil → Cuenta → Borrar cuenta. Eso elimina al instante tu cuenta y todo lo que está en el servidor. También podés escribirnos al email de contacto.</p>
+<p>Desde la app: Perfil → Cuenta → Borrar cuenta. Eso elimina al instante tu cuenta y todo lo que está en el servidor. Las copias de recuperación automáticas de la base de datos de Cloudflare vencen solas en un plazo de 30 días. También podés escribirnos al email de contacto.</p>
 
 <h2>Contacto</h2>
 <p><a href="mailto:${email}">${email}</a></p>
@@ -126,7 +130,7 @@ export function privacyEn(contactEmail: string): string {
 <p class="muted">Last updated: ${POLICY_UPDATED}</p>
 
 <h2>What Kalk stores</h2>
-<p>If you do not create an account, everything stays only on your phone and nothing is sent to any server.</p>
+<p>If you do not create an account, your data stays only on your phone and is never sent to the server.</p>
 <p>If you create an account, we store:</p>
 <ul>
 <li>your email;</li>
@@ -142,16 +146,20 @@ export function privacyEn(contactEmail: string): string {
 
 <h2>Where</h2>
 <p>On Cloudflare: the servers and the database (Cloudflare D1). The login email is sent through Cloudflare Email.</p>
+<ul>
+<li>The connection is encrypted (HTTPS) and Cloudflare stores the database encrypted at rest.</li>
+<li>To run the service, Cloudflare processes connection data such as your IP address. Kalk does not use it for anything else, and those server logs delete themselves within a few days.</li>
+</ul>
 
 <h2>What we do not do</h2>
 <ul>
-<li>We do not sell or share your data.</li>
+<li>We do not sell your data or share it with anyone except Cloudflare, which hosts the service.</li>
 <li>We show no ads.</li>
 <li>We use no third-party trackers and no analytics SDK.</li>
 </ul>
 
 <h2>Deleting your data</h2>
-<p>From the app: Perfil → Cuenta → Borrar cuenta (Profile → Account → Delete account). This deletes your account and everything on the server immediately. You can also write to the contact email.</p>
+<p>From the app: Perfil → Cuenta → Borrar cuenta (Profile → Account → Delete account). This deletes your account and everything on the server immediately. Cloudflare's automatic recovery copies of the database expire on their own within 30 days. You can also write to the contact email.</p>
 
 <h2>Contact</h2>
 <p><a href="mailto:${email}">${email}</a></p>
