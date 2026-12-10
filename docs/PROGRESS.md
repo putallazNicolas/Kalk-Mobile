@@ -15,7 +15,9 @@
   (`eas.json` producción → `https://api.kalk.com.ar`; Expo Go sigue en pruebas) y `EXPO_PUBLIC_SITE_URL` (A9). Pasar a
   `kalk.fit` es cambiar variables.
 - **Política de privacidad** (#116, aprobada por el dueño, se revisa más adelante): Worker aparte `kalk-site` con
-  `/privacidad` y `/privacy`, contacto `privacidad@kalk.com.ar` desde la configuración. A9 apunta ahí.
+  `/privacidad` y `/privacy`, contacto `privacidad@kalk.com.ar` desde la configuración, ya publicado en
+  `https://kalk-site.kalk-putallaz.workers.dev/privacidad`. A9 apunta a `kalk.com.ar/privacidad` (anda cuando agregues el
+  dominio, paso 2).
 - **Pasos para el dueño** en `docs/SETUP-CLOUDFLARE.md` (5 a 7).
 
 **Lo que tenés que hacer vos, en orden** (detalle en `docs/SETUP-CLOUDFLARE.md`)
