@@ -1,5 +1,50 @@
 # Progreso
 
+## V2 · Dominio `kalk.com.ar`: emails, producción y privacidad (2026-12-10)
+
+**Qué quedó hecho**
+
+- **Email del código de verdad** (#114): texto + HTML mínimo (código grande, sin imágenes ni links ni recursos remotos),
+  en castellano o inglés según el idioma del teléfono (#115). Producción manda desde `codigo@kalk.com.ar`; pruebas sigue
+  en modo prueba.
+- **Producción desplegada**: migraciones en `kalk-prod` y `kalk-api-production` en
+  `https://kalk-api-production.kalk-putallaz.workers.dev`. Verificado con `curl`: `/health` → `production`, y pedir un
+  código devuelve solo `{"ok":true}` (sin código ni marca de modo prueba: en producción es imposible). Falta el registro
+  de punta a punta: necesita que el envío de emails esté activo (paso 1 de abajo).
+- **Dominio como configuración** (#115): `EMAIL_FROM`/`CONTACT_EMAIL` en los `wrangler.jsonc`, `EXPO_PUBLIC_API_URL`
+  (`eas.json` producción → `https://api.kalk.com.ar`; Expo Go sigue en pruebas) y `EXPO_PUBLIC_SITE_URL` (A9). Pasar a
+  `kalk.fit` es cambiar variables.
+- **Política de privacidad** (#116, aprobada por el dueño, se revisa más adelante): Worker aparte `kalk-site` con
+  `/privacidad` y `/privacy`, contacto `privacidad@kalk.com.ar` desde la configuración. A9 apunta ahí.
+- **Pasos para el dueño** en `docs/SETUP-CLOUDFLARE.md` (5 a 7).
+
+**Lo que tenés que hacer vos, en orden** (detalle en `docs/SETUP-CLOUDFLARE.md`)
+
+1. **Activar los emails** (paso 5): que `kalk.com.ar` diga _Active_ en Cloudflare; Email Routing con el alias
+   `privacidad@` a tu Gmail; Email Sending para `kalk.com.ar` con sus registros DNS y el DMARC.
+2. **Dominios de los Workers** (paso 6): `api.kalk.com.ar` → `kalk-api-production`, `api-test.kalk.com.ar` →
+   `kalk-api-test`, `kalk.com.ar` → `kalk-site`.
+3. **Verificar a los testers** (paso 5.4): su email en _Destination addresses_; cada uno toca el link una vez. Antes,
+   probá si sin verificar ya llega.
+4. **Avisarle al orquestador**: pasa Expo Go a `api-test.kalk.com.ar` y hace el registro de punta a punta en producción
+   con tu email.
+5. **Releer la política** cuando quieras: se cambia en `apps/site/src/pages.ts` y se publica con Actions → Deploy site.
+
+Ya hecho por el orquestador: el deploy a producción (no hace falta que lo corras).
+
+**Pasar tus datos de pruebas a producción** (probado con tests: sube todo con los mismos ids)
+
+1. En Expo Go (pruebas): Perfil → **Exportar datos** → guardalo en Archivos o iCloud Drive.
+2. En la app de la beta (producción), **antes de crear la cuenta**: Perfil → **Importar datos** → elegí ese archivo.
+3. Creá la cuenta: la primera subida manda todo. También anda importando después de entrar, **solo si la cuenta de
+   producción está vacía**: importar reemplaza todo lo del teléfono, y en una cuenta con datos borraría lo que había.
+
+**Qué falta para la beta** (otro prompt): las cuentas de Apple Developer y Google Play (las crea el dueño), la app
+propia (builds de TestFlight y Google Play, canal `production` de EAS Update con la URL de producción) y «Continuar con
+Apple».
+
+Consumo: 2 subagentes `sonnet` (email + test de mudanza de datos; sitio + política, con 1 ronda de correcciones).
+
 ## Expo Go conectado al servidor de pruebas (2026-12-10)
 
 Servidor de pruebas: `https://kalk-api-test.kalk-putallaz.workers.dev` (Worker `kalk-api-test`, base D1 `kalk-test`,
