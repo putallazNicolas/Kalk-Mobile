@@ -1,0 +1,8 @@
+# @gym/site
+
+Public Kalk site: a Cloudflare Worker (`kalk-site`) that serves `/`, `/privacidad` (es) and `/privacy` (en).
+Server-rendered strings, inline CSS, no JS, no cookies, no analytics, no external resources.
+The contact email comes from `vars.CONTACT_EMAIL` in `wrangler.jsonc`; links are relative, so no domain is hard-coded.
+Develop with `npm run dev`, test with `npm test` (both inside `apps/site`).
+Deploy: Actions → Deploy site → Run workflow (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets).
+Attach the custom domain in the Cloudflare dashboard (Workers → kalk-site → Settings → Domains).
