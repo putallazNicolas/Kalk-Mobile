@@ -38,14 +38,14 @@
         "ENVIRONMENT": "test",
         "EMAIL_MODE": "reveal",
         "EMAIL_FROM": "Kalk <login@example.invalid>",
-        "TEST_EMAILS": "<OWNER_EMAIL>",
+        "TEST_EMAILS": "nfputallaz@gmail.com",
       },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "kalk-test",
-          "database_id": "<D1_DATABASE_ID_TEST>",
+          "database_id": "c1b5e4f4-6d06-4438-aa7e-9578a9554923",
           "migrations_dir": "migrations",
         },
       ],
@@ -64,7 +64,7 @@
         {
           "binding": "DB",
           "database_name": "kalk-prod",
-          "database_id": "<D1_DATABASE_ID_PROD>",
+          "database_id": "aafea02a-0241-4887-bbd8-93cab539ce38",
           "migrations_dir": "migrations",
         },
       ],
