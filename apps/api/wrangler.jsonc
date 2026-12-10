@@ -38,7 +38,7 @@
         "ENVIRONMENT": "test",
         "EMAIL_MODE": "reveal",
         "EMAIL_FROM": "Kalk <login@example.invalid>",
-        "TEST_EMAILS": "<OWNER_EMAIL>",
+        "TEST_EMAILS": "nfputallaz@gmail.com",
       },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
