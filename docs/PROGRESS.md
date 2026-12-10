@@ -1,5 +1,21 @@
 # Progreso
 
+## Expo Go conectado al servidor de pruebas (2026-12-10)
+
+Servidor de pruebas: `https://kalk-api-test.kalk-putallaz.workers.dev` (Worker `kalk-api-test`, base D1 `kalk-test`,
+modo prueba: el código vuelve en la respuesta para `TEST_EMAILS`). El EAS Update de `preview` lleva esa URL en
+`EXPO_PUBLIC_API_URL`, así que en Expo Go las cuentas ya están disponibles. Producción sigue sin desplegar (manual).
+
+**Registrarte desde Expo Go (5 pasos)**
+
+1. Cerrá Kalk en Expo Go del todo y volvé a abrirlo: baja el update nuevo (si no, cerrá y abrí otra vez).
+2. Perfil → **Crear cuenta** → **Continuar con email**.
+3. Escribí tu email de prueba (el de `TEST_EMAILS`) y tocá **Mandar código**. No llega ningún mail: es el modo prueba.
+4. En la pantalla del código aparece el recuadro **Modo prueba** con los 6 dígitos: tocalo y se completa solo.
+5. Entrás a la cuenta: la app sube tus entrenos (A4) y el ícono de la nube en Hoy pasa a «Todo subido».
+
+Consumo: 0 subagentes.
+
 ## El pedido de cuenta ya no bloquea sin servidor (`fix/pedido-sin-servidor`, 2026-12-10)
 
 Bug: con señal y sin servidor (el update apuntaba a `localhost`), al 4.º entreno se abría el pedido de cuenta y no se
