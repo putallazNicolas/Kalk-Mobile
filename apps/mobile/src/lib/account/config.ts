@@ -1,3 +1,5 @@
+import type { AuthLocale } from '@gym/core';
+
 /**
  * Base URL of the Kalk API. `EXPO_PUBLIC_API_URL` (inlined by Expo at build time); without it, the
  * local `wrangler dev` of `apps/api`. A trailing slash is dropped.
@@ -25,3 +27,28 @@ export function accountsAvailable(
 }
 
 export const ACCOUNTS_AVAILABLE = accountsAvailable();
+
+/**
+ * The public site (privacy policy). `EXPO_PUBLIC_SITE_URL` when set; the default is the current
+ * domain. Changing domains is changing this variable, not the code (docs/DECISIONS.md).
+ */
+export const DEFAULT_SITE_URL = 'https://kalk.com.ar';
+
+export function resolveSiteUrl(
+  value: string | undefined = process.env.EXPO_PUBLIC_SITE_URL,
+): string {
+  const trimmed = value?.trim();
+  return (trimmed ? trimmed : DEFAULT_SITE_URL).replace(/\/+$/, '');
+}
+
+export const SITE_URL = resolveSiteUrl();
+
+/**
+ * The language of the login email: the phone's. English when the phone is in English, Spanish
+ * otherwise (the app itself is only in Spanish).
+ */
+export function phoneLocale(
+  tag: string | undefined = Intl.DateTimeFormat().resolvedOptions().locale,
+): AuthLocale {
+  return tag?.toLowerCase().startsWith('en') ? 'en' : 'es';
+}

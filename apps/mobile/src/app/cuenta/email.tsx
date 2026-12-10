@@ -13,6 +13,7 @@ import { appleSignIn, GUEST_ALLOWANCE } from '../../lib/account/constants';
 import { authClient } from '../../lib/account/authClient';
 import { isPlausibleEmail, normalizeEmail } from '../../lib/account/email';
 import { colors, space } from '../../theme';
+import { phoneLocale } from '../../lib/account/config';
 
 type Problem = 'incomplete' | 'offline' | 'error' | null;
 
@@ -33,7 +34,7 @@ export default function EmailRoute() {
     setProblem(null);
     setSending(true);
     try {
-      const answer = await authClient.requestCode(address, 'es');
+      const answer = await authClient.requestCode(address, phoneLocale());
       const testCode = answer.testMode && answer.code ? answer.code : undefined;
       router.push({
         pathname: '/cuenta/codigo',

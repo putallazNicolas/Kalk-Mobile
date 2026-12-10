@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { accountsAvailable, DEFAULT_API_URL, resolveApiUrl } from './config';
+import {
+  accountsAvailable,
+  DEFAULT_API_URL,
+  DEFAULT_SITE_URL,
+  phoneLocale,
+  resolveApiUrl,
+  resolveSiteUrl,
+} from './config';
 
 describe('resolveApiUrl', () => {
   it('defaults to the local wrangler dev', () => {
@@ -8,7 +15,7 @@ describe('resolveApiUrl', () => {
     expect(resolveApiUrl('  ')).toBe('http://localhost:8787');
   });
   it('uses the variable without a trailing slash', () => {
-    expect(resolveApiUrl('https://api.getkalk.app/')).toBe('https://api.getkalk.app');
+    expect(resolveApiUrl('https://api.example.test/')).toBe('https://api.example.test');
   });
 });
 
@@ -22,5 +29,24 @@ describe('accountsAvailable', () => {
   });
   it('a development build uses the local wrangler dev', () => {
     expect(accountsAvailable(undefined, true)).toBe(true);
+  });
+});
+
+describe('resolveSiteUrl', () => {
+  it('defaults to the configured domain and drops a trailing slash', () => {
+    expect(resolveSiteUrl(undefined)).toBe(DEFAULT_SITE_URL);
+    expect(resolveSiteUrl('https://site.example.test/')).toBe('https://site.example.test');
+  });
+});
+
+describe('phoneLocale', () => {
+  it.each([
+    ['en-US', 'en'],
+    ['en', 'en'],
+    ['es-AR', 'es'],
+    ['pt-BR', 'es'],
+    ['', 'es'],
+  ])('%s → %s', (tag, locale) => {
+    expect(phoneLocale(tag)).toBe(locale);
   });
 });

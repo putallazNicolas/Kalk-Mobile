@@ -22,6 +22,7 @@ import { getDeviceId } from '../../lib/account/deviceId';
 import { androidLook } from '../../lib/account/platformLook';
 import { useSyncEngine } from '../../lib/sync/SyncProvider';
 import { colors, radii, space } from '../../theme';
+import { phoneLocale } from '../../lib/account/config';
 
 const OFFLINE_TEXT = problemText({ kind: 'offline' });
 
@@ -85,7 +86,7 @@ export default function CodeRoute() {
     setProblem(null);
     setRetry('resend');
     try {
-      const answer = await authClient.requestCode(email, 'es');
+      const answer = await authClient.requestCode(email, phoneLocale());
       setCode('');
       setTestCode(answer.testMode && answer.code ? answer.code : undefined);
       setEndsAt(Date.now() + RESEND_SECONDS * 1000);
