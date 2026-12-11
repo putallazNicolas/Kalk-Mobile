@@ -208,6 +208,11 @@ export interface PlannedSet {
    * DURATION_STEP_SECONDS. Undefined for "reps" exercises.
    */
   durationSeconds?: number;
+  /**
+   * V3: the coach's planned load for the set, in kg (assigned programs; `computePlanDiff` compares
+   * the completed weight against it). Undefined = nothing planned.
+   */
+  weightKg?: number;
   // Reserved for V4 (per-set load planning). V1 never reads or writes it:
   // load?: PlannedLoad;
 }
