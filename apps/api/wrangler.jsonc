@@ -40,7 +40,7 @@
         "ENVIRONMENT": "test",
         "EMAIL_MODE": "reveal",
         "EMAIL_FROM": "Kalk <login@example.invalid>",
-        "TEST_EMAILS": "nfputallaz@gmail.com",
+        "TEST_EMAILS": "nfputallaz@gmail.com,nfputallaz+profe@gmail.com,nfputallaz+alumno@gmail.com",
         "SITE_URL": "https://kalk.com.ar",
       },
       "send_email": [{ "name": "EMAIL" }],
