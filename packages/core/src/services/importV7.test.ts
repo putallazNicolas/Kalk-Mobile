@@ -58,7 +58,7 @@ describe.each(PAIRS)('export / import v7 from %s into %s', ([, from], [, to]) =>
     const src = await populate(a, nowA);
     const file = viaJson(await src.services.exportAllData());
     expect(file.version).toBe(EXPORT_VERSION);
-    expect(file.version).toBe(8);
+    expect(file.version).toBe(9);
     expect(file.data.workoutExercises.map((e) => e.note).sort()).toEqual([
       'aguanté 40 s',
       'hoy con pausa',
@@ -156,7 +156,7 @@ describe.each(BACKENDS)('import of a v6 file with planned notes into %s', (_name
     expect(await notes(plank.id)).toBe('Sin apoyar rodillas');
 
     const exported = await services.exportAllData();
-    expect(exported.version).toBe(8);
+    expect(exported.version).toBe(9);
     for (const p of exported.data.plannedExercises) expect('notes' in p).toBe(false);
     for (const d of ['d0', ...exported.data.routineDays.map((x) => x.id)]) {
       for (const p of (await repos.routines.getDay(d))?.exercises ?? []) {

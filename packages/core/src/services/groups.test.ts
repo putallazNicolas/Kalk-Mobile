@@ -491,7 +491,7 @@ describe.each(BACKENDS)('supersets and circuits on %s', (_name, build) => {
       const ctx = await setup();
       const { fx, w, w2, gone } = await fullFixture(ctx);
       const payload = await ctx.services.exportAllData();
-      expect(payload.version).toBe(8);
+      expect(payload.version).toBe(9);
       expect(payload.data.plannedGroups.map((g) => g.id).sort()).toEqual(
         [fx.group!.id, gone.id].sort(),
       );

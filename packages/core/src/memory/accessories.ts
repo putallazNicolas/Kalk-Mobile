@@ -7,7 +7,7 @@ import {
   type AccessoryRepo,
   type ID,
 } from '../contracts';
-import { assertAccessoryName, cloneAccessory } from '../rules';
+import { assertAccessoryName, assertExerciseWritable, cloneAccessory } from '../rules';
 import { newId } from '../utils';
 import { accessoryLinkKey, type MemoryContext } from './state';
 
@@ -85,7 +85,7 @@ export function createAccessoryRepo({ state, now }: MemoryContext): AccessoryRep
     },
 
     async setExerciseAccessories(exerciseId, accessoryIds) {
-      const exercise = getExercise(exerciseId);
+      const exercise = assertExerciseWritable(getExercise(exerciseId));
       const ids = [...new Set(accessoryIds)];
       if (ids.length > MAX_ACCESSORIES_PER_EXERCISE) {
         throw new ValidationError(
@@ -110,7 +110,7 @@ export function createAccessoryRepo({ state, now }: MemoryContext): AccessoryRep
     },
 
     async resetExerciseAccessories(exerciseId) {
-      const exercise = getExercise(exerciseId);
+      const exercise = assertExerciseWritable(getExercise(exerciseId));
       for (const row of rowsOf(exerciseId)) {
         state.exerciseAccessories.delete(accessoryLinkKey(exerciseId, row.accessoryId));
       }

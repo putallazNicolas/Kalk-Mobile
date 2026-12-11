@@ -42,7 +42,8 @@ const syncedSetting = (r: string): string => `${r}."key" <> 'hintsSeen'`;
 
 const own = (r: string): string => `${r}."id"`;
 
-export const SYNCED_TABLES: readonly SyncedTable[] = [
+/** The tables v8 put triggers on (the migration is frozen: later tables get their own step). */
+export const SYNCED_TABLES_V8: readonly SyncedTable[] = [
   { table: 'exercises', entity: 'exercise', id: own, when: syncedExercise, updatesAlways: true },
   { table: 'routines', entity: 'routine', id: own },
   { table: 'routine_weeks', entity: 'routineWeek', id: own },
@@ -67,10 +68,20 @@ export const SYNCED_TABLES: readonly SyncedTable[] = [
   { table: 'settings', entity: 'setting', id: (r) => `${r}."key"`, when: syncedSetting },
 ];
 
+/** V3 (v10): a coach's comment; the student's only write is `readAt`. */
+export const SYNCED_TABLE_COMMENTS: SyncedTable = {
+  table: 'workout_comments',
+  entity: 'workoutComment',
+  id: own,
+};
+
+/** Every table mapped to a sync entity today. */
+export const SYNCED_TABLES: readonly SyncedTable[] = [...SYNCED_TABLES_V8, SYNCED_TABLE_COMMENTS];
+
 const NOW_SQL = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
 const NOT_APPLYING = `(SELECT "value" FROM sync_flags WHERE "key" = 'applying') = 0`;
 
-function triggerSql(t: SyncedTable): string[] {
+export function triggerSql(t: SyncedTable): string[] {
   const events = [
     ['ai', 'INSERT', 'NEW'],
     ['au', 'UPDATE', 'NEW'],
@@ -115,7 +126,7 @@ async function createSyncState(db: SqlDriver): Promise<void> {
 
 async function enqueueExistingRows(db: SqlDriver): Promise<void> {
   const at = new Date().toISOString();
-  for (const t of SYNCED_TABLES) {
+  for (const t of SYNCED_TABLES_V8) {
     const where = t.when ? `WHERE ${t.when('t')}` : '';
     await db.run(
       `INSERT OR IGNORE INTO sync_outbox ("entity","id","changedAt")
@@ -163,6 +174,6 @@ export const MIGRATION_V8_STEPS: MigrationStep[] = [
     "workoutsWithoutAccount" INTEGER NOT NULL DEFAULT 0
   )`,
   createSyncState,
-  ...SYNCED_TABLES.flatMap(triggerSql),
+  ...SYNCED_TABLES_V8.flatMap(triggerSql),
   enqueueExistingRows,
 ];

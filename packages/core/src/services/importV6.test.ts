@@ -79,7 +79,7 @@ describe.each(BACKENDS)('export / import v6 from %s', (_fromName, buildFrom) => 
       const { services, mine, gone, custom } = await populate(source, clock());
       const file = viaJson(await services.exportAllData());
       expect(file.version).toBe(EXPORT_VERSION);
-      expect(file.version).toBe(8);
+      expect(file.version).toBe(9);
       expect(file.data.accessories).toHaveLength(8);
       expect(file.data.workoutSetAccessories).toHaveLength(5);
       expect(

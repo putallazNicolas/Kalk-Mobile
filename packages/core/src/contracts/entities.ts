@@ -135,6 +135,8 @@ export interface Exercise extends Owned {
    * program. authorId ≠ the account = read-only. Undefined = ownerId.
    */
   authorId?: ID;
+  /** V3, derived on read (never stored): authorId ≠ ownerId, so it cannot be edited or deleted. */
+  readOnly?: boolean;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   // (propuesta, NOT in V1 until the owner approves) unilateral?: boolean;

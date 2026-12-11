@@ -353,7 +353,7 @@ describe('sqlite migration v2 -> v3 with real v2 data', () => {
   it('exports every old workout as a v3 file', async () => {
     const repos = await createSqliteRepositories(await buildV2Database(), { seed: false });
     const payload = await createDomainServices(repos, { now: clock }).exportAllData();
-    expect(payload.version).toBe(8);
+    expect(payload.version).toBe(9);
     expect(payload.data.workouts.map((w) => [w.id, w.kind, w.name])).toEqual([
       ['w1', 'routine', 'Piernas'],
       ['w2', 'routine', 'Empuje'],

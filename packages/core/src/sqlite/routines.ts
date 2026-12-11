@@ -14,6 +14,9 @@ import {
 } from '../contracts';
 import {
   assertReorderKeepsGroups,
+  assertRoutineWritable,
+  isWrittenByCoach,
+  withReadOnly,
   assertRoutineName,
   assertSameIds,
   buildPlannedFields,
@@ -80,13 +83,35 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
   const groupsOf = (dayId: ID) => selectAll(db, PLANNED_GROUPS, '"dayId" = ?', [dayId]);
 
+  // V3 (docs/V3-PLAN.md §11): every write on a program a coach wrote throws ReadOnlyByCoachError.
+  // A day, planned exercise or group whose parent is missing (a pull can bring children first) has
+  // nothing to check.
+  const assertDayWritable = async (day: RoutineDay): Promise<void> => {
+    const routine = await selectById(db, ROUTINES, day.routineId);
+    if (routine) assertRoutineWritable(routine);
+  };
+  const assertPlannedWritable = async (planned: PlannedExercise): Promise<void> => {
+    const day = await selectById(db, ROUTINE_DAYS, planned.dayId);
+    if (day) await assertDayWritable(day);
+  };
+  const assertGroupIdWritable = async (groupId: ID): Promise<void> => {
+    const group = await selectById(db, PLANNED_GROUPS, groupId);
+    const day = group ? await selectById(db, ROUTINE_DAYS, group.dayId) : null;
+    if (day) await assertDayWritable(day);
+  };
+
   /** The day's exercises and live groups as they are read (see `resolveGroups`). */
   const resolved = async (dayId: ID) =>
     resolveGroups(await plannedOf(dayId), await groupsOf(dayId));
 
-  const dayDetail = async (day: RoutineDay): Promise<RoutineDayDetail> => {
+  const dayDetail = async (day: RoutineDay, readOnly = false): Promise<RoutineDayDetail> => {
     const view = await resolved(day.id);
-    return { ...day, exercises: view.items, groups: view.groups };
+    return {
+      ...day,
+      ...(readOnly ? { readOnly: true } : {}),
+      exercises: view.items,
+      groups: view.groups,
+    };
   };
 
   /** Leaves a tombstone on the live groups of days (V2 sync); the rows around them go. */
@@ -144,7 +169,11 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
   const detail = async (routine: Routine): Promise<RoutineDetail> => {
     const days = await daysOf(routine.id);
-    return { ...routine, days: await Promise.all(days.map(dayDetail)) };
+    const readOnly = isWrittenByCoach(routine);
+    return {
+      ...withReadOnly(routine),
+      days: await Promise.all(days.map((d) => dayDetail(d, readOnly))),
+    };
   };
 
   /** Rewrites `order` as 0..n-1 following the current order. */
@@ -171,7 +200,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
          ORDER BY r."isActive" DESC, r."updatedAt" DESC, r.rowid DESC`,
       );
       return rows.map((row) => ({
-        ...fromRow(ROUTINES, row),
+        ...withReadOnly(fromRow(ROUTINES, row)),
         dayCount: Number(row.dayCount),
       }));
     },
@@ -208,6 +237,8 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async update(id, patch) {
       const routine = await getRoutine(id);
+      // Archiving and unarchiving stay allowed on an assigned program; renaming does not.
+      if (patch.name !== undefined) assertRoutineWritable(routine);
       if (patch.name !== undefined) routine.name = assertRoutineName(patch.name);
       if (patch.archived !== undefined) {
         routine.archived = patch.archived;
@@ -241,6 +272,8 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
         updatedAt: ts,
         authorId: source.ownerId,
       };
+      // The copy is the owner's own program: it has no coach behind it.
+      delete copy.authorName;
       const days = await daysOf(id);
       const views = await Promise.all(days.map((d) => resolved(d.id)));
       await inTransaction(db, async () => {
@@ -286,7 +319,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
     },
 
     async delete(id) {
-      await getRoutine(id);
+      assertRoutineWritable(await getRoutine(id));
       // ON DELETE CASCADE removes days and planned exercises; workouts keep (routineId -> NULL).
       await inTransaction(db, async () => {
         await tombstoneGroups('"dayId" IN (SELECT "id" FROM routine_days WHERE "routineId" = ?)', [
@@ -298,11 +331,13 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async getDay(dayId) {
       const day = await selectById(db, ROUTINE_DAYS, dayId);
-      return day ? dayDetail(day) : null;
+      if (!day) return null;
+      const routine = await selectById(db, ROUTINES, day.routineId);
+      return dayDetail(day, routine !== null && isWrittenByCoach(routine));
     },
 
     async addDay(routineId, input) {
-      await getRoutine(routineId);
+      assertRoutineWritable(await getRoutine(routineId));
       const name = assertRoutineName(input.name);
       return inTransaction(db, async () => {
         const day: RoutineDay = {
@@ -320,6 +355,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async updateDay(dayId, patch) {
       const day = await getDayRow(dayId);
+      await assertDayWritable(day);
       if (patch.name !== undefined) day.name = assertRoutineName(patch.name);
       await inTransaction(db, async () => {
         await updateRow(db, ROUTINE_DAYS, day);
@@ -330,6 +366,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async deleteDay(dayId) {
       const day = await getDayRow(dayId);
+      await assertDayWritable(day);
       await inTransaction(db, async () => {
         await tombstoneGroups('"dayId" = ?', [dayId]);
         await db.run('DELETE FROM routine_days WHERE "id" = ?', [dayId]);
@@ -339,7 +376,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
     },
 
     async reorderDays(routineId, orderedDayIds) {
-      await getRoutine(routineId);
+      assertRoutineWritable(await getRoutine(routineId));
       const days = await daysOf(routineId);
       assertSameIds(
         days.map((d) => d.id),
@@ -356,6 +393,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async addPlannedExercises(dayId, inputs) {
       const day = await getDayRow(dayId);
+      await assertDayWritable(day);
       // Validate everything before writing so the call is all-or-nothing.
       const rows: {
         input: NewPlannedExerciseInput;
@@ -387,6 +425,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async updatePlannedExercise(id, patch) {
       const current = await getPlanned(id);
+      await assertPlannedWritable(current);
       const exerciseId = patch.exerciseId ?? current.exerciseId;
       const exercise = await selectById(db, EXERCISES, exerciseId);
       if (!exercise) throw new NotFoundError('Exercise', exerciseId);
@@ -401,6 +440,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async deletePlannedExercise(id) {
       const current = await getPlanned(id);
+      await assertPlannedWritable(current);
       const day = await selectById(db, ROUTINE_DAYS, current.dayId);
       await inTransaction(db, async () => {
         await db.run('DELETE FROM planned_exercises WHERE "id" = ?', [id]);
@@ -412,6 +452,7 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
 
     async reorderPlannedExercises(dayId, orderedIds) {
       const day = await getDayRow(dayId);
+      await assertDayWritable(day);
       assertSameIds(
         (await plannedOf(dayId)).map((p) => p.id),
         orderedIds,
@@ -426,13 +467,30 @@ export function createRoutineRepo({ db, now }: SqliteContext): RoutineRepo {
       });
     },
 
-    createPlannedGroup: (dayId, plannedExerciseIds, rests) =>
-      groupOps.create(dayId, plannedExerciseIds, rests),
-    updatePlannedGroup: (groupId, patch) => groupOps.update(groupId, patch),
-    addToPlannedGroup: (groupId, plannedExerciseIds) => groupOps.addTo(groupId, plannedExerciseIds),
-    removeFromPlannedGroup: (plannedExerciseId) => groupOps.removeFrom(plannedExerciseId),
-    deletePlannedGroup: (groupId) => groupOps.remove(groupId),
-    restorePlannedGroup: (groupId, plannedExerciseIds) =>
-      groupOps.restore(groupId, plannedExerciseIds),
+    async createPlannedGroup(dayId, plannedExerciseIds, rests) {
+      await assertDayWritable(await getDayRow(dayId));
+      return groupOps.create(dayId, plannedExerciseIds, rests);
+    },
+    async updatePlannedGroup(groupId, patch) {
+      await assertGroupIdWritable(groupId);
+      return groupOps.update(groupId, patch);
+    },
+    async addToPlannedGroup(groupId, plannedExerciseIds) {
+      await assertGroupIdWritable(groupId);
+      return groupOps.addTo(groupId, plannedExerciseIds);
+    },
+    async removeFromPlannedGroup(plannedExerciseId) {
+      const planned = await selectById(db, PLANNED_EXERCISES, plannedExerciseId);
+      if (planned) await assertPlannedWritable(planned);
+      return groupOps.removeFrom(plannedExerciseId);
+    },
+    async deletePlannedGroup(groupId) {
+      await assertGroupIdWritable(groupId);
+      return groupOps.remove(groupId);
+    },
+    async restorePlannedGroup(groupId, plannedExerciseIds) {
+      await assertGroupIdWritable(groupId);
+      return groupOps.restore(groupId, plannedExerciseIds);
+    },
   };
 }

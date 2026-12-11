@@ -11,6 +11,8 @@ import {
   matchesExerciseFilter,
   patchCustomExercise,
   withFixedNote,
+  assertExerciseWritable,
+  exerciseWithReadOnly,
 } from '../rules';
 import { newId } from '../utils';
 import type { SqliteContext } from './context';
@@ -23,7 +25,7 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
     return found;
   };
   const getCustom = async (id: string, action: string): Promise<Exercise> => {
-    const found = await get(id);
+    const found = assertExerciseWritable(await get(id));
     if (!found.isCustom) throw new ValidationError(`catalog exercises cannot be ${action}`);
     return found;
   };
@@ -45,18 +47,22 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
         ? await selectAll(db, EXERCISES, '"muscleGroup" = ?', [filter.muscleGroup])
         : await selectAll(db, EXERCISES);
       // Accent-insensitive search and Spanish collation are done in JS (SQLite lacks both).
-      return all.filter((e) => matchesExerciseFilter(e, filter)).sort(compareExercises);
+      return all
+        .filter((e) => matchesExerciseFilter(e, filter))
+        .sort(compareExercises)
+        .map(exerciseWithReadOnly);
     },
 
     async getById(id) {
-      return selectById(db, EXERCISES, id);
+      const found = await selectById(db, EXERCISES, id);
+      return found ? exerciseWithReadOnly(found) : null;
     },
 
     async getByIds(ids) {
       const result: Exercise[] = [];
       for (const id of ids) {
         const found = await selectById(db, EXERCISES, id);
-        if (found) result.push(found);
+        if (found) result.push(exerciseWithReadOnly(found));
       }
       return result;
     },
@@ -72,7 +78,7 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
     },
 
     async update(id, patch) {
-      const current = await get(id);
+      const current = assertExerciseWritable(await get(id));
       const next = patchCustomExercise(current, patch, now());
       if (next.trackingType !== current.trackingType && (await isUsed(id))) {
         throw new ValidationError('use changeTrackingType to change an exercise with history');
@@ -82,7 +88,7 @@ export function createExerciseRepo({ db, now }: SqliteContext): ExerciseRepo {
     },
 
     async setNotes(id, notes) {
-      const next = withFixedNote(await get(id), notes, now());
+      const next = withFixedNote(assertExerciseWritable(await get(id)), notes, now());
       await updateRow(db, EXERCISES, next);
       return next;
     },

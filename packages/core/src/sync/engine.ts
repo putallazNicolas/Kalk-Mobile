@@ -35,6 +35,7 @@ export type SyncEngineStore = Pick<
   | 'readPending'
   | 'markSent'
   | 'applyRemote'
+  | 'restoreFromServer'
   | 'assignAccount'
   | 'applyBootstrap'
   | 'applyWorkoutDownload'
@@ -581,6 +582,13 @@ export class SyncEngine {
       const answered = new Set(response.results.map((r) => `${r.entity}:${r.id}`));
       const done = changes.filter((c) => answered.has(`${c.entity}:${c.id}`));
       await this.store.markSent(done);
+      // V3 (docs/V3-PLAN.md §2): a row a coach wrote came back read-only with the server's version:
+      // restore it and forget the local change (the server is the writer, nothing echoes).
+      for (const result of response.results) {
+        if (result.status === 'rejected' && result.reason === 'read_only' && result.current) {
+          await this.store.restoreFromServer(result.current);
+        }
+      }
       await this.refresh();
       if (done.length === 0) return; // the server answered nothing: do not loop forever
     }

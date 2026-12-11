@@ -184,6 +184,15 @@ export function migrateExportV7ToV8(payload: Row): Row {
   return { ...payload, data: { routineWeeks: [], ...data } };
 }
 
+/**
+ * v8 -> v9 (V3): `workoutComments` (a coach's comments) starts empty; `exercises[].authorId` and
+ * `routines[].authorName` are optional, so the rows stay as they are.
+ */
+export function migrateExportV8ToV9(payload: Row): Row {
+  const data = isRow(payload.data) ? payload.data : {};
+  return { ...payload, data: { workoutComments: [], ...data } };
+}
+
 /** A step upgrading a payload from version N to N + 1. Receives and returns the whole envelope. */
 export type ExportMigrationStep = (payload: Record<string, unknown>) => Record<string, unknown>;
 
@@ -200,6 +209,7 @@ export const EXPORT_MIGRATIONS: Record<number, ExportMigrationStep> = {
   5: migrateExportV5ToV6,
   6: migrateExportV6ToV7,
   7: migrateExportV7ToV8,
+  8: migrateExportV8ToV9,
 };
 
 /**

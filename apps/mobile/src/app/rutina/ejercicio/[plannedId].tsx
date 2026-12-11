@@ -242,7 +242,8 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
     setNotes(value);
     if (!exercise || value === savedNotes.current) return;
     savedNotes.current = value;
-    void repos.exercises.setNotes(exercise.id, value || null);
+    // A coach's exercise refuses the note: the field keeps what was typed until it is left.
+    void repos.exercises.setNotes(exercise.id, value || null).catch(() => undefined);
   }
 
   async function remove() {

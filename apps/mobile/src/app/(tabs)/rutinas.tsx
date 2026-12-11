@@ -143,12 +143,15 @@ export default function RutinasScreen() {
             },
           },
     );
-    items.push({
-      label: 'Eliminar',
-      destructive: true,
-      separatorBefore: true,
-      onPress: () => remove(r),
-    });
+    // A program the profe assigned is not deleted from here (V3); archiving it is enough.
+    if (!r.readOnly) {
+      items.push({
+        label: 'Eliminar',
+        destructive: true,
+        separatorBefore: true,
+        onPress: () => remove(r),
+      });
+    }
     return items;
   }
 

@@ -170,10 +170,10 @@ const outbox = async (driver: Driver) =>
 
 describe('sqlite migration v7 -> v8 with real V1.1 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     const driver = await buildV7Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(9);
+    expect(await version(driver)).toBe(10);
     const before = await snapshotTables(driver);
     const state = await driver.all('SELECT * FROM sync_state');
     const queued = await outbox(driver);
@@ -190,9 +190,13 @@ describe('sqlite migration v7 -> v8 with real V1.1 data', () => {
     const after = await snapshotTables(driver);
     for (const table of TABLES) {
       if (table === 'routines' || table === 'routine_days') continue;
-      expect(table === 'workouts' ? withoutV9Columns(after[table]) : after[table]).toEqual(
-        before[table],
-      );
+      const rows =
+        table === 'workouts'
+          ? withoutV9Columns(after[table])
+          : table === 'exercises'
+            ? withoutV8Columns(after[table]) // v10 added exercises.authorId
+            : after[table];
+      expect(rows).toEqual(before[table]);
     }
     expect(withoutV8Columns(after.routines)).toEqual(before.routines);
     expect(withoutV8Columns(after.routine_days)).toEqual(before.routine_days);

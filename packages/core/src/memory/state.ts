@@ -10,6 +10,7 @@ import {
   type RoutineWeek,
   type Settings,
   type Workout,
+  type WorkoutComment,
   type WorkoutDigest,
   type WorkoutExercise,
   type WorkoutGroup,
@@ -35,6 +36,8 @@ export interface MemoryState {
   workoutSetAccessories: Map<string, WorkoutSetAccessory>;
   /** Keyed by `accessoryLinkKey(exerciseId, accessoryId)`. */
   exerciseAccessories: Map<string, ExerciseAccessory>;
+  /** V3: a coach's comments on the workouts. */
+  workoutComments: Map<ID, WorkoutComment>;
   settings: Partial<Settings>;
   /** Digests of the workouts only in the account (V2). */
   digests: Map<ID, WorkoutDigest>;
@@ -65,6 +68,7 @@ export function createEmptyState(): MemoryState {
     accessories: new Map(),
     workoutSetAccessories: new Map(),
     exerciseAccessories: new Map(),
+    workoutComments: new Map(),
     settings: {},
     digests: new Map(),
   };

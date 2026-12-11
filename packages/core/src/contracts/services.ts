@@ -239,8 +239,10 @@ export interface AccessoryFilter {
  * v8 (V2 · etapa 1): routineWeeks (one per routine), RoutineDay.weekId, Routine.authorId. Older files
  * import with one week per routine and authorId = ownerId. Sync metadata (outbox, sync_state) is
  * per device and never exported.
+ * v9 (V3): workoutComments (a coach's comments), Exercise.authorId and Routine.authorName. Older
+ * files import with no comments and the owner as author.
  */
-export const EXPORT_VERSION = 8;
+export const EXPORT_VERSION = 9;
 
 /**
  * v7 merge of old Armar día notes into the fixed note (design/S10 N-2a; the owner's rule wins over
