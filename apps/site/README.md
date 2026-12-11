@@ -8,3 +8,4 @@ The contact email comes from `vars.CONTACT_EMAIL` in `wrangler.jsonc`; links are
 Develop with `npm run dev`, test with `npm test` (both inside `apps/site`).
 Deploy: Actions → Deploy site → Run workflow (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets).
 Attach the custom domain in the Cloudflare dashboard (Workers → kalk-site → Settings → Domains).
+`/i/<code>` shows an invite code (valid per `GET /invites/:code/status` of the two APIs, service bindings `API_PRODUCTION` and `API_TEST`); no-store, noindex, one hashed inline script. Deploy both APIs before the site.

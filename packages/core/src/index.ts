@@ -15,6 +15,7 @@ export * from './labels';
 export { mergeFixedNotes } from './mergeFixedNotes';
 export { groupKind, groupLabels, groupLetter, type GroupLabelInfo } from './groups';
 export { executionOrder } from './executionOrder';
+export { computePlanDiff, type PlannedDayForDiff } from './planDiff';
 export * from './seed';
 export * from './sync/engine';
 export {

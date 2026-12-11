@@ -98,6 +98,13 @@ export function assertRestSeconds(value: unknown): number | undefined {
   return value;
 }
 
+/** V3: the coach's planned load. Kept only when a finite number >= 0; anything else is dropped. */
+export function plannedWeightOf(value: unknown): { weightKg: number } | Record<string, never> {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? { weightKg: value }
+    : {};
+}
+
 export interface NormalizedPlan {
   repsMode: RepsMode;
   plannedSets: PlannedSet[];
@@ -124,7 +131,11 @@ export function normalizePlan(
     throw new ValidationError(`plannedSets must have between 1 and ${MAX_PLANNED_SETS} sets`);
   }
   const normalized = (plannedSets as unknown[]).map((set): PlannedSet => {
-    const { reps, durationSeconds } = (set ?? {}) as { reps?: unknown; durationSeconds?: unknown };
+    const { reps, durationSeconds, weightKg } = (set ?? {}) as {
+      reps?: unknown;
+      durationSeconds?: unknown;
+      weightKg?: unknown;
+    };
     if (trackingType === 'time') {
       // "time" exercises: reps is "" and the target is a duration, never both (S7 §3).
       if (reps !== undefined && (typeof reps !== 'string' || reps.trim() !== '')) {
@@ -141,7 +152,7 @@ export function normalizePlan(
           `durationSeconds must be an integer between ${PLANNED_DURATION_MIN_SECONDS} and ${PLANNED_DURATION_MAX_SECONDS}, in steps of ${DURATION_STEP_SECONDS}`,
         );
       }
-      return { reps: '', durationSeconds };
+      return { reps: '', durationSeconds, ...plannedWeightOf(weightKg) };
     }
     if (durationSeconds !== undefined) {
       throw new ValidationError('a planned set of a reps exercise cannot have durationSeconds');
@@ -149,7 +160,7 @@ export function normalizePlan(
     if (typeof reps !== 'string' || normalizeReps(reps) === '') {
       throw new ValidationError('every planned set needs non-empty reps');
     }
-    return { reps: normalizeReps(reps) };
+    return { reps: normalizeReps(reps), ...plannedWeightOf(weightKg) };
   });
   const first = normalized[0];
   if (

@@ -10,14 +10,14 @@ export interface HomeConfig {
 export const HOME_CSP =
   "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'";
 
-const FONTS_URL =
+export const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400&display=swap';
 
-const LOCKUP = `<svg class="logo" role="img" aria-label="Kalk" xmlns="http://www.w3.org/2000/svg" width="928" height="800" viewBox="0 0 232 200">
+export const LOCKUP = `<svg class="logo" role="img" aria-label="Kalk" xmlns="http://www.w3.org/2000/svg" width="928" height="800" viewBox="0 0 232 200">
 <rect x="56" width="120" height="120" rx="26.88" fill="#1C1C1F"/><g transform="translate(56,0) scale(1.2) translate(-1,0)"><polygon points="26,24 38,24 38,44 58,24 74,24 46,52 38,60 38,76 26,76" fill="#F4F4F2"/><polygon points="48,54 77,76 58,76 40,62" fill="#FF5B1F"/></g><g transform="translate(0,148) scale(1)"><polygon points="0,0 12,0 12,20 32,0 48,0 20,28 12,36 12,52 0,52" fill="#F4F4F2"/><polygon points="22,30 51,52 32,52 14,38" fill="#F4F4F2"/><polygon points="64,52 82,0 98,0 116,52 102,52 90,17 78,52" fill="#F4F4F2"/><polygon points="130,0 142,0 142,40 166,40 166,52 130,52" fill="#F4F4F2"/><polygon points="180,0 192,0 192,20 212,0 228,0 200,28 192,36 192,52 180,52" fill="#F4F4F2"/><polygon points="202,30 231,52 212,52 194,38" fill="#F4F4F2"/></g>
 </svg>`;
 
-const CSS = `
+export const CSS = `
 :root{color-scheme:dark;--bg:#0B0B0C;--fg:#F4F4F2;--muted:#9A9A9F;--accent:#FF5B1F}
 *{box-sizing:border-box}
 html{background:var(--bg)}
@@ -43,11 +43,11 @@ body{font-size:16px}
 @media(prefers-reduced-motion:reduce){body{animation:none}}
 `;
 
-function escapeAttr(text: string): string {
+export function escapeAttr(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
-function escapeText(text: string): string {
+export function escapeText(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
