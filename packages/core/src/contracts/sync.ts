@@ -87,7 +87,10 @@ export type ApiErrorCode =
   | 'invalid_refresh'
   | 'unauthorized'
   | 'too_many_changes'
-  | 'not_found';
+  | 'not_found'
+  // V3 (docs/V3-PLAN.md §3)
+  | 'rate_limited'
+  | 'version_conflict';
 
 /** Login providers: only "email" now; "apple" joins later in V2 with no migration. */
 export type AuthProvider = 'email' | 'apple';
@@ -174,6 +177,11 @@ export interface SyncPushResult {
   /** The row's serverSeq after the push (accepted or stale). */
   serverSeq?: number;
   reason?: string;
+  /**
+   * V3: with reason "read_only" (a row someone else wrote, docs/V3-PLAN.md §2), the stored row, so
+   * the phone restores it and drops the change.
+   */
+  current?: SyncPulledChange;
 }
 
 export interface SyncPushResponse {

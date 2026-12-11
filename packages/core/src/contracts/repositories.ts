@@ -68,6 +68,21 @@ export class WorkoutOnlyInAccountError extends Error {
   }
 }
 
+/**
+ * V3 (docs/V3-PLAN.md §11): an assigned program (Routine.authorId ≠ the account) or a coach's copied
+ * exercise (Exercise.authorId ≠ the account) is read-only on the student's phone. Routines still
+ * allow setActive and archive.
+ */
+export class ReadOnlyByCoachError extends Error {
+  constructor(
+    readonly entity: 'routine' | 'exercise',
+    readonly id: ID,
+  ) {
+    super(`${entity} is read-only (written by a coach): ${id}`);
+    this.name = 'ReadOnlyByCoachError';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Exercises
 // ---------------------------------------------------------------------------
