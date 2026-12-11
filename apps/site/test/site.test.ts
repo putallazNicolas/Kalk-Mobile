@@ -22,15 +22,6 @@ describe('pages', () => {
     expect(await (await get('/privacy')).text()).toContain('href="/privacidad"');
   });
 
-  it('serves a minimal home with links to both policies', async () => {
-    const res = await get('/');
-    expect(res.status).toBe(200);
-    const body = await res.text();
-    expect(body).toContain('<h1>Kalk</h1>');
-    expect(body).toContain('href="/privacidad"');
-    expect(body).toContain('href="/privacy"');
-  });
-
   it('answers 404 for unknown paths and 405 for other methods', async () => {
     const res = await get('/nope');
     expect(res.status).toBe(404);
@@ -39,8 +30,18 @@ describe('pages', () => {
   });
 });
 
+const HOME_CSP =
+  "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'";
+
 describe('headers', () => {
-  it.each(['/', '/privacidad', '/privacy', '/nope'])('%s is locked down', async (path) => {
+  it('serves the home with its own CSP', async () => {
+    const res = await get('/');
+    expect(res.headers.get('content-security-policy')).toBe(HOME_CSP);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('content-type')).toContain('text/html');
+  });
+
+  it.each(['/privacidad', '/privacy', '/nope'])('%s is locked down', async (path) => {
     const res = await get(path);
     expect(res.headers.get('content-security-policy')).toBe(
       "default-src 'none'; style-src 'unsafe-inline'",
@@ -58,8 +59,77 @@ describe('content', () => {
       const body = await (await get(path)).text();
       expect(body).not.toContain('<script');
       expect(body).not.toContain('<img');
-      expect(body).not.toContain('http://');
-      expect(body).not.toContain('https://');
     },
   );
+
+  it.each(['/privacidad', '/privacy', '/nope'])('%s has no external resources', async (path) => {
+    const body = await (await get(path)).text();
+    expect(body).not.toContain('http://');
+    expect(body).not.toContain('https://');
+  });
+});
+
+describe('home (próximamente)', () => {
+  const metas = (url: string) => [
+    '<title>Kalk · Registro de fuerza, sin papel</title>',
+    '<meta name="description" content="Kalk es la app para registrar y programar entrenamientos de fuerza. Próximamente.">',
+    '<meta property="og:title" content="Kalk · Registro de fuerza, sin papel">',
+    '<meta property="og:description" content="La app para registrar y programar entrenamientos de fuerza. Próximamente.">',
+    `<meta property="og:image" content="${url}/og-image.png">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="Logo de Kalk con el texto: Próximamente. Registro de fuerza, sin papel.">',
+    `<meta property="og:url" content="${url}/">`,
+    '<meta property="og:locale" content="es_AR">',
+    '<meta property="og:type" content="website">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="theme-color" content="#0B0B0C">',
+    '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+    '<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">',
+    '<link rel="apple-touch-icon" href="/apple-touch-icon-180.png">',
+  ];
+
+  it('has every share tag, built from SITE_URL', async () => {
+    const body = await (await get('/')).text();
+    expect(body).toContain('<html lang="es-AR">');
+    for (const tag of metas(env.SITE_URL)) expect(body).toContain(tag);
+  });
+
+  it('has the approved texts and nothing else', async () => {
+    const body = await (await get('/')).text();
+    expect(body).toContain('role="img" aria-label="Kalk"');
+    expect(body).toContain('<h1>Registro de fuerza, sin papel.</h1>');
+    expect(body).toContain('Próximamente</p>');
+    expect(body).toContain('Tildás cada serie en un segundo.');
+    expect(body).toContain('El profe arma el programa. El alumno lo tilda en la sala.');
+    expect(body).toContain('<p class="en" lang="en">Strength training log. Coming soon.</p>');
+    expect(body).toContain('href="/privacidad"');
+    expect(body).not.toContain('<script');
+  });
+
+  it('links the contact email from HELLO_EMAIL', async () => {
+    const body = await (await get('/')).text();
+    expect(body).toContain(`<a href="mailto:${env.HELLO_EMAIL}">${env.HELLO_EMAIL}</a>`);
+  });
+
+  it('computes the footer year per request', async () => {
+    const body = await (await get('/')).text();
+    expect(body).toContain(`© ${new Date().getUTCFullYear()} Kalk`);
+  });
+});
+
+// `exports.default.fetch` calls the Worker directly; in production the assets layer answers these paths
+// first, so the tests read them through the ASSETS binding.
+describe('static files', () => {
+  it.each([
+    ['/og-image.png', 'image/png'],
+    ['/favicon.svg', 'image/svg+xml'],
+    ['/favicon-48.png', 'image/png'],
+    ['/apple-touch-icon-180.png', 'image/png'],
+  ])('%s answers 200 as %s', async (path, type) => {
+    const res = await env.ASSETS.fetch(`http://site.test${path}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain(type);
+    await res.arrayBuffer();
+  });
 });

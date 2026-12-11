@@ -1,4 +1,4 @@
-// Server-rendered pages: plain strings, inline CSS, no scripts, no images, no external resources.
+// Server-rendered pages: plain strings, inline CSS, no scripts. The home lives in home.ts.
 
 /** Date of the last change to the policy text (ISO). Bump it when the text changes. */
 export const POLICY_UPDATED = '2026-12-10';
@@ -46,19 +46,6 @@ ${body}
 </body>
 </html>
 `;
-}
-
-export function homePage(): string {
-  return layout(
-    'es',
-    'Kalk',
-    `<h1>Kalk</h1>
-<p>Registrá tus entrenamientos de gimnasio. / Log your gym workouts.</p>
-<nav>
-<p><a href="/privacidad">Política de privacidad</a> (español)</p>
-<p><a href="/privacy">Privacy policy</a> (English)</p>
-</nav>`,
-  );
 }
 
 export function notFoundPage(): string {

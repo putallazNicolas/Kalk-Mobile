@@ -1,5 +1,43 @@
 # Progreso
 
+## Sitio: home "próximamente" en `kalk.com.ar` (`feat/site-proximamente`, 2026-12-11)
+
+**Qué quedó hecho**
+
+- La home del Worker `apps/site` es la página "próximamente" de `docs/web-proximamente.md` (doc de marketing v1.1, copiado
+  tal cual): textos, colores, Barlow / Barlow Condensed, lockup inline, espaciados y comportamiento en el teléfono.
+  `/privacidad` y `/privacy` no cambiaron.
+- Los estáticos del zip de marketing (`og-image.png`, `favicon.svg`, `favicon-48.png`, `apple-touch-icon-180.png`) se
+  usan tal cual, desde `apps/site/public/`, servidos con Workers static assets por el mismo Worker.
+- La URL del sitio (`SITE_URL`) y el contacto (`HELLO_EMAIL`) son variables de `apps/site/wrangler.jsonc`; el año del pie
+  se calcula en el servidor.
+- Capturas (393×852, 360×800, 1440×900 y con movimiento reducido) en `docs/verificacion/site-proximamente/`.
+
+**Lo que tiene que hacer el dueño: `hola@kalk.com.ar` → tu Gmail**
+
+Mientras no esté hecho, el link `mailto:` de la página está, pero **los emails a `hola@` no le llegan a nadie**.
+
+1. Cloudflare → `kalk.com.ar` → Email → Email Routing → activar (en tu panel: **Email Service › Email Routing**).
+2. Aceptar los registros DNS que propone Cloudflare.
+3. Crear la dirección `hola` → reenviar a tu Gmail (Routing rules → Create address).
+4. Confirmar desde el email que llega a Gmail: mandá uno de prueba a `hola@kalk.com.ar` desde otra cuenta.
+
+**SPF y MX: por qué no choca con los códigos de login (y qué revisar)**
+
+- Recibir (Email Routing) usa los registros **MX** de `kalk.com.ar` y un SPF `v=spf1 include:_spf.mx.cloudflare.net ~all`.
+  Mandar los códigos (Email Sending) firma con **DKIM** y usa sus propios registros de rebote, que Cloudflare pone en un
+  subdominio. No se pisan: uno es para entrar y el otro para salir.
+- El único choque posible es tener **dos** registros `TXT` que empiecen con `v=spf1` en `kalk.com.ar`: con dos, el SPF
+  falla para los dos y los códigos pueden ir a spam. Revisalo en **DNS → Records**, filtrando por `TXT`:
+  - Si hay uno solo: está bien, no toques nada.
+  - Si hay dos: dejá **uno** con todos los `include:` juntos, por ejemplo
+    `v=spf1 include:_spf.mx.cloudflare.net include:<el include del otro> ~all`, y borrá el otro.
+- No borres los `MX` ni los `DKIM` (`…._domainkey`). El `_dmarc` (`v=DMARC1; p=none;`) va aparte y puede quedar.
+- Desde la nube no se pueden leer los registros (el DNS del entorno no los resuelve), así que esta revisión la hacés vos.
+  Después de tocar algo, pedí un código en la app para confirmar que siguen llegando.
+
+**Consumo:** 1 subagente (`sonnet`) para la página, los tests y las capturas.
+
 ## V2 · Dominio `kalk.com.ar`: emails, producción y privacidad (2026-12-10)
 
 **Qué quedó hecho**
