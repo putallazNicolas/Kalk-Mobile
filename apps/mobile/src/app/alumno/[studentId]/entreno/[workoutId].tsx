@@ -11,16 +11,20 @@ import {
 } from '../../../../components';
 import { AuthNotice } from '../../../../components/account/AuthNotice';
 import { SignalNotice } from '../../../../components/coach/SignalNotice';
+import { CommentBubble, CommentComposer } from '../../../../components/coach/CommentComposer';
 import { WorkoutDiff } from '../../../../components/coach/WorkoutDiff';
 import { useSettings } from '../../../../data/useSettings';
 import { useCoach } from '../../../../lib/coach/CoachProvider';
 import { weekStartIso, workoutDayLabel } from '../../../../lib/coach/students';
 import { useCoachLoad } from '../../../../lib/coach/useCoachLoad';
+import { useWorkoutComments } from '../../../../lib/coach/useWorkoutComments';
 import { buildDiffView } from '../../../../lib/coach/workoutDiff';
 import { useNow } from '../../../../lib/useNow';
 import { space } from '../../../../theme';
 
-/** WorkoutDiff screen (design/S12 P5 «Un entreno · qué cambió»). Comments come in the next PR. */
+const NO_COMMENTS: readonly never[] = [];
+
+/** WorkoutDiff screen (design/S12 P5 «Un entreno · qué cambió») with the coach's comments (P8). */
 export default function StudentWorkoutRoute() {
   const router = useRouter();
   const { studentId, workoutId } = useLocalSearchParams<{ studentId: string; workoutId: string }>();
@@ -35,6 +39,11 @@ export default function StudentWorkoutRoute() {
   const students = useCoachLoad(`students:${weekStart}`, () => client.students(weekStart));
   const studentName = students.view?.data.students.find((s) => s.userId === studentId)?.displayName;
 
+  const comments = useWorkoutComments(
+    studentId,
+    workoutId,
+    detail.view?.data.comments ?? NO_COMMENTS,
+  );
   const view = useMemo(
     () =>
       detail.view && exercises.view
@@ -50,8 +59,25 @@ export default function StudentWorkoutRoute() {
   const stale = (detail.view?.stale ?? false) || (exercises.view?.stale ?? false);
   const fetchedAt = detail.view?.fetchedAt ?? exercises.view?.fetchedAt;
 
+  const state =
+    detail.loading || exercises.loading ? (
+      <LoadingState />
+    ) : detail.failure === 'offline' || exercises.failure === 'offline' ? (
+      <AuthNotice
+        text="Sin señal. El entreno se baja de internet; probá cuando vuelva."
+        actionLabel="Reintentar"
+        onAction={retry}
+      />
+    ) : detail.failure === 'not_found' ? (
+      <Text variant="bodyM" color="textBody">
+        Este entreno ya no está.
+      </Text>
+    ) : (
+      <ErrorState message="No pudimos cargar el entreno." onRetry={retry} />
+    );
+
   return (
-    <ScreenContainer>
+    <ScreenContainer padded={false}>
       <View style={styles.topBar}>
         <IconButton round glyph="chevronLeft" label="Volver" onPress={back} />
       </View>
@@ -61,6 +87,23 @@ export default function StudentWorkoutRoute() {
             <SignalNotice nowMs={now} fetchedAt={fetchedAt} onRetry={retry} />
           ) : null}
           <WorkoutDiff
+            comments={
+              comments.comments.length > 0 ? (
+                <View style={styles.comments}>
+                  <Text variant="label" color="textSecondary">
+                    Tus comentarios
+                  </Text>
+                  {comments.comments.map((c) => (
+                    <CommentBubble
+                      key={c.id}
+                      comment={c}
+                      nowMs={now}
+                      onDelete={() => void comments.remove(c.id)}
+                    />
+                  ))}
+                </View>
+              ) : null
+            }
             view={view}
             studentFirstName={studentName?.split(' ')[0] ?? 'el alumno'}
             subtitle={[
@@ -74,26 +117,22 @@ export default function StudentWorkoutRoute() {
               .join(' · ')}
           />
         </ScrollView>
-      ) : detail.loading || exercises.loading ? (
-        <LoadingState />
-      ) : detail.failure === 'offline' || exercises.failure === 'offline' ? (
-        <AuthNotice
-          text="Sin señal. El entreno se baja de internet; probá cuando vuelva."
-          actionLabel="Reintentar"
-          onAction={retry}
-        />
-      ) : detail.failure === 'not_found' ? (
-        <Text variant="bodyM" color="textBody">
-          Este entreno ya no está.
-        </Text>
       ) : (
-        <ErrorState message="No pudimos cargar el entreno." onRetry={retry} />
+        <View style={styles.pad}>{state}</View>
       )}
+      {view ? <CommentComposer onSend={comments.send} /> : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: { paddingTop: space.sm, paddingBottom: space.sm, alignItems: 'flex-start' },
-  content: { gap: space.sm + 2, paddingBottom: space.xxl },
+  topBar: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
+    alignItems: 'flex-start',
+  },
+  content: { gap: space.sm + 2, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  pad: { paddingHorizontal: space.lg },
+  comments: { gap: space.sm, alignItems: 'stretch' },
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -15,10 +16,13 @@ export function WorkoutDiff({
   view,
   subtitle,
   studentFirstName,
+  comments,
 }: {
   view: DiffView;
   subtitle: string;
   studentFirstName: string;
+  /** The coach's own comments (P8): between the head and the sets. */
+  comments?: ReactNode;
 }) {
   return (
     <View style={styles.root}>
@@ -49,6 +53,7 @@ export function WorkoutDiff({
           </View>
         )}
       </View>
+      {comments}
       {view.exercises.map((e) => (
         <ExerciseCard key={e.key} exercise={e} />
       ))}

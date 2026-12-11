@@ -358,7 +358,7 @@ describe('useWorkoutComments', () => {
       })),
       deleteComment: jest.fn(async () => ({ ok: true as const, value: undefined })),
     } as never);
-    expect(coachWorkoutKey('s1', 'w1')).toBe('student:s1:workout:w1');
+    expect(coachWorkoutKey('s1', 'w1')).toBe('workout:s1:w1');
     let res: CoachFailure | null = 'error';
     await act(async () => {
       res = await hook.result.current.send('Dos');
@@ -374,7 +374,7 @@ describe('useWorkoutComments', () => {
     });
     expect(hook.result.current.comments.map((c) => c.text)).toEqual(['Dos bis']);
     expect(invalidate).toHaveBeenCalledTimes(3);
-    expect(invalidate).toHaveBeenCalledWith('student:s1:workout:w1');
+    expect(invalidate).toHaveBeenCalledWith('workout:s1:w1');
   });
 
   it('a failed write changes nothing and answers why', async () => {

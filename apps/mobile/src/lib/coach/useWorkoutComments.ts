@@ -3,9 +3,9 @@ import { useCallback, useState } from 'react';
 
 import { useCoach } from './CoachProvider';
 
-/** The cache key of a student's workout detail: writes drop it so the next load is current. */
+/** The cache key of a student's workout detail (the coach workout screen loads it with it): writes drop it so the next load is current. */
 export const coachWorkoutKey = (studentId: string, workoutId: string) =>
-  `student:${studentId}:workout:${workoutId}`;
+  `workout:${studentId}:${workoutId}`;
 
 export interface WorkoutComments {
   /** The coach's own comments on this workout, oldest first. */
