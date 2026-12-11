@@ -130,6 +130,11 @@ export interface Exercise extends Owned {
    * the defaults by movementPattern apply. Undefined = false.
    */
   accessoriesChosen?: boolean;
+  /**
+   * V3 (docs/V3-PLAN.md §1): a coach's exercise copied to the student's catalog by an assigned
+   * program. authorId ≠ the account = read-only. Undefined = ownerId.
+   */
+  authorId?: ID;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   // (propuesta, NOT in V1 until the owner approves) unilateral?: boolean;
@@ -144,8 +149,12 @@ export interface Routine extends Owned {
   /**
    * V2 (prepared for V3, docs/V2-PLAN.md): who wrote the routine. Today always the owner; tomorrow a
    * coach can author a routine owned by an athlete. Undefined = ownerId (rows before v8).
+   * V3 (docs/V3-PLAN.md §11): authorId ≠ the account = an assigned program, read-only except
+   * isActive and archived.
    */
   authorId?: ID;
+  /** V3: the coach's name when assigned ("armado por Lucía"); kept after the link ends. */
+  authorName?: string;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }
