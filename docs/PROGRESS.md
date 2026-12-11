@@ -1,5 +1,51 @@
 # Progreso
 
+## V3 · etapa 1: servidor profe–alumno y datos locales (2026-12-11)
+
+**Qué quedó hecho** (todo en `main`; plan técnico en `docs/V3-PLAN.md`)
+
+- Plan y contratos (#120, ajustados a S12 en #121): roles por vínculo, programas asignados como filas del alumno con autor
+  = profe, permisos, sync, "lo que cambió", corte, gimnasios a futuro (`org_id`), panel web y avisos (solo el enganche).
+- Vínculos e invitaciones (#121): código `KLK-4829` de un uso que vence en 24 horas, link `kalk.com.ar/i/KLK4829` (el
+  dominio sale de `SITE_URL`), renovar y cancelar, aceptar con consentimiento explícito (queda la fecha), rechazar,
+  límites por cuenta y por IP, cortar desde los dos lados.
+- Página `/i/<código>` del sitio (#123): código grande, «Copiar», "Abrí Kalk → Mis profes → Escribir código"; vencido o
+  desconocido lo dice sin datos del profe. **Sin desplegar** (ver abajo).
+- Programas asignados (#125): asignar a varios alumnos (una copia cada uno), editar con el alumno sin señal, borrar,
+  conflicto de versión; el alumno solo activa o archiva (y marca leídos los comentarios), el resto vuelve `read_only`.
+  Probado de punta a punta con el motor de sync real del teléfono.
+- Seguimiento (#126): lista de alumnos con último entreno y semana, entrenos paginados con "lo que cambió" y "Fuera del
+  programa", rutinas (las del profe editables, las del alumno y de otros profes solo para mirar), récords, progreso y
+  comentarios que bajan al alumno.
+- "Lo que cambió" en core (#124): `computePlanDiff` y resumen v2, con el peso planificado por serie.
+- Datos locales (#122): migración v10, rutinas del profe de solo lectura, comentarios, export v9 compatible, prueba de
+  migración desde una base V2 completa.
+- Tests: API 143, core 946, mobile 385.
+
+**A confirmar (en palabras simples)**
+
+1. Con dos profes, cada uno ve solo sus comentarios (el alumno ve todos). ¿Querés que un profe vea los del otro?
+2. Los ejercicios propios del profe le llegan al alumno sin poder editarlos, ni siquiera la nota fija. ¿Dejamos que el
+   alumno escriba su nota?
+3. Cada cuenta tiene un nombre visible; si no lo puso, se usa lo que está antes de la @ del email. Profe y alumno ven el
+   email del otro.
+4. El código de invitación usa números y letras sin las que se confunden. ¿Preferís solo números?
+5. Un código vencido que nadie respondió queda reservado hasta que el profe lo renueva o lo cancela.
+6. El panel web del profe irá en `app.kalk.com.ar` (se decide al construirlo).
+
+**Lo que tiene que hacer el dueño**
+
+1. Desplegar el sitio: Actions → Deploy site → Run workflow (en `main`). Antes, la API de producción: Actions → Deploy API →
+   `production` (aplica las migraciones 0003 y 0004; la de pruebas ya se desplegó sola).
+2. Probar `kalk.com.ar/i/KLK1234`: tiene que decir que venció o no existe.
+3. Lo del límite por IP del sitio está en la sección siguiente.
+
+**Sigue (etapa 2, S12):** pantallas `feat/profe-vinculo`, `feat/profe-asignar`, `feat/profe-seguimiento`,
+`feat/profe-comentarios`, `feat/profe-cortar`, con verificación lado a lado y la lista para probar con dos cuentas.
+
+Consumo: 2 subagentes `sonnet` en toda la etapa (uno para la API y el sitio, otro para datos locales, core y seguimiento),
+reusados con SendMessage; ninguno `opus`.
+
 ## Sitio: página `/i/<código>` de las invitaciones (`feat/site-invite-page`, 2026-12-11)
 
 **Qué quedó hecho**

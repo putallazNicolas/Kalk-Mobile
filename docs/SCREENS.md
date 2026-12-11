@@ -358,6 +358,34 @@ llevan la nube en el historial y en Progreso; al abrir uno con señal se baja, s
 completo en Perfil → Cuenta. Cerrar sesión vacía el teléfono (con pendientes: «Quedan N cambios sin subir», «Esperar» /
 «Cerrar sesión igual»). Borrar cuenta: escribir BORRAR, botón rojo, «Cuenta borrada» y vuelve a A1.
 
+## 4.11 Profe y alumno (`design/S12`, `P1`–`P11`; V3 etapa 2)
+
+Aprobado el 11 dic: **P-1a · P-2a (24 horas) · P-3a · P-4a · P-5a**. **S12 manda** en tamaños, textos, estados y nombres
+de componentes (`TabBar` de 5, `ProfeIntroSheet`, `InviteScreen`, `InviteList`, `StatusPill`, `AcceptInvite`,
+`CodeEntry`, `StudentList`, `WeekSummary`, `WeekDots`, `StudentProfile`, `ProgramCard`, `WorkoutDiff`,
+`CommentComposer`, `AssignSheet`, `AssignReview`, `CoachBadge`, `NewProgramCard`, `CoachComment`, `MyCoaches`).
+Implementar también las variantes de **Android**. **No va en esta etapa:** P10 (avisos), links que abren la app y
+Perfil → Avisos.
+
+Lo que manda por encima de las artboards (decisiones del dueño, en `DECISIONS.md`):
+
+- **«Soy profe»** (Perfil) suma la pestaña «Alumnos» y «Asignar a alumnos» en Rutinas. Quien no es profe no ve nada de
+  esto. Se apaga solo sin alumnos ni invitaciones pendientes.
+- **Invitación:** código `KLK-4829` y link `kalk.com.ar/i/KLK4829` (dominio de la configuración, nunca escrito a mano),
+  un uso, vencen a las 24 horas. Se acepta con o sin cuenta (sin cuenta pasa por A1→A3 sin el margen y vuelve a P3),
+  con otro profe, o escribiendo el código (Perfil → «Tengo un código»). Consentimiento explícito en P3.
+- **El profe ve todo, solo para mirar**, y edita solo lo que asignó. Entrenos con otra rutina: «Fuera del programa».
+- **Del lado del alumno:** el programa del profe se ve «De Lucía», sin edición, con «Duplicar como rutina mía». En el
+  entreno puede cambiar todo; el profe ve lo que cambió.
+- **Solo comentarios**, sin chat.
+- **La vista del profe necesita señal:** sin señal lo dice claro y nunca muestra datos viejos como actuales (caché solo
+  en memoria, V3-PLAN §7).
+- Sin precios. Todo en Expo Go. **Teclado:** la estrategia de siempre; el composer y el campo del código nunca quedan
+  tapados. Toda serie escrita usa `formatSet`.
+
+**PRs:** `feat/profe-vinculo` (Soy profe, Alumnos, invitar, aceptar, Mis profes) → `feat/profe-asignar` →
+`feat/profe-seguimiento` → `feat/profe-comentarios` → `feat/profe-cortar`.
+
 ## Carga de la app
 
 - Mientras cargan las fuentes y SQLite: `BrandSplash`, réplica exacta del splash nativo (fondo `brand.ink`, la K de
