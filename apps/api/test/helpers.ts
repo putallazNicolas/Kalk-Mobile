@@ -8,6 +8,10 @@ import type { EmailSender, LoginEmail } from '../src/email';
 beforeEach(async () => {
   await env.DB.batch(
     [
+      'program_assignments',
+
+      'coach_links',
+      'coach_invites',
       'sync_rows',
       'workout_digests',
       'sessions',
@@ -29,6 +33,7 @@ function testEnv(overrides: Record<string, unknown>): Env {
     EMAIL_MODE: env.EMAIL_MODE,
     EMAIL_FROM: env.EMAIL_FROM,
     TEST_EMAILS: env.TEST_EMAILS,
+    SITE_URL: env.SITE_URL,
     AUTH_SECRET: env.AUTH_SECRET,
   };
   return { ...base, ...overrides } as unknown as Env;

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { authRoutes, type AppEnv, type Deps } from './auth';
+import { coachRoutes } from './coach/routes';
 import { syncRoutes } from './sync';
 
 export type { AppEnv, Deps } from './auth';
@@ -37,6 +38,7 @@ export function createApp(deps: Deps = {}): Hono<AppEnv> {
   app.get('/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
   app.route('/', authRoutes(deps));
   app.route('/', syncRoutes(deps));
+  app.route('/', coachRoutes(deps));
 
   return app;
 }

@@ -28,71 +28,103 @@ export interface PersonSummary {
 // Invites and links (docs/V3-PLAN.md §3, PR feat/api-vinculos)
 // ---------------------------------------------------------------------------
 
-/** Unambiguous alphabet (no 0/O/1/I/L). */
-export const INVITE_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-export const INVITE_CODE_LENGTH = 8;
-export const INVITE_DEFAULT_TTL_DAYS = 7;
-export const INVITE_MAX_TTL_DAYS = 30;
-export const INVITE_MAX_USES = 50;
+/**
+ * S12-Profe P-2a (approved 11 Dec): one invite per person, single use, valid INVITE_TTL_HOURS. The
+ * code is "KLK-" + INVITE_CODE_LENGTH characters from this alphabet (no 0/O or 1/I, easy to
+ * dictate), e.g. "KLK-4829" or "KLK-7HPX"; the link is `${SITE_URL}/i/KLK4829`.
+ */
+export const INVITE_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const INVITE_CODE_LENGTH = 4;
+export const INVITE_CODE_PREFIX = 'KLK';
+export const INVITE_TTL_HOURS = 24;
+/** The coach-only name that helps recognize the invite (P2). Trimmed, 0..DISPLAY_NAME_MAX_LENGTH. */
+export const INVITE_LABEL_MAX_LENGTH = 40;
 /** Lookups, accepts and rejects per account / per IP in RATE_LIMIT_WINDOW_MS (sync.ts). */
 export const INVITE_RATE_LIMIT_PER_USER = 10;
 export const INVITE_RATE_LIMIT_PER_IP = 30;
 
 /**
- * Shown as "K7QM-4TZP"; accepted with or without the dash, in any case. Only its hash is stored, so
- * the code comes back once, in the 201 of POST /coach/invites.
+ * The 4 characters of a code typed or pasted in any form ("klk-4829", "KLK4829", "4829"), or null.
+ * Live codes are unique; the coach sees them in the invite list, so they are stored as is (with
+ * 32⁴ ≈ 10⁶ codes a hash would not protect them).
  */
 export function normalizeInviteCode(input: string): string | null {
-  const code = input.replace(/[\s-]/g, '').toUpperCase();
+  let code = input.replace(/[\s-]/g, '').toUpperCase();
+  if (
+    code.startsWith(INVITE_CODE_PREFIX) &&
+    code.length === INVITE_CODE_PREFIX.length + INVITE_CODE_LENGTH
+  ) {
+    code = code.slice(INVITE_CODE_PREFIX.length);
+  }
   if (code.length !== INVITE_CODE_LENGTH) return null;
   for (const ch of code) if (!INVITE_CODE_ALPHABET.includes(ch)) return null;
   return code;
 }
 
+/** "KLK-4829", as shown and dictated. */
 export function formatInviteCode(code: string): string {
-  return `${code.slice(0, 4)}-${code.slice(4)}`;
+  return `${INVITE_CODE_PREFIX}-${code}`;
 }
 
-/** POST /coach/invites. Defaults: maxUses 1, expiresInDays INVITE_DEFAULT_TTL_DAYS. */
-export interface CreateInviteRequest {
-  /** 1..INVITE_MAX_USES. */
-  maxUses?: number;
-  /** 1..INVITE_MAX_TTL_DAYS. */
-  expiresInDays?: number;
+/** "KLK4829", as in the link. */
+export function inviteLinkCode(code: string): string {
+  return `${INVITE_CODE_PREFIX}${code}`;
 }
+
+/** POST /coach/invites. Also POST /coach/invites/:id/renew (same label, new code; the old one is revoked). */
+export interface CreateInviteRequest {
+  label?: string;
+}
+
+export const INVITE_STATUSES = ['pending', 'accepted', 'rejected', 'expired', 'revoked'] as const;
+/** P2 shows pending, accepted, expired (with «Renovar») and cancelled (= revoked). */
+export type InviteStatus = (typeof INVITE_STATUSES)[number];
 
 export interface CoachInvite {
   id: ID;
-  maxUses: number;
-  uses: number;
-  expiresAt: ISODateString;
-  revokedAt?: ISODateString;
-  createdAt: ISODateString;
-  /** Responses so far (single-use invites: at most one). */
-  accepted: number;
-  rejected: number;
-}
-
-/** 201 of POST /coach/invites: the only time the code travels. */
-export interface CreateInviteResponse extends CoachInvite {
-  /** Formatted, "K7QM-4TZP". */
+  label?: string;
+  /** "KLK-4829". */
   code: string;
-  /** `${SITE_URL}/i/<code without dash>`. */
+  /** `${SITE_URL}/i/KLK4829`. */
   url: string;
+  status: InviteStatus;
+  expiresAt: ISODateString;
+  createdAt: ISODateString;
+  /** When accepted or rejected. */
+  respondedAt?: ISODateString;
 }
 
-/** GET /coach/invites */
+/** 201 of POST /coach/invites and POST /coach/invites/:id/renew. */
+export type CreateInviteResponse = CoachInvite;
+
+/** GET /coach/invites (newest first). DELETE /coach/invites/:id cancels a pending one (204). */
 export interface CoachInvitesResponse {
   invites: CoachInvite[];
 }
 
 /**
- * GET /invites/:code (preview before accepting). Invalid, expired, revoked and used-up codes are
- * all `404 not_found`; over the limit, `429 rate_limited`.
+ * GET /invites/:code (P3, logged in, before accepting). Invalid, expired, revoked and used codes
+ * are all `404 not_found`; over the limit, `429 rate_limited`.
  */
 export interface InvitePreview {
   coach: { displayName: string };
   expiresAt: ISODateString;
+}
+
+/**
+ * GET /invites/:code/status: public (no login), for the site's /i/<code> page. Says only whether the
+ * code can still be accepted, never who invites. Rate-limited per IP like the rest.
+ */
+export interface InviteStatusResponse {
+  valid: boolean;
+}
+
+/**
+ * POST /invites/:code/accept. `consent` must be true: the student accepts explicitly (P3) that the
+ * coach sees all their routines and workouts; the link stores the date (CoachLink.consentAt).
+ */
+export interface AcceptInviteRequest {
+  consent: true;
 }
 
 export const LINK_STATUSES = ['active', 'ended'] as const;
@@ -102,12 +134,14 @@ export interface CoachLink {
   id: ID;
   status: LinkStatus;
   createdAt: ISODateString;
+  /** When the student accepted what the coach sees (P3). */
+  consentAt: ISODateString;
   endedAt?: ISODateString;
   /** The other side: the coach when listed asStudent, the student when listed asCoach. */
   other: PersonSummary;
 }
 
-/** 200 of POST /invites/:code/accept (also when the link already existed: no use is spent). */
+/** 200 of POST /invites/:code/accept (also when the link already existed: the invite is still used). */
 export interface AcceptInviteResponse {
   link: CoachLink;
 }
@@ -155,7 +189,11 @@ export interface ProgramDayDoc {
     exerciseId: ID;
     groupId?: ID;
     repsMode: 'same' | 'perSet';
-    plannedSets: { reps: string; durationSeconds?: number }[];
+    /**
+     * `weightKg`: the coach's planned load per set (S12 «Lucía: 3 × 5 · 100 kg»), optional. Kept in
+     * the PlannedExercise payload; the local app reads it once the S12 screens arrive.
+     */
+    plannedSets: { reps: string; durationSeconds?: number; weightKg?: number }[];
     restSeconds?: number;
   }[];
 }
@@ -177,6 +215,8 @@ export interface AssignProgramRequest {
   studentIds: ID[];
   /** The coach's template routine, to know where the copies came from. */
   sourceRoutineId?: ID;
+  /** 0-based week the student starts on (S12 AssignReview «semana de inicio»). Default 0. */
+  startWeek?: number;
   program: ProgramDoc;
 }
 
@@ -186,6 +226,7 @@ export interface ProgramAssignment {
   /** = id: the student's routine row is the assignment. */
   routineId: ID;
   sourceRoutineId?: ID;
+  startWeek: number;
   name: string;
   /** Bumps on every PUT. */
   version: number;
@@ -249,6 +290,8 @@ export interface PlanDiffExerciseSets {
   repsChanged: PlanDiffSetChange[];
   /** Completed seconds different from the planned target. */
   durationChanged: PlanDiffSetChange[];
+  /** Completed weight different from the coach's planned weightKg (only when planned). */
+  weightChanged: PlanDiffSetChange[];
 }
 
 /** Computed by `computePlanDiff` in @gym/core from the workout rows alone (its snapshots). */
@@ -279,7 +322,10 @@ export interface WorkoutComment {
   id: ID;
   workoutId: ID;
   authorId: ID;
-  /** The coach's name when written (kept after the link ends or the coach leaves). */
+  /**
+   * The coach's name when written. When the link ends, the server deletes (tombstones) that
+   * coach's comments (S12 «Cortar el vínculo»).
+   */
   authorName: string;
   /** Trimmed, 1..COMMENT_MAX_LENGTH. */
   text: string;
@@ -305,15 +351,65 @@ export interface CoachStudentsResponse {
 
 export const COACH_WORKOUTS_PAGE_MAX = 50;
 
-/** One workout in the student's file. */
+/**
+ * Where a routine (or a workout's routine) comes from, from the calling coach's point of view
+ * (S12 StudentProfile: TUYA · ASIGNADA / DE JUAN / DE OTRO PROFE).
+ */
+export type RoutineOrigin = 'mine' | 'student' | 'otherCoach';
+
+/**
+ * One workout in the student's file. The coach sees EVERY workout of the student (S12, approved
+ * 11 Dec), also the ones done with other routines or free.
+ */
 export interface CoachWorkoutItem {
   digest: WorkoutDigest;
-  /** Routine workouts with a snapshot; null otherwise. */
+  /** Routine workouts with a snapshot; null otherwise (free, or older than v3). */
   planDiff: WorkoutPlanDiff | null;
+  /**
+   * «Fuera del programa»: not done with a program this coach assigned (another coach's, the
+   * student's own routine, or a free workout).
+   */
+  outsideProgram: boolean;
+  /** The assignment it was done with, when it was one of the caller's. */
+  assignmentId?: ID;
   /** Workout.notes. */
   notes?: string;
-  /** The caller's comments only. */
+  /** The caller's comments only (another coach's stay between them and the student). */
   comments: WorkoutComment[];
+}
+
+/**
+ * GET /coach/students/:id/routines: every live routine of the student, read-only except the
+ * caller's own assignments (`editable`), as ProgramDoc trees.
+ */
+export interface CoachStudentRoutine {
+  routineId: ID;
+  origin: RoutineOrigin;
+  /** Only origin "mine". */
+  assignmentId?: ID;
+  /** The other coach's name for "otherCoach" (Routine.authorName). */
+  authorName?: string;
+  isActive: boolean;
+  archived: boolean;
+  /** true only for origin "mine". */
+  editable: boolean;
+  program: ProgramDoc;
+}
+
+export interface CoachStudentRoutinesResponse {
+  routines: CoachStudentRoutine[];
+}
+
+/** GET /coach/students/:id/exercises: the student's exercises in use, with the fixed note (S10). */
+export interface CoachStudentExercise {
+  exerciseId: ID;
+  name: string;
+  /** Exercise.notes («nota fija»). */
+  notes?: string;
+}
+
+export interface CoachStudentExercisesResponse {
+  exercises: CoachStudentExercise[];
 }
 
 /** GET /coach/students/:id/workouts?cursor=&limit= (newest first). */
@@ -327,6 +423,8 @@ export interface CoachWorkoutsResponse {
 export interface CoachWorkoutDetailResponse {
   changes: SyncPulledChange[];
   planDiff: WorkoutPlanDiff | null;
+  outsideProgram: boolean;
+  /** The caller's comments only. */
   comments: WorkoutComment[];
 }
 
@@ -344,4 +442,5 @@ export type NotificationEvent =
   | { kind: 'programAssigned'; assignmentId: ID; coachId: ID }
   | { kind: 'programUpdated'; assignmentId: ID; coachId: ID }
   | { kind: 'commentAdded'; commentId: ID; workoutId: ID; coachId: ID }
-  | { kind: 'workoutFinished'; workoutId: ID; studentId: ID };
+  | { kind: 'workoutFinished'; workoutId: ID; studentId: ID }
+  | { kind: 'inviteAccepted'; inviteId: ID; studentId: ID };

@@ -17,6 +17,7 @@ import {
 import type { Context, MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
 import { hmacHex, randomDigits, randomToken, timingSafeEqual } from './crypto';
+import { removeCoachingData } from './coach/release';
 import { cloudflareEmailSender, logEmailSender, type EmailSender } from './email';
 
 export interface Deps {
@@ -59,7 +60,7 @@ function codeFailure(c: Ctx, reason: AuthCodeFailure, attemptsLeft?: number) {
   return c.json(body, 400);
 }
 
-async function readJson(c: Ctx): Promise<Record<string, unknown> | null> {
+export async function readJson(c: Ctx): Promise<Record<string, unknown> | null> {
   try {
     const body: unknown = await c.req.json();
     return typeof body === 'object' && body !== null && !Array.isArray(body)
@@ -71,7 +72,7 @@ async function readJson(c: Ctx): Promise<Record<string, unknown> | null> {
 }
 
 /** Counts one hit on `key` in a fixed window (atomic upsert) and says whether the limit was passed. */
-async function overLimit(
+export async function overLimit(
   db: D1Database,
   key: string,
   limit: number,
@@ -337,11 +338,13 @@ export function authRoutes(deps: Deps): Hono<AppEnv> {
     return c.json({ ok: true });
   });
 
-  // DELETE /account: the only physical delete. One batch. The token dies with the account, so a
+  // DELETE /account: the only physical delete. Coaching data first (docs/V3-PLAN.md section 6), then one batch. The token dies with the account, so a
   // second call with the same token is 401; a repeat with a fresh token (new login) is 200 again.
   routes.delete('/account', requireAuth(deps), async (c) => {
     const { id, email } = c.var.user;
     const db = c.env.DB;
+    // Links, invites and assignments first (programs given to students are released, not deleted).
+    await removeCoachingData(db, id, clock());
     await db.batch([
       db.prepare('DELETE FROM sync_rows WHERE owner_id = ?').bind(id),
       db.prepare('DELETE FROM workout_digests WHERE owner_id = ?').bind(id),

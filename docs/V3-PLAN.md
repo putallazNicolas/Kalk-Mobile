@@ -70,12 +70,17 @@ teléfono la restaure.
 | `workoutComment`                                                                      | `readAt`                       |
 | todo lo demás del programa (semanas, días, planificados, grupos, ejercicios copiados) | ninguno, ni borrar             |
 
-| Quién                                 | Lee                                                                                                                                                        | Escribe                                                                                                                                                             |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alumno                                | Todas sus filas, incluidos los programas asignados y los comentarios (pull).                                                                               | Sus filas. Del programa asignado, solo activar y archivar. De los comentarios, solo marcarlos leídos. Sus entrenos, completos, también los de un programa asignado. |
-| Profe con vínculo activo              | Por `/coach/*` y paginado: lista de alumnos, entrenos (resúmenes + "lo que cambió"), récords, progreso, notas del día, sus asignaciones y sus comentarios. | Programas asignados a ese alumno (crear, editar, quitar). Sus comentarios (crear, editar, borrar).                                                                  |
-| Profe sin vínculo (o vínculo cortado) | Nada del alumno. `404 not_found`, igual que si no existiera.                                                                                               | Nada.                                                                                                                                                               |
-| Otro profe del mismo alumno           | Los entrenos del alumno, sí. Las asignaciones y comentarios del otro profe, no.                                                                            | Solo lo suyo.                                                                                                                                                       |
+**El profe ve todo lo del alumno, solo para mirar** (`S12-Profe`, aprobado el 11 dic): todas sus rutinas (las que
+asignó él, las propias del alumno y las de otros profes) y todos sus entrenos, también los hechos con otras rutinas o
+libres, marcados **"Fuera del programa"**. Edita solo lo que él asignó. El alumno lo acepta explícitamente al aceptar la
+invitación (P3) y el vínculo guarda la fecha (`consent_at`). Cortar el vínculo corta el acceso en el momento.
+
+| Quién                                             | Lee                                                                                                                                                                                                                                                                                                            | Escribe                                                                                                                                                                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alumno                                            | Todas sus filas, incluidos los programas asignados y los comentarios de todos sus profes (pull).                                                                                                                                                                                                               | Sus filas. Del programa asignado, solo activar y archivar. De los comentarios, solo marcarlos leídos. Sus entrenos, completos, también los de un programa asignado.                                                                |
+| Profe con vínculo activo                          | Por `/coach/*` y paginado: lista de alumnos; **todas** las rutinas del alumno (con su origen: suya, del alumno o de otro profe); **todos** sus entrenos (resúmenes, "lo que cambió" y "Fuera del programa"), récords, progreso, notas del día y nota fija; sus propias asignaciones y sus propios comentarios. | Solo los programas que él asignó a ese alumno (crear, editar, quitar) y sus comentarios (crear, editar, borrar). Nunca una rutina propia del alumno ni una de otro profe: el servidor responde `404` aunque el cliente lo intente. |
+| Otro profe del mismo alumno                       | Lo mismo: todo lo del alumno. Los comentarios del otro profe, no (**a confirmar**).                                                                                                                                                                                                                            | Solo lo suyo.                                                                                                                                                                                                                      |
+| Ex-profe (vínculo cortado) o un profe sin vínculo | Nada del alumno. `404 not_found`, igual que si no existiera.                                                                                                                                                                                                                                                   | Nada.                                                                                                                                                                                                                              |
 
 `404` y no `403`: un profe no puede averiguar si un id de alumno existe.
 
@@ -93,38 +98,51 @@ PUT /me/profile            {"displayName":"Lucía"}          → 200 {"displayNa
 ### Invitaciones y vínculos (PR 2)
 
 ```http
-POST /coach/invites        {"maxUses":1,"expiresInDays":7}
-→ 201 {"id":"…","code":"K7QM-4TZP","url":"https://kalk.com.ar/i/K7QM4TZP","maxUses":1,"uses":0,"expiresAt":"…"}
+POST /coach/invites        {"label":"Juan Pérez"}                   # el nombre es opcional, solo para el profe
+→ 201 {"id":"…","label":"Juan Pérez","code":"KLK-4829","url":"https://kalk.com.ar/i/KLK4829",
+       "status":"pending","expiresAt":"<+24 h>","createdAt":"…"}
+POST /coach/invites/:id/renew → 201 {…código nuevo, misma etiqueta…}  # «Renovar»: la vieja queda revocada
+GET  /coach/invites        → 200 {"invites":[…]}                    # solo las del profe, con código y estado
+DELETE /coach/invites/:id  → 204                                    # cancelar una pendiente
 
-GET  /coach/invites        → 200 {"invites":[{…sin code…}]}        # solo las del profe
-DELETE /coach/invites/:id  → 204                                   # revocar
+GET  /invites/KLK4829         → 200 {"coach":{"displayName":"Lucía"},"expiresAt":"…"}   # P3, con sesión
+GET  /invites/KLK4829/status  → 200 {"valid":true}                  # público, para la página /i/ del sitio
+POST /invites/KLK4829/accept {"consent":true} → 200 {"link":{…,"consentAt":"…"}}
+POST /invites/KLK4829/reject  → 204
+# Código inválido, vencido, cancelado o ya usado: 404 not_found (todos iguales).
 
-GET  /invites/K7QM4TZP     → 200 {"coach":{"displayName":"Lucía"},"expiresAt":"…"}   # vista previa
-POST /invites/K7QM4TZP/accept → 200 {"link":{"id":"…","coach":{…},"status":"active",…}}
-POST /invites/K7QM4TZP/reject → 204
-# Código inválido, vencido, revocado o sin usos: 404 not_found (los cuatro iguales).
-
-GET  /links                → 200 {"asCoach":[…],"asStudent":[…]}   # solo activos
-DELETE /links/:id          → 204                                   # cortar, desde cualquiera de los dos lados
+GET  /links                → 200 {"asCoach":[…],"asStudent":[…]}    # solo activos
+DELETE /links/:id          → 204                                    # cortar, desde cualquiera de los dos lados
 ```
 
-- **Código:** 8 caracteres de un alfabeto sin ambiguos (`23456789ABCDEFGHJKMNPQRSTUVWXYZ`, 31⁸ ≈ 8,5 × 10¹¹), se muestra
-  como `K7QM-4TZP` y se acepta con o sin guion, en mayúsculas o minúsculas. En la base solo queda su hash.
-- **Link:** `SITE_URL/i/<code>` (variable `SITE_URL`, nunca escrita a mano). Por ahora la página muestra el código y
-  cómo cargarlo en la app. Con la app propia, el link abre la app (universal link / app link).
-- **Vencimiento:** 7 días por defecto, máximo 30. **Usos:** `maxUses` de 1 a 50, 1 por defecto (personal). Para una
-  clase entera, el profe pide una de varios usos.
-- **Límite de pedidos:** `GET /invites/:code` y `accept`/`reject` cuentan en `rate_limits`: 10 por cuenta y 30 por IP cada
-  15 minutos (lo mismo que el login). Pasado el límite: `429 rate_limited`. Con 8,5 × 10¹¹ códigos posibles y 30
-  intentos cada 15 minutos, adivinar uno no es práctico.
-- No se puede aceptar una invitación propia (`400 invalid_request`). Aceptar con un vínculo ya activo no consume un uso y
-  devuelve el vínculo existente.
+- **Código (P-2a):** `KLK-` + 4 caracteres de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (sin 0/O ni 1/I, para dictarlo),
+  32⁴ ≈ 1 millón. Se acepta como `KLK-4829`, `klk4829` o `4829`. Los códigos vivos son únicos. Se guarda tal cual,
+  porque el profe lo ve en su lista; con un millón de combinaciones, un hash no lo protegería.
+- **Link:** `SITE_URL/i/KLK4829`, con el mismo código. `SITE_URL` es una variable (después viene `kalk.fit`).
+- **Una persona, un uso, 24 horas.** Estados: pendiente, aceptada, rechazada, vencida y cancelada. «Renovar» saca un
+  código nuevo para la misma persona.
+- **Aceptar** pide `consent: true`: lo que muestra P3 ("Lucía puede ver todos tus entrenos y tus rutinas…"). El vínculo
+  guarda la fecha. Con un vínculo ya activo, devuelve ese vínculo (y la invitación queda usada).
+- **Límite de pedidos:** `GET /invites/:code`, `/status`, `accept` y `reject` cuentan en `rate_limits`: 10 por cuenta y
+  30 por IP cada 15 minutos. Pasado el límite: `429 rate_limited`. La página `/i/` del sitio suma su propio límite por
+  IP (rate limiting de Workers).
+- **Qué se gana adivinando un código:** quedar como alumno de un profe al azar, que ve los datos del que adivina (no
+  al revés), y gastar esa invitación. Con 24 horas de vida, un solo uso y el límite por cuenta y por IP, el riesgo es
+  bajo para el piloto. Si molesta, se alarga el código.
+- No se puede aceptar una invitación propia (`400 invalid_request`).
+
+### Página `/i/<código>` del sitio
+
+`apps/site` atiende `/i/KLK4829`, con el estilo de la página "próximamente": el código grande, un botón para copiarlo y
+"Abrí Kalk → Mis profes → Escribir código". Si el código venció o no existe, lo dice sin nombrar al profe. Pregunta
+a `GET /invites/:code/status` de producción y de pruebas por service bindings (la app de Expo Go usa pruebas), con
+la IP del visitante. Con la app propia, la misma ruta abre la app (universal links y app links).
 
 ### Programas asignados (PR 3)
 
 ```http
 POST /coach/assignments
-{"studentIds":["u1","u2"],"sourceRoutineId":"r-plantilla","program":{…ProgramDoc…}}
+{"studentIds":["u1","u2"],"sourceRoutineId":"r-plantilla","startWeek":0,"program":{…ProgramDoc…}}
 → 201 {"assignments":[{"id":"a1","studentId":"u1","routineId":"a1","version":1},…]}
 
 GET  /coach/students/:studentId/assignments → 200 {"assignments":[…]}
@@ -146,11 +164,16 @@ GET /coach/students?since=2026-12-08T03:00:00Z
         "lastWorkoutAt":"…","workoutsSince":2}]}
 # since: inicio de "esta semana", lo calcula el cliente con su zona horaria.
 
-GET /coach/students/:id/workouts?cursor=…&limit=20
-→ 200 {"workouts":[{"digest":{…WorkoutDigest…},"planDiff":{…}|null,"notes":"…","comments":[…]}],
+GET /coach/students/:id/workouts?cursor=…&limit=20          # TODOS los entrenos del alumno
+→ 200 {"workouts":[{"digest":{…WorkoutDigest…},"planDiff":{…}|null,"outsideProgram":false,
+        "assignmentId":"a1","notes":"…","comments":[…solo los del profe que pide…]}],
        "cursor":"…","hasMore":true}
+# outsideProgram: true si no lo hizo con un programa de ESTE profe (otra rutina, otro profe o libre).
 
-GET /coach/students/:id/workouts/:workoutId   → 200 {filas completas del entreno + planDiff + comments}
+GET /coach/students/:id/workouts/:workoutId   → 200 {filas completas + planDiff + outsideProgram + comments}
+GET /coach/students/:id/routines              → 200 {"routines":[{"routineId","origin":"mine"|"student"|"otherCoach",
+                                                   "editable","isActive","archived","program":{…ProgramDoc…}}]}
+GET /coach/students/:id/exercises             → 200 {"exercises":[{"exerciseId","name","notes"}]}   # nota fija
 GET /coach/students/:id/records               → 200 {"records":[…]}   # de los resúmenes, con @gym/core
 GET /coach/students/:id/progress?exerciseId=… → 200 {"points":[…]}    # e1RM por entreno, de los resúmenes
 
@@ -209,8 +232,9 @@ entreno y la guarda en el `WorkoutDigest` (`WORKOUT_DIGEST_VERSION` 2, campo `pl
 de los resúmenes sin abrir las filas. Los resúmenes viejos se recalculan solos, porque la versión cambió.
 
 Las repeticiones "cambiaron" cuando la hecha cae fuera de lo planificado: fuera del rango (`8-10`) o distinta del número.
-`AMRAP` y los textos libres nunca cuentan como cambio. No hay cargas planificadas en la V3, así que el peso no entra en el
-diff: el profe ve el peso en el entreno.
+`AMRAP` y los textos libres nunca cuentan como cambio. El peso cuenta solo si el profe lo planificó (`weightKg` por
+serie en el programa, S12 «Lucía: 3 × 5 · 100 kg»): para eso el entreno guarda también el peso planificado por serie al
+empezar (`WorkoutExercise.plannedSetWeights`, etapa 2 con las pantallas).
 
 ## 6. Cortar el vínculo y borrar una cuenta
 
@@ -221,7 +245,8 @@ diff: el profe ve el peso en el entreno.
 - **Los programas quedan en el teléfono del alumno y pasan a ser suyos:** el servidor reescribe sus filas con
   `author_id` = alumno y `authorId` = alumno en el payload (deja `authorName` para "armado por Lucía"), con estampa y
   `server_seq` nuevos. El teléfono los recibe por el pull y se desbloquean. Las asignaciones se borran.
-- Los comentarios quedan en los entrenos del alumno, de solo lectura, con el nombre del profe.
+- **Los comentarios de ese profe se borran** (lápidas con `server_seq` nuevo: desaparecen del teléfono del alumno),
+  como pide `S12-Profe`.
 - Las invitaciones del profe siguen activas: volver a vincularse es aceptar otra.
 
 **Borrar la cuenta del alumno** (`DELETE /account`, ya existe): además de lo de la V2, se borran sus vínculos, sus
@@ -229,8 +254,8 @@ respuestas a invitaciones y las asignaciones que lo tienen como alumno. Sus fila
 borran con sus datos. Los profes dejan de verlo.
 
 **Borrar la cuenta del profe:** primero corta todos sus vínculos como profe, con el mismo efecto que arriba (los
-programas quedan y pasan a ser de cada alumno). Después borra sus invitaciones y asignaciones, y sigue como en la V2.
-Los comentarios del profe quedan en los entrenos de los alumnos con su nombre, porque son filas de cada alumno.
+programas quedan y pasan a ser de cada alumno, y sus comentarios se borran). Después borra sus invitaciones y
+asignaciones, y sigue como en la V2.
 
 ## 7. La vista del profe: con señal y un caché chico
 
