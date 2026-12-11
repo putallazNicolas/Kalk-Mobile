@@ -14,10 +14,6 @@ import {
 } from '@gym/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import type {
-  CoachStudentProgressResponse,
-  CoachStudentRecordsResponse,
-} from '../src/coach/follow';
 import { makeHarness, START, type Harness } from './helpers';
 
 function account(h: Harness, session: AuthSession) {

@@ -17,8 +17,6 @@ import {
   type CoachWorkoutItem,
   type CoachWorkoutsResponse,
   type CommentResponse,
-  type ID,
-  type ISODateString,
   type ProgramDoc,
   type ProgramDayDoc,
   type WorkoutComment,
