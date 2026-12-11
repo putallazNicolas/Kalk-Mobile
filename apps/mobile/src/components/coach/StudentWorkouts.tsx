@@ -9,6 +9,7 @@ import type { CoachLoad } from '../../lib/coach/useCoachLoad';
 import { colors, radii, space } from '../../theme';
 import { AuthNotice } from '../account/AuthNotice';
 import { LoadingState } from '../LoadingState';
+import { Icon } from '../icons';
 import { PressableScale } from '../PressableScale';
 import { Text } from '../Text';
 
@@ -190,9 +191,12 @@ function WorkoutRow({
         ) : null}
       </View>
       {item.notes ? (
-        <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.note}>
-          {item.notes}
-        </Text>
+        <View style={styles.noteLine}>
+          <Icon name="note" size={12} color="textTertiary" />
+          <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.note}>
+            {item.notes}
+          </Text>
+        </View>
       ) : null}
     </PressableScale>
   );
@@ -220,7 +224,8 @@ const styles = StyleSheet.create({
   },
   pillChanges: { backgroundColor: colors.accentMuted },
   pillPlain: { backgroundColor: colors.fillFaint },
-  note: { fontStyle: 'italic' },
+  noteLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  note: { flex: 1, fontStyle: 'italic' },
   more: { height: 48, alignItems: 'center', justifyContent: 'center' },
   empty: { paddingVertical: space.xl },
   center: { textAlign: 'center' },

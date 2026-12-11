@@ -35,7 +35,7 @@ export function StudentRow({
   const last = student.lastWorkoutAt
     ? lastWorkoutText(student.lastWorkoutAt, nowMs)
     : `Todavía no entrenó · ${acceptedText(student.linkedAt, nowMs)}`;
-  const line = [program?.name, never ? null : last].filter(Boolean).join(' · ') || last;
+  const line = never ? last : [program?.name, last].filter(Boolean).join(' · ');
   const target = program?.target ?? 0;
   const done = student.workoutsSince;
   const count = target > 0 ? `${done}/${target}` : `${done}`;

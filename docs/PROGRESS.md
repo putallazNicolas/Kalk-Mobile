@@ -1,5 +1,40 @@
 # Progreso
 
+## V3 · etapa 2, PR3 (`feat/profe-seguimiento`): seguimiento de alumnos (2026-12-11)
+
+**Qué quedó hecho** (`apps/api`, `packages/core` y `apps/mobile/`; diseño S12 P4 y P5)
+
+- Chico aparte: `GET /me/profile` → `{displayName}` (null hasta que la persona pone nombre) y `getProfile` en el cliente;
+  «Tu nombre» solo se pregunta si el servidor no lo tiene (se fue la memoria por teléfono).
+- **Mis alumnos (P4):** resumen «8 de 12 alumnos entrenaron» con barra verde, filas con avatar 40, nombre, programa · último
+  entreno, puntitos de la semana y «3/4». Orden: menos entrenos esta semana primero y, a igualdad, el que entrenó hace
+  más; etiqueta amarilla «N días sin entrenar» desde 7 días y «Nueva» si nunca entrenó. Buscador con más de 10 alumnos.
+  Vacío con «+ Invitar alumno». Las invitaciones siguen abajo. Android: título «Alumnos» y botón «+ Invitar».
+- **Ficha del alumno (P5):** avatar 52 y nombre en 34 (2 líneas), «Alumno desde…» y «también entrena con X», programa con
+  «Semana N de M», tres números (semana, mejor peso, racha) y Entrenos · Rutinas · Progreso · Récords. Entrenos se
+  pagina de a 20 («Ver más entrenos»; si la página falla avisa y reintenta sin perder lo que ya estaba). Rutinas: todas,
+  con su origen y de solo lectura. Progreso y Récords usan los datos del servidor.
+- **Entreno del alumno (WorkoutDiff):** serie por serie con `formatSet`, punto naranja en las que cambiaron y «plan 100 kg × 5»,
+  «AGREGÓ», «SALTEÓ» (tachado), «+1 serie», «N cambios respecto del programa» / «Fuera del programa» y la nota del día.
+  Sin campo de comentarios todavía (PR4).
+- Sin señal: mismas reglas que el PR1 (`useCoachLoad`: lo guardado se marca, nunca se muestra como actual).
+- Escondido hasta el PR de asignar y el de quitar: «Cambiar» del programa, el menú ⋯ («Cambiar programa», «Quitar alumno»).
+- Tests: mobile `coachFollowUp.test.tsx` (30 alumnos y nombres largos, alumno que nunca entrenó, dos profes, entrenos fuera
+  del programa, paginación con error) y `students.test.ts`; api y core, uno cada uno por `/me/profile`.
+- Capturas lado a lado en `docs/verificacion/profe-seguimiento/`.
+
+**Para probar en Expo Go (cuenta profe con un alumno que ya entrenó)**
+
+1. Alumnos: el resumen, el orden y los puntitos; entrá con un alumno nuevo (sin entrenar) y mirá «Nueva».
+2. Tocá un alumno: la ficha; Entrenos → un entreno: series con punto naranja donde cambió el peso o las repes.
+3. Rutinas muestra «TUYA · ASIGNADA», «DE <alumno>» y «DE OTRO PROFE» sin botones de editar.
+4. Modo avión con la ficha abierta: «Sin señal. Esto es lo último que bajamos…».
+
+**Mirar en el iPhone:** el gesto de volver, el scroll de la ficha con 4 pestañas y el gráfico de Progreso (se ve la
+cuenta del alumno, no la tuya).
+
+Consumo: 0 subagentes.
+
 ## V3 · etapa 2, PR1 (`feat/profe-vinculo`): modo profe y vínculo (2026-12-11)
 
 **Qué quedó hecho** (solo `apps/mobile/`; diseño S12 P1 a P3 y «Mis profes» de P9)

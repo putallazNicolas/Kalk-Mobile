@@ -16,14 +16,14 @@ import { formatDurationLabel } from '@gym/core';
 /** How many things differ from the program: the number of «N cambios» (design/P5 «3 cambios»). */
 export function changeCount(diff: WorkoutPlanDiff | null | undefined): number {
   if (!diff) return 0;
+  // A set that changed in several ways (weight and reps) is one change.
   const sets = diff.sets.reduce(
     (n, s) =>
       n +
       s.added +
       s.missing +
-      s.repsChanged.length +
-      s.durationChanged.length +
-      s.weightChanged.length,
+      new Set([...s.repsChanged, ...s.durationChanged, ...s.weightChanged].map((c) => c.setIndex))
+        .size,
     0,
   );
   return (
@@ -143,7 +143,7 @@ export function buildDiffView(
         return {
           key: s.id,
           number: i + 1,
-          done: s.completed ? formatSet(s, unit) : '—',
+          done: s.completed || we.skipped ? formatSet(s, unit) : '—',
           completed: s.completed,
           changed,
           ...(changed && plan ? { plan } : {}),

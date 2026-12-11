@@ -51,7 +51,7 @@ export default function StudentProfileRoute() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/alumnos'));
   const topBar = (
     <View style={styles.topBar}>
-      <IconButton glyph="chevronLeft" label="Volver" onPress={back} />
+      <IconButton round glyph="chevronLeft" label="Volver" onPress={back} />
     </View>
   );
 

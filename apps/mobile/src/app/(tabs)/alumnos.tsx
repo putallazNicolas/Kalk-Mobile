@@ -27,6 +27,7 @@ import {
   weekSummary,
 } from '../../lib/coach/students';
 import { useInvites } from '../../lib/coach/useInvites';
+import { androidLook } from '../../lib/account/platformLook';
 import { useNow } from '../../lib/useNow';
 import { colors, inputType, radii, space } from '../../theme';
 
@@ -109,11 +110,20 @@ export default function AlumnosScreen() {
 
   return (
     <ScreenContainer>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ScreenHeader
-          title="Alumnos"
-          right={<IconButton glyph="+" label="Invitar alumno" onPress={invite} />}
-        />
+      <ScrollView
+        contentContainerStyle={[styles.content, androidLook && styles.androidPad]}
+        showsVerticalScrollIndicator={false}
+      >
+        {androidLook ? (
+          <Text variant="appBarTitle" accessibilityRole="header" style={styles.androidTitle}>
+            Alumnos
+          </Text>
+        ) : (
+          <ScreenHeader
+            title="Alumnos"
+            right={<IconButton round glyph="+" label="Invitar alumno" onPress={invite} />}
+          />
+        )}
         {stale && fetchedAt ? (
           <View style={styles.gap}>
             <SignalNotice
@@ -225,13 +235,28 @@ export default function AlumnosScreen() {
           </>
         )}
       </ScrollView>
+      {androidLook && !empty ? (
+        <View style={styles.fab}>
+          <Button
+            title="Invitar"
+            accessibilityLabel="Invitar alumno"
+            icon="add"
+            size="lg"
+            fullWidth={false}
+            onPress={invite}
+          />
+        </View>
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingBottom: space.xxl },
+  androidPad: { paddingBottom: 96 },
   gap: { marginBottom: space.md },
+  androidTitle: { paddingTop: space.md, paddingBottom: space.lg },
+  fab: { position: 'absolute', right: space.lg, bottom: space.lg },
   section: { marginTop: space.lg, marginBottom: space.sm },
   center: { textAlign: 'center' },
   emptyCta: { marginTop: space.sm },

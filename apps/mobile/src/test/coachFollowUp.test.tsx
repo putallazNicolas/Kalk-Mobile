@@ -417,14 +417,14 @@ describe('WorkoutDiff', () => {
     });
     await renderCoach(<StudentWorkoutRoute />, { client });
     expect(await screen.findByText('Piernas A')).toBeTruthy();
-    expect(screen.getByText('4 cambios respecto del programa')).toBeTruthy();
+    expect(screen.getByText('3 cambios respecto del programa')).toBeTruthy();
     expect(screen.getByText('Sentadilla trasera')).toBeTruthy();
     expect(screen.getByText('102,5 kg × 4')).toBeTruthy();
     expect(screen.getByText('plan 100 kg × 5')).toBeTruthy();
     expect(screen.getByText('AGREGÓ')).toBeTruthy();
     expect(screen.getByText('+1 serie')).toBeTruthy();
     expect(screen.getAllByText('SALTEÓ').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Nota del día: «La última estuvo pesada»/)).toBeTruthy();
+    expect(screen.getByText(/Nota de Juan: «La última estuvo pesada»/)).toBeTruthy();
     expect(screen.queryByLabelText('Comentar este entreno')).toBeNull();
   });
 

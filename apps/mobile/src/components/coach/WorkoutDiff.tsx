@@ -11,7 +11,15 @@ import { Icon } from '../icons';
 import { Text } from '../Text';
 
 /** WorkoutDiff (design/S12 P5): what the student did, set by set, marked against the program. */
-export function WorkoutDiff({ view, subtitle }: { view: DiffView; subtitle: string }) {
+export function WorkoutDiff({
+  view,
+  subtitle,
+  studentFirstName,
+}: {
+  view: DiffView;
+  subtitle: string;
+  studentFirstName: string;
+}) {
   return (
     <View style={styles.root}>
       <View style={styles.head}>
@@ -48,7 +56,7 @@ export function WorkoutDiff({ view, subtitle }: { view: DiffView; subtitle: stri
         <View style={styles.dayNote}>
           <Icon name="note" size={14} color="textTertiary" />
           <Text variant="caption" color="textSecondary" style={styles.dayNoteText}>
-            {`Nota del día: «${view.dayNote}»`}
+            {`Nota de ${studentFirstName}: «${view.dayNote}»`}
           </Text>
         </View>
       ) : null}
@@ -116,13 +124,13 @@ function SetLine({ row, skipped }: { row: DiffSetRow; skipped: boolean }) {
         ) : null}
       </View>
       {row.added ? (
-        <View style={[styles.pill, styles.pillChanges]}>
+        <View style={[styles.pill, styles.pillChanges, styles.setPill]}>
           <Text variant="pill" color="accent">
             AGREGÓ
           </Text>
         </View>
       ) : skipped ? (
-        <View style={[styles.pill, styles.pillPlain]}>
+        <View style={[styles.pill, styles.pillPlain, styles.setPill]}>
           <Text variant="pill" color="textBody">
             SALTEÓ
           </Text>
@@ -163,6 +171,7 @@ const styles = StyleSheet.create({
   dotCol: { width: 22, alignItems: 'center' },
   dot: { width: 8, height: 8, borderRadius: radii.pill, backgroundColor: colors.accent },
   setTexts: { flex: 1 },
+  setPill: { alignSelf: 'center' },
   struck: { textDecorationLine: 'line-through' },
   exNote: { marginTop: 4 },
   dayNote: {

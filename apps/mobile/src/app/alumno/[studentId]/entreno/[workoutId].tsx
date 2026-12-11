@@ -53,7 +53,7 @@ export default function StudentWorkoutRoute() {
   return (
     <ScreenContainer>
       <View style={styles.topBar}>
-        <IconButton glyph="chevronLeft" label="Volver" onPress={back} />
+        <IconButton round glyph="chevronLeft" label="Volver" onPress={back} />
       </View>
       {view ? (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -62,6 +62,7 @@ export default function StudentWorkoutRoute() {
           ) : null}
           <WorkoutDiff
             view={view}
+            studentFirstName={studentName?.split(' ')[0] ?? 'el alumno'}
             subtitle={[
               studentName,
               workoutDayLabel(view.startedAt, now),
