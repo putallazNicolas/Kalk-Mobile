@@ -25,8 +25,16 @@ const SEND_SIZE = 44;
 export const COMPOSER_MAX_LINES = 5;
 const LINE_HEIGHT = 22;
 const FIELD_PADDING = 11;
-const MIN_HEIGHT = SEND_SIZE;
-const MAX_HEIGHT = LINE_HEIGHT * COMPOSER_MAX_LINES + FIELD_PADDING * 2;
+
+/**
+ * Lines of text for a measured content height. The input has no vertical padding of its own (the
+ * padding lives on the box around it), so the measure is the text alone and does not depend on the
+ * height we give the input. Whole lines, never pixels: sub-pixel or equal reports change nothing.
+ * One more than the maximum means «scrolls»; the field itself never gets taller than the maximum.
+ */
+export function fieldLines(contentHeight: number): number {
+  return Math.min(COMPOSER_MAX_LINES + 1, Math.max(1, Math.round(contentHeight / LINE_HEIGHT)));
+}
 /** Clear space between the bar and the keyboard (same as KeyboardDock). */
 const GAP = space.md;
 
@@ -68,7 +76,7 @@ export function CommentComposer({
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const [draft, setDraft] = useState('');
-  const [height, setHeight] = useState(MIN_HEIGHT);
+  const [lines, setLines] = useState(1);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<CoachFailure | null>(null);
 
@@ -76,20 +84,18 @@ export function CommentComposer({
   const bottom = keyboard > 0 ? (lifted ? keyboard : 0) + GAP : Math.max(insets.bottom, GAP);
   const text = draft.trim();
   const canSend = text.length > 0 && !busy && !offline;
-  const grown = height >= MAX_HEIGHT;
+  const scrolls = lines > COMPOSER_MAX_LINES;
+  const textHeight = Math.min(lines, COMPOSER_MAX_LINES) * LINE_HEIGHT;
 
   function measure(e: TextInputContentSizeChangeEvent) {
-    // Native reports the text only; the web textarea reports its scroll height, padding included
-    // (and cannot report less than its own height, so there the field grows but never shrinks).
-    const padding = Platform.OS === 'web' ? 0 : FIELD_PADDING * 2;
-    const content = e.nativeEvent.contentSize.height + padding;
-    setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(content))));
+    // The same value (the usual repeat of an echo, or ± half a pixel) bails out of the update.
+    setLines(fieldLines(e.nativeEvent.contentSize.height));
   }
 
   function change(next: string) {
     setDraft(next.slice(0, COMMENT_MAX_LENGTH));
     if (failure) setFailure(null);
-    if (next === '') setHeight(MIN_HEIGHT);
+    if (next === '') setLines(1);
   }
 
   async function send() {
@@ -101,7 +107,7 @@ export function CommentComposer({
     if (reason) setFailure(reason);
     else {
       setDraft('');
-      setHeight(MIN_HEIGHT);
+      setLines(1);
     }
   }
 
@@ -111,20 +117,22 @@ export function CommentComposer({
     <View style={[styles.bar, { paddingBottom: bottom }]}>
       {notice ? <AuthNotice text={notice} /> : null}
       <View style={styles.row}>
-        <TextInput
-          accessibilityLabel={placeholder}
-          testID="comment-field"
-          value={draft}
-          onChangeText={change}
-          onContentSizeChange={measure}
-          placeholder={placeholder}
-          placeholderTextColor={colors.textTertiary}
-          selectionColor={colors.accent}
-          multiline
-          scrollEnabled={grown}
-          maxLength={COMMENT_MAX_LENGTH}
-          style={[styles.field, { height }]}
-        />
+        <View style={styles.box}>
+          <TextInput
+            accessibilityLabel={placeholder}
+            testID="comment-field"
+            value={draft}
+            onChangeText={change}
+            onContentSizeChange={measure}
+            placeholder={placeholder}
+            placeholderTextColor={colors.textTertiary}
+            selectionColor={colors.accent}
+            multiline
+            scrollEnabled={scrolls}
+            maxLength={COMMENT_MAX_LENGTH}
+            style={[styles.field, { height: textHeight }]}
+          />
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Enviar comentario"
@@ -200,15 +208,17 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
-  field: {
-    ...inputType.bodyInput,
+  box: {
     flex: 1,
     minWidth: 0,
     paddingHorizontal: space.lg,
-    paddingTop: FIELD_PADDING,
-    paddingBottom: FIELD_PADDING,
+    paddingVertical: FIELD_PADDING,
     borderRadius: radii.xl + 6,
     backgroundColor: colors.surface,
+  },
+  field: {
+    ...inputType.bodyInput,
+    padding: 0,
     color: colors.textPrimary,
     lineHeight: LINE_HEIGHT,
     textAlignVertical: 'top',
