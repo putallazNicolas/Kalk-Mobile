@@ -7,7 +7,7 @@ import type {
   WorkoutDigest,
   WorkoutPlanDiff,
 } from '@gym/core';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 
 import AlumnosScreen from '../app/(tabs)/alumnos';
 import StudentProfileRoute from '../app/alumno/[studentId]/index';
