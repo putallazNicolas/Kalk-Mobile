@@ -92,6 +92,7 @@ arranca con esa combinación.
   toca una vez y listo. Para la beta (3 o 4 amigos y un profe) alcanza.
 - Cloudflare anunció que, con el dominio de envío activado (5.3), el plan Free también puede mandar a cualquier email.
   Para saberlo, pedí un código con un email **no** verificado: si llega, no hace falta verificar a nadie.
+  **Probado el 2026-12-11: en esta cuenta no llega** a un email sin verificar, así que hay que verificar a cada tester.
 - **Con Workers Paid** (USD 5 por mes) se manda a cualquier email sin verificar, con una cuota mensual incluida. No cambia
   nada del código ni de la configuración.
 
