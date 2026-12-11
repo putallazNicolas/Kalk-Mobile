@@ -44,6 +44,59 @@ interface DirtyRef {
   updated_at: string;
 }
 
+type PlannedDays = Map<
+  string,
+  { exercises: { id: string; plannedSets: { weightKg?: number }[] }[] }
+>;
+
+/** The planned exercises (with their planned weights) of the days the dirty workouts were done on. */
+async function plannedDaysOf(
+  db: D1Database,
+  ownerId: string,
+  byWorkout: Map<string, DigestSyncRow[]>,
+): Promise<PlannedDays> {
+  const dayIds = new Set<string>();
+  for (const rows of byWorkout.values()) {
+    const dayId = rows.find((r) => r.entity === 'workout')?.payload?.dayId;
+    if (typeof dayId === 'string') dayIds.add(dayId);
+  }
+  const days: PlannedDays = new Map();
+  const wanted = [...dayIds];
+  const lookups = [];
+  for (let i = 0; i < wanted.length; i += IN_CHUNK) {
+    const chunk = wanted.slice(i, i + IN_CHUNK);
+    lookups.push(
+      db
+        .prepare(
+          `SELECT payload FROM sync_rows
+           WHERE owner_id = ? AND entity = 'plannedExercise' AND deleted_at IS NULL
+             AND json_extract(payload, '$.dayId') IN (${chunk.map(() => '?').join(',')})`,
+        )
+        .bind(ownerId, ...chunk),
+    );
+  }
+  if (lookups.length === 0) return days;
+  for (const res of await db.batch<{ payload: string }>(lookups)) {
+    for (const r of res.results) {
+      const p = JSON.parse(r.payload) as {
+        id: string;
+        dayId: string;
+        plannedSets?: { weightKg?: number }[];
+      };
+      const day = days.get(p.dayId) ?? { exercises: [] };
+      day.exercises.push({ id: p.id, plannedSets: p.plannedSets ?? [] });
+      days.set(p.dayId, day);
+    }
+  }
+  return days;
+}
+
+function plannedDayOption(days: PlannedDays, own: DigestSyncRow[]) {
+  const dayId = own.find((r) => r.entity === 'workout')?.payload?.dayId;
+  const day = typeof dayId === 'string' ? days.get(dayId) : undefined;
+  return day ? { plannedDay: day } : {};
+}
+
 /**
  * Recomputes up to `budget` dirty digests of one user, oldest first. Without `scope`: any dirty
  * digest of the user (push). With `scope`: only those among `scope.ids` that went stale at or before
@@ -147,6 +200,8 @@ export async function recomputeDirty(
     }
   }
 
+  const plannedDays = await plannedDaysOf(db, ownerId, byWorkout);
+
   const writes: D1PreparedStatement[] = [];
   // Guarded by the `updated_at` seen above: a push that re-flagged the workout meanwhile keeps it dirty.
   for (const { workout_id: workoutId, updated_at: seen } of dirty) {
@@ -163,7 +218,7 @@ export async function recomputeDirty(
     try {
       digest = digestFromSyncRows(
         [...own, ...unique.map(({ entity, payload }) => ({ entity, payload }))],
-        { now: nowIso },
+        { now: nowIso, ...plannedDayOption(plannedDays, own) },
       );
     } catch (error) {
       console.error(
