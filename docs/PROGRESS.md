@@ -34,6 +34,17 @@
 cuenta del alumno, no la tuya).
 
 Consumo: 0 subagentes.
+## V3 · etapa 2, PR `feat/profe-asignar`: asignar y ver el programa del profe (2026-12-11)
+
+**Hecho:** «Asignar a alumnos» (⋯ de Rutinas, solo con `coachMode`) → elegir alumnos (búsqueda, 30 alumnos, nombres largos)
+→ resumen con «Ajustar» por alumno (editor de Armar día sobre una copia, punto naranja, peso por alumno), semana de inicio y «Asignar a N alumnos»; sin señal lo dice y no asigna nada. Lado alumno: insignia «DE LUCÍA» con candado en
+Rutinas (secciones «De tus profes» / «Tuyas») y en la rutina, ⋯ con «Editar programa · Solo Lucía» apagado y «Duplicar como
+rutina mía», card «Programa nuevo» en Hoy (Ver / Empezar a usarlo) y «ENTRENANDO · DE LUCÍA» con «Lucía: 3 × 5 · 100 kg».
+Comparación con P6/P7 en `docs/verificacion/profe-asignar/`.
+
+**Para mirar en el iPhone / Android** (la vista web no lo simula): la hoja «Asignar a…» (transparentModal con fondo atenuado y gesto de cerrar) y el botón «Listo» del header nativo en «Ajustar para»; el teclado con la búsqueda; el ⋯ del programa del profe en el header nativo
+(iOS 26: sin burbuja vacía); «Asignar» con la API real (iniciar sesión como profe con alumnos vinculados); que «Empezar a
+usarlo» cambie la rutina activa y la card desaparezca; el texto «Lucía: …» en Entrenando con un programa con pesos.
 
 ## V3 · etapa 2, PR1 (`feat/profe-vinculo`): modo profe y vínculo (2026-12-11)
 

@@ -1,4 +1,5 @@
 import {
+  listNewPrograms,
   summarizePlannedSets,
   type DomainServices,
   type Repositories,
@@ -33,6 +34,7 @@ import {
   type HeadlinePr,
   type WeekProgress,
 } from '../../components/home/HoyHeader';
+import { NewProgramCard } from '../../components/coach/NewProgramCard';
 import { TodayCard } from '../../components/home/TodayCard';
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useHint } from '../../data/useHint';
@@ -155,17 +157,27 @@ export default function HoyScreen() {
   // A delete or an undo (also from the Resumen) changes the history under this screen.
   const historyVersion = useHistoryVersion();
   const { data, loading, error, reload } = useFocusAsync(async () => {
-    const [inProgress, routines, active, suggested, recent, finished, weekly, recentPr] =
-      await Promise.all([
-        repos.workouts.getInProgress(),
-        repos.routines.list(),
-        repos.routines.getActive(),
-        services.getSuggestedNextDay(),
-        services.getRecentWorkouts(3),
-        repos.workouts.listFinished({ limit: 100 }),
-        services.getWeeklyStats(1),
-        findRecentPr(repos, services, new Date()),
-      ]);
+    const [
+      inProgress,
+      routines,
+      active,
+      suggested,
+      recent,
+      finished,
+      weekly,
+      recentPr,
+      newPrograms,
+    ] = await Promise.all([
+      repos.workouts.getInProgress(),
+      repos.routines.list(),
+      repos.routines.getActive(),
+      services.getSuggestedNextDay(),
+      services.getRecentWorkouts(3),
+      repos.workouts.listFinished({ limit: 100 }),
+      services.getWeeklyStats(1),
+      findRecentPr(repos, services, new Date()),
+      listNewPrograms(repos),
+    ]);
     const inProgressDetail = inProgress ? await repos.workouts.getById(inProgress.id) : null;
     const lastForRoutine = active
       ? await repos.workouts.getLastFinishedForRoutine(active.id)
@@ -182,6 +194,7 @@ export default function HoyScreen() {
       lastForRoutine,
       workoutsThisWeek: weekly[0]?.workouts ?? 0,
       recentPr,
+      newPrograms,
     };
   }, [historyVersion]);
 
@@ -355,6 +368,21 @@ export default function HoyScreen() {
             }
           />
         ) : null}
+
+        {data.newPrograms.map((program) => (
+          <NewProgramCard
+            key={program.id}
+            routine={program}
+            replaces={active?.name}
+            onView={() =>
+              router.push({ pathname: '/rutina/[routineId]', params: { routineId: program.id } })
+            }
+            onStart={async () => {
+              await attempt(() => repos.routines.setActive(program.id));
+              reload();
+            }}
+          />
+        ))}
 
         {suggested ? (
           <TodayCard

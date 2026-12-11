@@ -1,4 +1,4 @@
-import type { RoutineListItem } from '@gym/core';
+import { duplicateAsMine, type RoutineListItem } from '@gym/core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -27,6 +27,7 @@ import {
   type MenuAnchor,
 } from '../../components';
 import { useRepositories } from '../../data/DataProvider';
+import { useSettings } from '../../data/useSettings';
 import { useFocusAsync } from '../../data/useFocusAsync';
 import { attempt } from '../../lib/errors';
 import { formatDayMonth } from '../../lib/routineFormat';
@@ -48,6 +49,7 @@ function subtitleOf({ routine, dayNames, lastUse }: RoutineRow): string {
 export default function RutinasScreen() {
   const repos = useRepositories();
   const router = useRouter();
+  const { coachMode } = useSettings();
   const reduced = useReducedMotion();
   const { width: windowWidth } = useWindowDimensions();
   const { data, loading, error, reload } = useFocusAsync(async (): Promise<RoutineRow[]> => {
@@ -117,13 +119,24 @@ export default function RutinasScreen() {
       });
     }
     items.push({
-      label: 'Duplicar',
+      label: r.readOnly ? 'Duplicar como rutina mía' : 'Duplicar',
       icon: 'copy',
       onPress: async () => {
-        await attempt(() => repos.routines.duplicate(r.id));
+        await attempt(() =>
+          r.readOnly ? duplicateAsMine(repos, r.id) : repos.routines.duplicate(r.id),
+        );
         reload();
       },
     });
+    // Only for a coach (Perfil → «Soy profe»), and only for their own routines.
+    if (coachMode && !r.readOnly && !r.archived) {
+      items.push({
+        label: 'Asignar a alumnos',
+        icon: 'profile',
+        onPress: () =>
+          router.push({ pathname: '/asignar/[routineId]', params: { routineId: r.id } }),
+      });
+    }
     items.push(
       r.archived
         ? {
@@ -168,6 +181,9 @@ export default function RutinasScreen() {
   const rows = data ?? [];
   const live = rows.filter((r) => !r.routine.archived);
   const archived = rows.filter((r) => r.routine.archived);
+  // Programs of coaches go first, with their own heading, once there is any (design/P7).
+  const fromCoaches = live.filter((r) => r.routine.readOnly === true);
+  const mine = live.filter((r) => r.routine.readOnly !== true);
   const label = data
     ? `${live.length} ${live.length === 1 ? 'RUTINA' : 'RUTINAS'}${
         archived.length > 0
@@ -188,6 +204,7 @@ export default function RutinasScreen() {
           name={routine.name}
           dayCount={routine.dayCount}
           isActive={routine.isActive && !routine.archived}
+          {...(routine.readOnly ? { coachName: routine.authorName ?? 'tu profe' } : {})}
           subtitle={subtitleOf(row)}
           menuOpen={menu?.row.routine.id === routine.id}
           onPress={() => openRoutine(routine.id)}
@@ -224,7 +241,18 @@ export default function RutinasScreen() {
             Todas tus rutinas están archivadas. Activá una o armá una nueva.
           </Text>
         ) : null}
-        {live.map(renderCard)}
+        {fromCoaches.length > 0 ? (
+          <Text variant="label" color="textSecondary" style={styles.section}>
+            De tus profes
+          </Text>
+        ) : null}
+        {fromCoaches.map(renderCard)}
+        {fromCoaches.length > 0 && mine.length > 0 ? (
+          <Text variant="label" color="textSecondary" style={styles.section}>
+            Tuyas
+          </Text>
+        ) : null}
+        {mine.map(renderCard)}
         {archived.length > 0 ? (
           <>
             <Pressable
@@ -283,6 +311,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   list: { gap: space.sm + 2, paddingBottom: space.xl },
   note: { paddingVertical: space.sm },
+  section: { paddingTop: space.xs },
   archivedToggle: {
     minHeight: hit.row,
     marginTop: space.xs,

@@ -26,6 +26,12 @@ interface PlannedExerciseRowProps {
   groupLabel?: string;
   /** Group select mode: the row toggles instead of opening, arrows are hidden. */
   select?: { selected: boolean; disabled: boolean; onToggle: () => void };
+  /**
+   * «Ajustar para <alumno>» (design/P6 board 4): the line to show instead of the plan (with the
+   * coach's load), the orange dot when it differs from the program and, then, the program's own
+   * plan («plan: 4 × 5 · 95 kg»).
+   */
+  adjust?: { line: string; differs: boolean; plan?: string };
 }
 
 /**
@@ -43,6 +49,7 @@ export function PlannedExerciseRow({
   onMove,
   groupLabel,
   select,
+  adjust,
 }: PlannedExerciseRowProps) {
   const perSet = planned.repsMode === 'perSet';
   const summary = summarizePlannedSets(planned);
@@ -57,7 +64,7 @@ export function PlannedExerciseRow({
         accessibilityLabel={
           select
             ? `${select.selected ? 'Quitar de la selección' : 'Seleccionar'} ${name}`
-            : `Editar ${name}: ${perSet ? `${planned.plannedSets.length} series, reps ${planned.plannedSets.map((s) => s.reps).join(', ')}` : summary}${groupLabel ? `, ${groupLabel}` : `, ${spokenRest}`}`
+            : `Editar ${name}: ${perSet ? `${planned.plannedSets.length} series, reps ${planned.plannedSets.map((s) => s.reps).join(', ')}` : summary}${groupLabel ? `, ${groupLabel}` : `, ${spokenRest}`}${adjust?.differs ? ', distinto del programa' : ''}`
         }
         accessibilityState={select ? { checked: select.selected } : undefined}
         onPress={select ? select.onToggle : onOpen}
@@ -78,13 +85,21 @@ export function PlannedExerciseRow({
             {position}
           </Text>
         )}
+        {adjust?.differs ? (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.dot}
+            testID="adjusted-dot"
+          />
+        ) : null}
         <View style={styles.body}>
           <Text variant="rowName" numberOfLines={groupLabel ? 2 : 1}>
             {name}
           </Text>
           <View style={styles.summaryRow}>
             <Text variant="numSummary" numberOfLines={1} style={styles.summary}>
-              {summary}
+              {adjust?.line ?? summary}
             </Text>
             {perSet ? (
               <View style={styles.tag}>
@@ -94,6 +109,11 @@ export function PlannedExerciseRow({
               </View>
             ) : null}
           </View>
+          {adjust?.differs ? (
+            <Text variant="numS" color="textTertiary" numberOfLines={1}>
+              {adjust.plan ? `plan: ${adjust.plan}` : 'No está en el programa'}
+            </Text>
+          ) : null}
           <View style={styles.restRow}>
             {groupLabel ? null : (
               <>
@@ -141,6 +161,15 @@ const styles = StyleSheet.create({
     paddingTop: space.sm + 2,
     paddingBottom: space.md,
     paddingRight: space.sm + 2,
+  },
+  dot: {
+    position: 'absolute',
+    left: space.xs + 1,
+    top: space.md + 6,
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
   },
   summaryRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
   summary: { flexShrink: 1 },
