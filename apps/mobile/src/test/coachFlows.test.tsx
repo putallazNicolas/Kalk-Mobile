@@ -373,7 +373,7 @@ describe('AcceptInvite', () => {
 });
 
 describe('MyCoaches', () => {
-  it('lists the two coaches with since when', async () => {
+  it('lists the two coaches with since when and a «Dejar» each', async () => {
     const client = fakeClient({
       listLinks: jest.fn(async () =>
         ok({
@@ -390,7 +390,7 @@ describe('MyCoaches', () => {
     expect(screen.getByText('Martín Gómez')).toBeTruthy();
     expect(screen.getByText('Desde octubre')).toBeTruthy();
     expect(screen.getByText('Desde noviembre')).toBeTruthy();
-    expect(screen.queryByText('Dejar')).toBeNull();
+    expect(screen.getAllByText('Dejar')).toHaveLength(2);
   });
 
   it('empty: points to the code entry', async () => {

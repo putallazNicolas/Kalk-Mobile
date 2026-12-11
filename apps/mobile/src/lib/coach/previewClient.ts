@@ -10,6 +10,7 @@ import type {
   CoachWorkoutItem,
   ProgramDoc,
   SyncPulledChange,
+  WorkoutComment,
   WorkoutDigest,
 } from '@gym/core';
 
@@ -329,7 +330,22 @@ function workoutDetail(): CoachWorkoutDetailResponse {
       asPlanned: false,
     },
     outsideProgram: false,
-    comments: [],
+    comments: [
+      demoComment('demo-c1', 'Bien esa última de sentadilla. Probá 102,5 en las tres el jueves.'),
+    ],
+  };
+}
+
+function demoComment(id: string, text: string): WorkoutComment {
+  const at = new Date(Date.now() - 20 * 60_000).toISOString();
+  return {
+    id,
+    workoutId: 'w1',
+    authorId: 'coach',
+    authorName: 'Lucía Fernández',
+    text,
+    createdAt: at,
+    updatedAt: at,
   };
 }
 
@@ -387,6 +403,9 @@ export function createPreviewCoachClient(kind: string): CoachClient {
       }),
     workouts: () => (down ? fail() : ok({ workouts: workoutItems(), hasMore: false })),
     workout: () => ok(workoutDetail()),
+    createComment: (workoutId: string, text: string) =>
+      down ? fail() : ok({ comment: { ...demoComment('demo-new', text), workoutId } }),
+    deleteComment: () => ok(undefined),
     setProfile: (displayName: string) => ok({ displayName }),
     createInvite: (label?: string) =>
       down

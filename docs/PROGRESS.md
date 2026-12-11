@@ -1,5 +1,24 @@
 # Progreso
 
+## V3 · etapa 2, PR4 (`feat/profe-comentarios`): comentarios del profe (2026-12-11)
+
+**Qué quedó hecho** (`apps/mobile/`; diseño S12 CommentComposer / CoachComment, P8)
+
+- **Alumno:** `CoachComment` (avatar 36, «Lucía · hace 20 min», «Nuevo» + borde naranja al 50 %) arriba de las series en el
+  detalle del historial y en el Resumen (misma pantalla), varios comentarios en orden; se marcan leídos al mostrarse
+  (`comments.markRead`) y la pantalla abierta vuelve a mirar cada 15 s. Hoy: punto naranja + «Lucía comentó» /
+  «Lucía y Martín comentaron». «Lucía lo va a ver…» solo en la media hora después de terminar un programa del profe.
+- **Profe:** `CommentComposer` (barra fija sobre el teclado, crece hasta 5 líneas, botón redondo de 44, 1.000 caracteres,
+  sin señal avisa y guarda el borrador) y `CommentBubble` (toque largo borra el propio, con confirmación), montados en
+  `app/alumno/[studentId]/entreno/[workoutId].tsx` entre el encabezado y las series (`WorkoutDiff` recibe `comments`).
+  Hook `useWorkoutComments(studentId, workoutId, initial)`: send/edit/remove por el cliente y `cache.invalidate`.
+- Verificación: `docs/verificacion/profe-comentarios/` (README con las diferencias).
+
+**Mirar en el iPhone** (la vista web no lo simula): la barra del composer subiendo con el teclado real (y que no la tape
+con 5 líneas), el crecimiento del campo (en web solo crece), el toque largo + confirmación de borrar, el punto de Hoy.
+
+**Consumo:** 0 subagentes.
+
 ## V3 · etapa 2, PR3 (`feat/profe-seguimiento`): seguimiento de alumnos (2026-12-11)
 
 **Qué quedó hecho** (`apps/api`, `packages/core` y `apps/mobile/`; diseño S12 P4 y P5)

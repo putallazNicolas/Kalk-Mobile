@@ -1,4 +1,10 @@
-import type { CoachClient, CoachLink, CoachResult, Repositories } from '@gym/core';
+import {
+  createDomainServices,
+  type CoachClient,
+  type CoachLink,
+  type CoachResult,
+  type Repositories,
+} from '@gym/core';
 
 /**
  * Web preview only: `?coachdemo=student|coach|coach6` fills an empty database with the data of the S12
@@ -175,5 +181,44 @@ export async function seedPreviewCoachData(repos: Repositories): Promise<void> {
     routines: snapshot.routines.map((r) =>
       [lucia, martin, faseDos].includes(r.id) ? { ...r, ...by(r.id) } : r,
     ),
+  });
+  await seedPreviewComments(repos, lucia);
+}
+
+const AT_MIN = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+/** Three finished workouts of Lucía's program: a comment, a long one, and none (just finished). */
+async function seedPreviewComments(repos: Repositories, programId: string): Promise<void> {
+  const services = createDomainServices(repos);
+  const detail = await repos.routines.getById(programId);
+  const finish = async (dayIndex: number) => {
+    const started = await services.startWorkoutFromDay(detail!.days[dayIndex]!.id);
+    for (const exercise of (await repos.workouts.getById(started.id))?.exercises ?? []) {
+      for (const set of exercise.sets) {
+        await services.completeSet(set.id, { weightKg: set.weightKg ?? 100, reps: 5 });
+      }
+    }
+    await services.finishWorkout(started.id);
+    return started.id;
+  };
+  const withComment = await finish(0);
+  const long = await finish(1);
+  await finish(2);
+  const base = { authorId: 'coach-1', authorName: 'Lucía Fernández' };
+  await repos.comments.upsertFromSync({
+    ...base,
+    id: 'demo-comment-1',
+    workoutId: withComment,
+    text: 'Muy buena la sentadilla de hoy. Subí 2,5 kg la semana que viene si el último set te salió limpio.',
+    createdAt: AT_MIN(20),
+    updatedAt: AT_MIN(20),
+  });
+  await repos.comments.upsertFromSync({
+    ...base,
+    id: 'demo-comment-2',
+    workoutId: long,
+    text: 'Hoy se te vio muy sólido. La primera serie de sentadilla quedó prolija y el peso muerto rumano mejoró mucho en la bajada. Acordate de mantener la espalda neutra y de no apurar la vuelta: dos segundos abajo, subís fuerte. Para la próxima, sumá 2,5 kg en la sentadilla solo si las cinco repeticiones salen sin perder la técnica. Cualquier duda me escribís.',
+    createdAt: AT_MIN(35),
+    updatedAt: AT_MIN(35),
   });
 }
