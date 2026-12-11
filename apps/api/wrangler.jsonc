@@ -18,6 +18,8 @@
     "EMAIL_FROM": "Kalk <login@example.invalid>",
     // Comma-separated emails that get the code in the response when EMAIL_MODE is "reveal".
     "TEST_EMAILS": "",
+    // Public site: invite links are `${SITE_URL}/i/<code>`.
+    "SITE_URL": "https://kalk.com.ar",
   },
   // Cloudflare Email Service binding, used only when EMAIL_MODE is "send".
   "send_email": [{ "name": "EMAIL" }],
@@ -39,6 +41,7 @@
         "EMAIL_MODE": "reveal",
         "EMAIL_FROM": "Kalk <login@example.invalid>",
         "TEST_EMAILS": "nfputallaz@gmail.com",
+        "SITE_URL": "https://kalk.com.ar",
       },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
@@ -58,6 +61,7 @@
         "EMAIL_MODE": "send",
         "EMAIL_FROM": "Kalk <codigo@kalk.com.ar>",
         "TEST_EMAILS": "",
+        "SITE_URL": "https://kalk.com.ar",
       },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
