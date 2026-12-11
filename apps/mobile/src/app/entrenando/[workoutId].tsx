@@ -1,3 +1,9 @@
+import {
+  summarizePlannedSets,
+  type RoutineDetail,
+  type WeightUnit,
+  type WorkoutDetail,
+} from '@gym/core';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
 import { OfflineStartNotice } from '../../components/account/OfflineStartNotice';
@@ -5,8 +11,34 @@ import { EmptyState, ErrorState, LoadingState, ScreenContainer } from '../../com
 import { ActiveWorkout } from '../../components/workout/ActiveWorkout';
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useFocusAsync } from '../../data/useFocusAsync';
+import { firstNameOf } from '../../lib/coach/names';
+import { formatNumber, kgToUnit } from '../../lib/format';
 import { useHistoryVersion } from '../../lib/historyVersion';
 import { needsWeight } from '../../lib/weightRule';
+
+/** «Lucía: 3 × 5 · 100 kg» by workout exercise id, for the exercises that come from the coach's plan. */
+function coachLines(
+  workout: WorkoutDetail,
+  routine: RoutineDetail,
+  unit: WeightUnit,
+): Record<string, string> {
+  const planned = new Map(routine.days.flatMap((d) => d.exercises).map((p) => [p.id, p]));
+  const who = firstNameOf(routine.authorName ?? 'tu profe');
+  const lines: Record<string, string> = {};
+  for (const e of workout.exercises) {
+    const p = e.plannedExerciseId ? planned.get(e.plannedExerciseId) : undefined;
+    if (!p || p.plannedSets.length === 0) continue;
+    const weights = p.plannedSets.map((s) => s.weightKg);
+    const parts = [summarizePlannedSets(p)];
+    if (weights.every((w) => w !== undefined && w > 0)) {
+      const label = weights.map((w) => formatNumber(kgToUnit(w ?? 0, unit)));
+      const same = label.every((l) => l === label[0]);
+      parts.push(`${same ? label[0] : label.join(' · ')} ${unit}`);
+    }
+    lines[e.id] = `${who}: ${parts.join(' · ')}`;
+  }
+  return lines;
+}
 
 export default function WorkoutScreen() {
   const { workoutId, addFirst, offlineNotice } = useLocalSearchParams<{
@@ -63,6 +95,13 @@ export default function WorkoutScreen() {
       previous: Object.fromEntries(prevEntries),
       bests: Object.fromEntries(bestEntries),
       routineName: routine?.name,
+      coach:
+        routine?.readOnly === true
+          ? {
+              name: routine.authorName ?? 'tu profe',
+              lines: coachLines(workout, routine, settings.unit),
+            }
+          : undefined,
     };
   }, [workoutId, historyVersion]);
 
@@ -97,6 +136,7 @@ export default function WorkoutScreen() {
         previous={data.previous}
         bests={data.bests}
         routineName={data.routineName}
+        coach={data.coach}
         unit={data.settings.unit}
         restTimerEnabled={data.settings.restTimerEnabled}
         needsWeight={data.weighted}

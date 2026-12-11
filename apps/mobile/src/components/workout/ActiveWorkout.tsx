@@ -30,6 +30,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useWorkoutAccessories } from '../../data/useWorkoutAccessories';
 import { ExerciseAccessorySheet } from '../accessories/ExerciseAccessorySheet';
+import { firstNameOf } from '../../lib/coach/names';
 import { attempt } from '../../lib/errors';
 import { inputToKg, inputToReps, weightToInput } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
@@ -90,6 +91,11 @@ interface ActiveWorkoutProps {
   /** Historical best e1RM (kg) per exercise id, from finished workouts (for the live PR badge). */
   bests: Record<string, number>;
   routineName?: string;
+  /**
+   * The program is a coach's (S12): the header says «De Lucía» and each exercise shows what they
+   * asked, «Lucía: 3 × 5 · 100 kg», where the plan was (by workout exercise id).
+   */
+  coach?: { name: string; lines: Record<string, string> };
   unit: WeightUnit;
   restTimerEnabled: boolean;
   /**
@@ -180,6 +186,7 @@ export function ActiveWorkout({
   previous,
   bests,
   routineName,
+  coach,
   unit,
   restTimerEnabled,
   restNotifications,
@@ -1179,6 +1186,7 @@ export function ActiveWorkout({
         position={i}
         count={workout.exercises.length}
         mode={modeOf(e)}
+        coachLine={coach?.lines[e.id]}
         previous={previous[e.exerciseId]}
         unit={unit}
         inputs={inputs}
@@ -1349,9 +1357,11 @@ export function ActiveWorkout({
         label={
           workout.kind === 'free'
             ? 'Entrenando · Libre'
-            : routineName
-              ? `Entrenando · ${routineName}`
-              : 'Entrenando'
+            : coach
+              ? `Entrenando · De ${firstNameOf(coach.name)}`
+              : routineName
+                ? `Entrenando · ${routineName}`
+                : 'Entrenando'
         }
         title={workout.name}
         right={

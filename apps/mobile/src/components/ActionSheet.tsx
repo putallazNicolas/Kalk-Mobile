@@ -21,6 +21,8 @@ export interface ActionSheetItem {
   detail?: string;
   /** Danger color, and a rule above it. Keep it last. */
   destructive?: boolean;
+  /** Shown but off (with its `detail` saying why: «Solo Lucía»). */
+  disabled?: boolean;
 }
 
 interface ActionSheetProps {
@@ -46,18 +48,21 @@ export function ActionSheet({ visible, label, items, note, onClose }: ActionShee
   return (
     <SheetFrame visible={visible} label={label} onClose={onClose}>
       {items.map((item) => {
-        const tint = item.destructive ? 'danger' : 'textPrimary';
+        const tint = item.disabled ? 'textDisabled' : item.destructive ? 'danger' : 'textPrimary';
         return (
           <Pressable
             key={item.label}
             accessibilityRole="button"
             accessibilityLabel={item.detail ? `${item.label}, ${item.detail}` : item.label}
+            accessibilityState={{ disabled: item.disabled === true }}
+            disabled={item.disabled}
             style={({ pressed }) => [
               styles.row,
               item.destructive && styles.rowDestructive,
               pressed && styles.rowPressed,
             ]}
             onPress={() => {
+              if (item.disabled) return;
               onClose();
               item.onPress();
             }}
@@ -67,7 +72,7 @@ export function ActionSheet({ visible, label, items, note, onClose }: ActionShee
               {item.label}
             </Text>
             {item.detail ? (
-              <Text variant="caption" color="textTertiary">
+              <Text variant="caption" color={item.disabled ? 'textDisabled' : 'textTertiary'}>
                 {item.detail}
               </Text>
             ) : null}
