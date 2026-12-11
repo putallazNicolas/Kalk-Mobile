@@ -13,7 +13,7 @@
 **Para probar en Expo Go, de punta a punta (dos cuentas, entorno de pruebas)**
 
 1. Profe: Perfil → «Soy profe» → Invitar → compartí el link `kalk.com.ar/i/…`; el alumno lo abre y acepta.
-2. Profe: ficha del alumno → asignale un programa; el alumno lo ve en Rutinas con «armado por …» y candado.
+2. Profe: Rutinas → ⋯ → «Asignar a alumnos»; el alumno lo ve en Rutinas con «armado por …» y candado.
 3. Alumno: modo avión, entrená y terminá; al volver la señal el profe lo ve en la ficha (series con punto naranja).
 4. Profe: abrí el entreno y comentá; el alumno ve el comentario en Hoy y en el resumen.
 5. Alumno: Mis profes → «Dejar» → Rutinas conserva el programa como tuyo, sin candado y sin comentarios.
@@ -21,7 +21,17 @@
 7. Con dos profes, cortá solo uno: el aviso nombra solo al que se fue.
 8. Modo avión al cortar: «Sin señal: no pudimos …», y el vínculo sigue.
 
-**Mirar en el iPhone:** los diálogos de confirmación, el menú ⋯ y el aviso con el tema claro/oscuro.
+**Mirar en el iPhone / Android** (la vista web no lo simula; lista de todo el modo profe):
+
+- Vínculo: hoja `ProfeIntroSheet` nativa (grabber, esquinas), hoja de compartir de WhatsApp, `Share` con el link, el teclado
+  sobre «Seguir» de `CodeEntry`, el deslizar de `InviteList` con el dedo.
+- Seguimiento: el gesto de volver, el scroll de la ficha con 4 pestañas y el gráfico de Progreso (se ve la cuenta del alumno).
+- Asignar: la hoja «Asignar a…» (fondo atenuado, gesto de cerrar), «Listo» del header nativo en «Ajustar para», el teclado
+  con la búsqueda, el ⋯ del programa del profe (iOS 26 sin burbuja vacía), «Asignar» con la API real, que «Empezar a usarlo»
+  cambie la rutina activa y el texto «Lucía: …» en Entrenando.
+- Comentarios: la barra del composer subiendo con el teclado (y con 5 líneas), el toque largo + confirmación de borrar,
+  el punto de Hoy.
+- Cortar: `Alert.alert` nativo en «Dejar» y «Quitar alumno» (alert de iOS / diálogo Material), el menú ⋯ y el aviso de Rutinas.
 
 Consumo: 0 subagentes.
 
@@ -38,9 +48,6 @@ Consumo: 0 subagentes.
   `app/alumno/[studentId]/entreno/[workoutId].tsx` entre el encabezado y las series (`WorkoutDiff` recibe `comments`).
   Hook `useWorkoutComments(studentId, workoutId, initial)`: send/edit/remove por el cliente y `cache.invalidate`.
 - Verificación: `docs/verificacion/profe-comentarios/` (README con las diferencias).
-
-**Mirar en el iPhone** (la vista web no lo simula): la barra del composer subiendo con el teclado real (y que no la tape
-con 5 líneas), el crecimiento del campo (en web solo crece), el toque largo + confirmación de borrar, el punto de Hoy.
 
 **Consumo:** 0 subagentes.
 
@@ -67,16 +74,6 @@ con 5 líneas), el crecimiento del campo (en web solo crece), el toque largo + c
   del programa, paginación con error) y `students.test.ts`; api y core, uno cada uno por `/me/profile`.
 - Capturas lado a lado en `docs/verificacion/profe-seguimiento/`.
 
-**Para probar en Expo Go (cuenta profe con un alumno que ya entrenó)**
-
-1. Alumnos: el resumen, el orden y los puntitos; entrá con un alumno nuevo (sin entrenar) y mirá «Nueva».
-2. Tocá un alumno: la ficha; Entrenos → un entreno: series con punto naranja donde cambió el peso o las repes.
-3. Rutinas muestra «TUYA · ASIGNADA», «DE <alumno>» y «DE OTRO PROFE» sin botones de editar.
-4. Modo avión con la ficha abierta: «Sin señal. Esto es lo último que bajamos…».
-
-**Mirar en el iPhone:** el gesto de volver, el scroll de la ficha con 4 pestañas y el gráfico de Progreso (se ve la
-cuenta del alumno, no la tuya).
-
 Consumo: 0 subagentes.
 
 ## V3 · etapa 2, PR `feat/profe-asignar`: asignar y ver el programa del profe (2026-12-11)
@@ -86,10 +83,6 @@ Consumo: 0 subagentes.
 Rutinas (secciones «De tus profes» / «Tuyas») y en la rutina, ⋯ con «Editar programa · Solo Lucía» apagado y «Duplicar como
 rutina mía», card «Programa nuevo» en Hoy (Ver / Empezar a usarlo) y «ENTRENANDO · DE LUCÍA» con «Lucía: 3 × 5 · 100 kg».
 Comparación con P6/P7 en `docs/verificacion/profe-asignar/`.
-
-**Para mirar en el iPhone / Android** (la vista web no lo simula): la hoja «Asignar a…» (transparentModal con fondo atenuado y gesto de cerrar) y el botón «Listo» del header nativo en «Ajustar para»; el teclado con la búsqueda; el ⋯ del programa del profe en el header nativo
-(iOS 26: sin burbuja vacía); «Asignar» con la API real (iniciar sesión como profe con alumnos vinculados); que «Empezar a
-usarlo» cambie la rutina activa y la card desaparezca; el texto «Lucía: …» en Entrenando con un programa con pesos.
 
 ## V3 · etapa 2, PR1 (`feat/profe-vinculo`): modo profe y vínculo (2026-12-11)
 
@@ -109,27 +102,6 @@ usarlo» cambie la rutina activa y la card desaparezca; el texto «Lucía: …»
 - Sin señal: cada pantalla del profe lo dice («Sin señal. Esto es lo último que bajamos, hace 5 min») y nunca muestra lo
   guardado como actual; sin nada guardado, dice que necesita internet y ofrece reintentar.
 - Tests: mobile 424 (los nuevos en `src/test/coachFlows.test.tsx` y `coachFormat.test.ts`).
-
-**Para probar en Expo Go (dos cuentas, entorno de pruebas)**
-
-1. Cuenta A (profe): Perfil → «Soy profe» → «Invitar a mi primer alumno». Poné tu nombre (solo la primera vez) y, si querés,
-   el del alumno → «Generar código». Tiene que aparecer `KLK-XXXX` grande, el link `…/i/KLKXXXX` y «vence en 24 horas».
-2. «Compartir por WhatsApp» abre la hoja de compartir con el mensaje y el link; «Copiar link» y «Copiar código» muestran
-   «Copiado» arriba.
-3. En el teléfono de la cuenta B (alumno), abrí el link del mensaje o Perfil → «Tengo un código de invitación» → escribí
-   el código (las mayúsculas y el guion se ponen solos; «Seguir» queda arriba del teclado) → tiene que decir «<Profe> te
-   invita» con lo que ve el profe → «Aceptar» → Perfil → «Mis profes» lo muestra.
-4. Sin sesión (B cerrada): el mismo código lleva a «Crear cuenta para aceptar», pide el email, el código de 6 números y
-   vuelve a la invitación.
-5. Cuenta A: la pestaña Alumnos muestra a B y la invitación como «Aceptada». Una invitación pendiente se cancela
-   deslizándola; una vencida se renueva con «Renovar» y da otro código.
-6. Pedí otro código a A y pegá el viejo en B: «Esta invitación venció», sin el nombre del profe.
-7. Modo avión en A: Alumnos dice «Sin señal…» con lo último que bajó; apagar «Modo profe» en Perfil explica que sin señal
-   no se puede comprobar. Con B vinculada, apagarlo dice que tiene un alumno vinculado.
-
-**Mirar en el iPhone** (no se puede simular en la vista web): hoja `ProfeIntroSheet` nativa (grabber, esquinas), hoja de
-compartir de WhatsApp, `Share` con el link en el mensaje, el teclado sobre «Seguir» de `CodeEntry`, el gesto de deslizar
-en `InviteList` con el dedo.
 
 Consumo: 0 subagentes.
 

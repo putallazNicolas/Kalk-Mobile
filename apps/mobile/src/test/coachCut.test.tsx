@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { createCoachCache, createInMemoryRepositories } from '@gym/core';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import RutinasScreen from '../app/(tabs)/rutinas';
 import StudentProfileRoute from '../app/alumno/[studentId]/index';
@@ -30,14 +31,29 @@ jest.mock('../lib/account/kv', () => {
     },
   };
 });
-jest.mock('../components/ConfirmDialog', () => ({
-  ...(jest.requireActual('../components/ConfirmDialog') as object),
-  confirm: jest.fn(async () => true),
-}));
-
-const { confirm } = jest.requireMock<{
-  confirm: jest.Mock<(o: { title: string; message?: string }) => Promise<boolean>>;
-}>('../components/ConfirmDialog');
+// The cut confirmations are the native Alert (S12 §3, P9). `confirm` answers it and records what was asked.
+const confirm = jest.fn<
+  (o: {
+    title: string;
+    message?: string;
+    destructive: boolean;
+    confirmLabel: string;
+  }) => Promise<boolean>
+>(async () => true);
+const alertSpy = jest.spyOn(Alert, 'alert');
+function installAlert() {
+  alertSpy.mockImplementation((title, message, buttons) => {
+    const destructive = buttons?.find((b) => b.style === 'destructive');
+    const cancel = buttons?.find((b) => b.style === 'cancel');
+    expect(cancel?.text).toBe('Cancelar');
+    void confirm({
+      title: title ?? '',
+      ...(message ? { message } : {}),
+      destructive: destructive !== undefined,
+      confirmLabel: destructive?.text ?? '',
+    }).then((yes) => (yes ? destructive?.onPress?.() : cancel?.onPress?.()));
+  });
+}
 const { kv } = jest.requireMock<{ kv: { __clear: () => void } }>('../lib/account/kv');
 
 beforeEach(() => {
@@ -46,6 +62,7 @@ beforeEach(() => {
   routeParams.current = {};
   router.canGoBack.mockReturnValue(true);
   confirm.mockImplementation(async () => true);
+  installAlert();
 });
 
 const lucia = link('c1', 'Lucía Fernández');
@@ -64,7 +81,11 @@ describe('Mis profes · Dejar', () => {
     await renderCoach(<MyCoachesRoute />, { client });
     await fireEvent.press(await screen.findByRole('button', { name: 'Dejar a Lucía Fernández' }));
     expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: '¿Dejar de entrenar con Lucía?', destructive: true }),
+      expect.objectContaining({
+        title: '¿Dejar de entrenar con Lucía?',
+        destructive: true,
+        confirmLabel: 'Dejar de entrenar',
+      }),
     );
     await waitFor(() => expect(client.cutLink).toHaveBeenCalledWith('c1'));
     await waitFor(() => expect(screen.queryByText('Lucía Fernández')).toBeNull());
@@ -177,7 +198,11 @@ describe('Ficha · Quitar alumno', () => {
     await fireEvent.press(await screen.findByText('Quitar alumno'));
     await waitFor(() => expect(client.cutLink).toHaveBeenCalledWith('l-a'));
     expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: '¿Quitar a Juan Pérez?', confirmLabel: 'Quitar' }),
+      expect.objectContaining({
+        title: '¿Quitar a Juan Pérez?',
+        confirmLabel: 'Quitar',
+        destructive: true,
+      }),
     );
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(cache.peek('routines:a')).toBeNull();

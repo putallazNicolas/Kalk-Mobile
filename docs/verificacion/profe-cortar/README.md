@@ -17,8 +17,9 @@ etiqueta «Dejar» cortada en el diálogo («Dejar de e…»), aviso escondido p
 
 Justificadas:
 
-- Los diálogos son el `ConfirmDialog` propio de la app (no la Alert de iOS ni el diálogo Material): título en mayúsculas
-  según el estilo de la app, botón destructivo «Dejar» / «Quitar» en vez del texto largo del diseño.
+- Las capturas de las confirmaciones salen de la vista web, que no tiene `Alert`: ahí se usa el `ConfirmDialog` de la app
+  como alternativa (título en mayúsculas, botón «Dejar» / «Quitar»). En el teléfono es `Alert.alert` nativo con los
+  textos de P9 («Dejar de entrenar» destructivo, «Cancelar»): se mira en el iPhone y en Android.
 - La vista previa no tiene rutinas locales: la fila no muestra «· Fuerza 4 días», el aviso dice «Lo que armó para vos» y
   no aparece la rutina con «antes de Lucía · tuya». Con datos reales se ve el nombre (cubierto en `coachCut.test.tsx`).
 - El borde del aviso es el de las tarjetas de la app, no el más claro del diseño.

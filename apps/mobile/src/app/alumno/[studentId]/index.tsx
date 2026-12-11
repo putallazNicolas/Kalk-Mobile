@@ -10,7 +10,6 @@ import {
   ScreenContainer,
   SegmentedControl,
   Text,
-  confirm,
 } from '../../../components';
 import { AuthNotice } from '../../../components/account/AuthNotice';
 import { Avatar } from '../../../components/coach/Avatar';
@@ -20,6 +19,7 @@ import { StudentRoutines } from '../../../components/coach/StudentRoutines';
 import { StudentWorkouts, WORKOUTS_PAGE } from '../../../components/coach/StudentWorkouts';
 import { useSettings } from '../../../data/useSettings';
 import { useCoach } from '../../../lib/coach/CoachProvider';
+import { confirmNative } from '../../../lib/coach/confirmNative';
 import { joinNames, sinceLabel } from '../../../lib/coach/inviteFormat';
 import {
   activeProgram,
@@ -62,11 +62,10 @@ export default function StudentProfileRoute() {
   async function removeStudent() {
     if (!student) return;
     const first = student.displayName.split(' ')[0] ?? student.displayName;
-    const yes = await confirm({
+    const yes = await confirmNative({
       title: `¿Quitar a ${student.displayName}?`,
       message: `Deja de aparecer en tus alumnos y ya no vas a ver sus entrenos. Su programa le queda en el teléfono como rutina suya. Tus comentarios se borran.`,
       confirmLabel: 'Quitar',
-      destructive: true,
     });
     if (!yes) return;
     setRemoveFailure(null);

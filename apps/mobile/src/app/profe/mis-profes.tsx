@@ -11,10 +11,10 @@ import { Avatar } from '../../components/coach/Avatar';
 import { SignalNotice } from '../../components/coach/SignalNotice';
 import { LoadingState } from '../../components/LoadingState';
 import { Text } from '../../components/Text';
-import { confirm } from '../../components/ConfirmDialog';
 import { Toast } from '../../components/Toast';
 import { androidLook } from '../../lib/account/platformLook';
 import { useCoach } from '../../lib/coach/CoachProvider';
+import { confirmNative } from '../../lib/coach/confirmNative';
 import { forgetCoach, rememberCoach } from '../../lib/coach/cutNotice';
 import { joinNames, sinceLabel } from '../../lib/coach/inviteFormat';
 import { firstNameOf } from '../../lib/coach/names';
@@ -60,11 +60,10 @@ export default function MyCoachesRoute() {
         : programs.length === 1
           ? `«${programs[0] ?? ''}» queda en tu teléfono como rutina tuya, y la podés editar.`
           : `${joinNames(programs.map((p) => `«${p}»`))} quedan en tu teléfono como rutinas tuyas, y las podés editar.`;
-    const yes = await confirm({
+    const yes = await confirmNative({
       title: `¿Dejar de entrenar con ${first}?`,
       message: `${first} deja de ver tus entrenos desde ahora. ${stays}`,
-      confirmLabel: 'Dejar',
-      destructive: true,
+      confirmLabel: 'Dejar de entrenar',
     });
     if (!yes) return;
     setFailure(null);
