@@ -263,6 +263,14 @@ function App({ data }: { data: AppData }) {
                 name="profe/mis-profes"
                 options={{ title: 'Mis profes', headerShown: false }}
               />
+              <Stack.Screen
+                name="alumno/[studentId]/index"
+                options={{ title: 'Alumno', headerShown: false }}
+              />
+              <Stack.Screen
+                name="alumno/[studentId]/entreno/[workoutId]"
+                options={{ title: 'Entreno del alumno', headerShown: false }}
+              />
               <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
               <Stack.Screen
                 name="reordenar/[workoutId]"

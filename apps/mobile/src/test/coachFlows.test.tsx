@@ -11,7 +11,8 @@ import InviteRoute from '../app/profe/invitar';
 import MyCoachesRoute from '../app/profe/mis-profes';
 import { TabBar } from '../components/TabBar';
 import { pendingInvite } from '../lib/coach/pendingInvite';
-import { fail, fakeClient, HOUR, invite, link, ok, renderCoach } from './coachHarness';
+import { weekStartIso } from '../lib/coach/students';
+import { fail, fakeClient, HOUR, invite, link, ok, renderCoach, student } from './coachHarness';
 import { expoRouterMock, router, routeParams } from './routerMock';
 
 jest.mock(
@@ -100,7 +101,7 @@ describe('Alumnos tab', () => {
 
   it('lists linked students and invites with their states', async () => {
     const client = fakeClient({
-      listLinks: jest.fn(async () => ok({ asCoach: [link('s1', 'Camila Rojas')], asStudent: [] })),
+      students: jest.fn(async () => ok({ students: [student('s1', 'Camila Rojas')] })),
       listInvites: jest.fn(async () =>
         ok({
           invites: [
@@ -117,7 +118,7 @@ describe('Alumnos tab', () => {
       ),
     });
     await renderCoach(<AlumnosScreen />, { client });
-    expect(await screen.findByText('camila@mail.com'.replace('camila', 's1'))).toBeTruthy();
+    expect(await screen.findAllByText('Camila Rojas')).toHaveLength(2);
     expect(screen.getByText('Pendiente · vence en 18 h')).toBeTruthy();
     expect(screen.getByText('Aceptada')).toBeTruthy();
     expect(screen.getByText('Vencida')).toBeTruthy();
@@ -165,7 +166,7 @@ describe('Alumnos tab', () => {
 
   it('without signal and with nothing downloaded before, says so and offers to retry', async () => {
     const client = fakeClient({
-      listLinks: jest.fn(() => fail('offline')),
+      students: jest.fn(() => fail('offline')),
       listInvites: jest.fn(() => fail('offline')),
     });
     await renderCoach(<AlumnosScreen />, { client });
@@ -176,9 +177,9 @@ describe('Alumnos tab', () => {
   it('without signal but with an earlier answer, marks it as the last one downloaded', async () => {
     const cache = createCoachCache();
     await cache.load('invites', () => ok({ invites: [invite()] }));
-    await cache.load('links', () => ok({ asCoach: [], asStudent: [] }));
+    await cache.load(`students:${weekStartIso(new Date())}`, () => ok({ students: [] }));
     const client = fakeClient({
-      listLinks: jest.fn(() => fail('offline')),
+      students: jest.fn(() => fail('offline')),
       listInvites: jest.fn(() => fail('offline')),
     });
     await renderCoach(<AlumnosScreen />, { client, cache });

@@ -7,6 +7,13 @@ import {
   type CoachInvite,
   type CoachLink,
   type CoachResult,
+  type CoachStudent,
+  type CoachStudentExercise,
+  type CoachStudentRecord,
+  type CoachStudentRoutine,
+  type CoachWorkoutItem,
+  type CoachWorkoutsResponse,
+  type ProgramAssignment,
   type SyncSnapshot,
 } from '@gym/core';
 import { render } from '@testing-library/react-native';
@@ -49,6 +56,18 @@ export function link(id: string, name: string, over: Partial<CoachLink> = {}): C
   };
 }
 
+export function student(id: string, name: string, over: Partial<CoachStudent> = {}): CoachStudent {
+  return {
+    userId: id,
+    displayName: name,
+    email: `${id}@mail.com`,
+    linkId: `l-${id}`,
+    linkedAt: '2026-10-08T12:00:00.000Z',
+    workoutsSince: 0,
+    ...over,
+  };
+}
+
 /** A coach client whose every call is a jest mock (override what a test needs). */
 export function fakeClient(over: { [K in keyof CoachClient]?: unknown } = {}): CoachClient {
   const base = {
@@ -67,6 +86,14 @@ export function fakeClient(over: { [K in keyof CoachClient]?: unknown } = {}): C
     rejectInvite: jest.fn(async () => ok(undefined)),
     listLinks: jest.fn(async () =>
       ok({ asCoach: [] as CoachLink[], asStudent: [] as CoachLink[] }),
+    ),
+    students: jest.fn(async () => ok({ students: [] as CoachStudent[] })),
+    routines: jest.fn(async () => ok({ routines: [] as CoachStudentRoutine[] })),
+    exercises: jest.fn(async () => ok({ exercises: [] as CoachStudentExercise[] })),
+    records: jest.fn(async () => ok({ records: [] as CoachStudentRecord[] })),
+    listAssignments: jest.fn(async () => ok({ assignments: [] as ProgramAssignment[] })),
+    workouts: jest.fn(async () =>
+      ok({ workouts: [] as CoachWorkoutItem[], hasMore: false } as CoachWorkoutsResponse),
     ),
   };
   return { ...base, ...over } as unknown as CoachClient;
