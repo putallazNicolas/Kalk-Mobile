@@ -24,6 +24,7 @@ import {
   Text,
   TextField,
 } from '../../components';
+import { StudentComments } from '../../components/coach/StudentComments';
 import { AuthNotice } from '../../components/account/AuthNotice';
 import { GuestSavedBox } from '../../components/account/GuestSavedBox';
 import { GroupBadge } from '../../components/GroupBadge';
@@ -460,6 +461,12 @@ export default function SummaryScreen() {
             {dateText.charAt(0).toUpperCase() + dateText.slice(1)} · {timeRange}
           </Text>
         </View>
+
+        <StudentComments
+          workoutId={workoutId}
+          routineId={data.workout.routineId}
+          finishedAt={data.workout.finishedAt}
+        />
 
         {download.state === 'offline' ? <AuthNotice text={OFFLINE_WORKOUT_TEXT} /> : null}
         {download.state === 'notFound' ? <AuthNotice text={NOT_FOUND_WORKOUT_TEXT} /> : null}

@@ -425,7 +425,42 @@ describe('WorkoutDiff', () => {
     expect(screen.getByText('+1 serie')).toBeTruthy();
     expect(screen.getAllByText('SALTEÓ').length).toBeGreaterThan(0);
     expect(screen.getByText(/Nota de Juan: «La última estuvo pesada»/)).toBeTruthy();
-    expect(screen.queryByLabelText('Comentar este entreno')).toBeNull();
+    expect(screen.getByLabelText('Comentar este entreno…')).toBeTruthy();
+  });
+
+  it('shows the comments of the coach and sends a new one through the client', async () => {
+    routeParams.current = { studentId: 'a', workoutId: 'w3' };
+    const at = new Date().toISOString();
+    const mine = {
+      id: 'c1',
+      workoutId: 'w3',
+      authorId: 'me',
+      authorName: 'Lucía',
+      text: 'Bien ahí.',
+      createdAt: at,
+      updatedAt: at,
+    };
+    const created = { ...mine, id: 'c2', text: 'Subí 2,5 kg.' };
+    const createComment = jest.fn(async (_id: string, _text: string) => ok({ comment: created }));
+    const client = fakeClient({
+      workout: jest.fn(async () =>
+        ok({
+          changes: [change('workout', 'w3', { name: 'Piernas A', startedAt: ago(0) })],
+          planDiff: null,
+          outsideProgram: false,
+          comments: [mine],
+        }),
+      ),
+      exercises: jest.fn(async () => ok({ exercises: [] })),
+      students: jest.fn(async () => ok({ students: [student('a', 'Juan Pérez')] })),
+      createComment,
+    });
+    await renderCoach(<StudentWorkoutRoute />, { client });
+    expect(await screen.findByText('Bien ahí.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Comentar este entreno…'), 'Subí 2,5 kg.');
+    await fireEvent.press(screen.getByLabelText('Enviar comentario'));
+    expect(await screen.findByText('Subí 2,5 kg.')).toBeTruthy();
+    expect(createComment).toHaveBeenCalledWith('w3', 'Subí 2,5 kg.');
   });
 
   it('an outside-program workout says so instead of counting changes', async () => {
