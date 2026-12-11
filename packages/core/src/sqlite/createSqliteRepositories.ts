@@ -3,6 +3,7 @@ import { buildSeedExercises } from '../memory';
 import type { SqliteContext } from './context';
 import { createAccessoryRepo } from './accessories';
 import { createBackupRepo } from './backup';
+import { createCommentRepo } from './comments';
 import { createDigestRepo } from './digests';
 import type { SqlDriver } from './driver';
 import { inTransaction } from './driver';
@@ -43,6 +44,7 @@ export async function createSqliteRepositories(
     workouts: createWorkoutRepo(ctx),
     settings: createSettingsRepo(ctx),
     accessories: createAccessoryRepo(ctx),
+    comments: createCommentRepo(ctx),
     backup: createBackupRepo(ctx),
     digests: createDigestRepo(ctx),
   };

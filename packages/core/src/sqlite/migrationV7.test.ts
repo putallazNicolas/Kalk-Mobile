@@ -154,10 +154,10 @@ const snapshotTables = async (driver: Driver) => {
 
 describe('sqlite migration v6 -> v7 with real v6 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     const driver = await buildV6Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(9);
+    expect(await version(driver)).toBe(10);
     const before = await snapshotTables(driver);
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await snapshotTables(driver)).toEqual(before);
@@ -209,7 +209,7 @@ describe('sqlite migration v6 -> v7 with real v6 data', () => {
     expect(after.planned_groups).toEqual(before.planned_groups);
     expect(after.accessory).toEqual(before.accessory);
     const withoutNotes = (rows: Rows) => rows.map((r) => ({ ...r, notes: null }));
-    expect(withoutNotes(after.exercises)).toEqual(withoutNotes(before.exercises));
+    expect(withoutNotes(withoutV8Columns(after.exercises))).toEqual(withoutNotes(before.exercises));
     // the legacy workout note stays where it was, and there is no today's note
     const w1 = (await (
       await createSqliteRepositories(driver, { seed: false, now: clock })

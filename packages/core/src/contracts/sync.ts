@@ -114,6 +114,8 @@ export const SYNC_ENTITIES = [
   'workoutSetAccessory',
   'exerciseAccessory',
   'setting',
+  // V3 (docs/V3-PLAN.md §1): a coach's comment on a workout; the student only writes `readAt`.
+  'workoutComment',
 ] as const;
 /**
  * A syncable table. Composite-key rows use a stable derived id: workoutSetAccessory

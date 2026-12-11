@@ -2841,6 +2841,7 @@ export function describeRepositoriesContract(name: string, factory: Repositories
           workoutSets: [],
           workoutSetAccessories: [],
           exerciseAccessories: [],
+          workoutComments: [],
           settings: DEFAULT_SETTINGS,
         });
         const seeded = await (await make(true)).backup.snapshot();

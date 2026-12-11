@@ -133,10 +133,10 @@ const snapshotTables = async (driver: Driver): Promise<Record<(typeof TABLES)[nu
 
 describe('sqlite migration v3 -> v4 with real v3 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     const driver = await buildV3Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(9);
+    expect(await version(driver)).toBe(10);
     const before = await driver.all('SELECT * FROM exercises ORDER BY id');
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await driver.all('SELECT * FROM exercises ORDER BY id')).toEqual(before);
@@ -183,6 +183,7 @@ describe('sqlite migration v3 -> v4 with real v3 data', () => {
         trackingType: 'reps',
         usesLoad: null,
         accessoriesChosen: null, // v6
+        authorId: null, // v10
         movementPattern: id === 'seed-squat' ? 'squat' : 'isolation', // v6
       });
     }

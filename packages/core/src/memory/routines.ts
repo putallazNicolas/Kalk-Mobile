@@ -14,6 +14,9 @@ import {
 } from '../contracts';
 import {
   assertReorderKeepsGroups,
+  assertRoutineWritable,
+  isWrittenByCoach,
+  withReadOnly,
   assertRoutineName,
   assertSameIds,
   buildPlannedFields,
@@ -76,13 +79,29 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
   const groupsOf = (dayId: ID): PlannedGroup[] =>
     [...state.plannedGroups.values()].filter((g) => g.dayId === dayId);
 
+  // V3 (docs/V3-PLAN.md §11): every write on a program a coach wrote throws ReadOnlyByCoachError.
+  const assertDayWritable = (day: RoutineDay): void => {
+    const routine = state.routines.get(day.routineId);
+    if (routine) assertRoutineWritable(routine);
+  };
+  const assertPlannedWritable = (planned: PlannedExercise): void => {
+    const day = state.routineDays.get(planned.dayId);
+    if (day) assertDayWritable(day);
+  };
+  const assertGroupIdWritable = (groupId: ID): void => {
+    const group = state.plannedGroups.get(groupId);
+    const day = group ? state.routineDays.get(group.dayId) : undefined;
+    if (day) assertDayWritable(day);
+  };
+
   /** The day's exercises and live groups as they are read (see `resolveGroups`). */
   const resolved = (dayId: ID) => resolveGroups(plannedOf(dayId), groupsOf(dayId));
 
-  const dayDetail = (day: RoutineDay): RoutineDayDetail => {
+  const dayDetail = (day: RoutineDay, readOnly = false): RoutineDayDetail => {
     const view = resolved(day.id);
     return {
       ...day,
+      ...(readOnly ? { readOnly: true } : {}),
       exercises: view.items.map(clonePlannedExercise),
       groups: view.groups.map((g) => ({ ...g })),
     };
@@ -135,10 +154,13 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
     'day',
   );
 
-  const detail = (routine: Routine): RoutineDetail => ({
-    ...routine,
-    days: daysOf(routine.id).map(dayDetail),
-  });
+  const detail = (routine: Routine): RoutineDetail => {
+    const readOnly = isWrittenByCoach(routine);
+    return {
+      ...withReadOnly(routine),
+      days: daysOf(routine.id).map((d) => dayDetail(d, readOnly)),
+    };
+  };
 
   const renumberDays = (routineId: ID): void => {
     daysOf(routineId).forEach((d, i) => {
@@ -178,7 +200,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
           if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
           return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
         })
-        .map((r) => ({ ...r, dayCount: daysOf(r.id).length }));
+        .map((r) => ({ ...withReadOnly(r), dayCount: daysOf(r.id).length }));
     },
 
     async getById(id) {
@@ -211,6 +233,8 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async update(id, patch) {
       const routine = getRoutine(id);
+      // Archiving and unarchiving stay allowed on an assigned program; renaming does not.
+      if (patch.name !== undefined) assertRoutineWritable(routine);
       if (patch.name !== undefined) routine.name = assertRoutineName(patch.name);
       if (patch.archived !== undefined) {
         routine.archived = patch.archived;
@@ -244,6 +268,8 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
         updatedAt: ts,
         authorId: source.ownerId,
       };
+      // The copy is the owner's own program: it has no coach behind it.
+      delete copy.authorName;
       state.routines.set(copy.id, copy);
       const weekIds = new Map<ID, ID>();
       for (const week of weeksOf(id)) {
@@ -289,7 +315,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
     },
 
     async delete(id) {
-      getRoutine(id);
+      assertRoutineWritable(getRoutine(id));
       for (const day of daysOf(id)) deleteDayCascade(day.id);
       for (const week of weeksOf(id)) state.routineWeeks.delete(week.id);
       state.routines.delete(id);
@@ -300,11 +326,13 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async getDay(dayId) {
       const day = state.routineDays.get(dayId);
-      return day ? dayDetail(day) : null;
+      if (!day) return null;
+      const routine = state.routines.get(day.routineId);
+      return dayDetail(day, routine !== undefined && isWrittenByCoach(routine));
     },
 
     async addDay(routineId, input) {
-      getRoutine(routineId);
+      assertRoutineWritable(getRoutine(routineId));
       const day: RoutineDay = {
         id: newId(),
         routineId,
@@ -319,6 +347,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async updateDay(dayId, patch) {
       const day = getDayRow(dayId);
+      assertDayWritable(day);
       if (patch.name !== undefined) day.name = assertRoutineName(patch.name);
       touch(day.routineId);
       return { ...day };
@@ -326,13 +355,14 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async deleteDay(dayId) {
       const day = getDayRow(dayId);
+      assertDayWritable(day);
       deleteDayCascade(dayId);
       renumberDays(day.routineId);
       touch(day.routineId);
     },
 
     async reorderDays(routineId, orderedDayIds) {
-      getRoutine(routineId);
+      assertRoutineWritable(getRoutine(routineId));
       const days = daysOf(routineId);
       assertSameIds(
         days.map((d) => d.id),
@@ -348,6 +378,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async addPlannedExercises(dayId, inputs: NewPlannedExerciseInput[]) {
       const day = getDayRow(dayId);
+      assertDayWritable(day);
       // Validate everything before mutating so the call is all-or-nothing.
       const rows = inputs.map((input) => {
         const exercise = state.exercises.get(input.exerciseId);
@@ -372,6 +403,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async updatePlannedExercise(id, patch) {
       const current = getPlanned(id);
+      assertPlannedWritable(current);
       const exercise = state.exercises.get(patch.exerciseId ?? current.exerciseId);
       if (!exercise) throw new NotFoundError('Exercise', patch.exerciseId ?? current.exerciseId);
       const next = patchPlannedExercise(current, patch, exercise.trackingType);
@@ -383,6 +415,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async deletePlannedExercise(id) {
       const current = { ...getPlanned(id) };
+      assertPlannedWritable(current);
       state.plannedExercises.delete(id);
       renumberPlanned(current.dayId);
       await groupOps.afterItemRemoved(current.dayId, current);
@@ -392,6 +425,7 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
 
     async reorderPlannedExercises(dayId, orderedIds) {
       const day = getDayRow(dayId);
+      assertDayWritable(day);
       assertSameIds(
         plannedOf(dayId).map((p) => p.id),
         orderedIds,
@@ -406,21 +440,28 @@ export function createRoutineRepo({ state, now }: MemoryContext): RoutineRepo {
     },
 
     async createPlannedGroup(dayId, plannedExerciseIds, rests) {
+      assertDayWritable(getDayRow(dayId));
       return { ...(await groupOps.create(dayId, plannedExerciseIds, rests)) };
     },
     async updatePlannedGroup(groupId, patch) {
+      assertGroupIdWritable(groupId);
       return { ...(await groupOps.update(groupId, patch)) };
     },
     async addToPlannedGroup(groupId, plannedExerciseIds) {
+      assertGroupIdWritable(groupId);
       return { ...(await groupOps.addTo(groupId, plannedExerciseIds)) };
     },
     async removeFromPlannedGroup(plannedExerciseId) {
+      const planned = state.plannedExercises.get(plannedExerciseId);
+      if (planned) assertPlannedWritable(planned);
       await groupOps.removeFrom(plannedExerciseId);
     },
     async deletePlannedGroup(groupId) {
+      assertGroupIdWritable(groupId);
       await groupOps.remove(groupId);
     },
     async restorePlannedGroup(groupId, plannedExerciseIds) {
+      assertGroupIdWritable(groupId);
       return { ...(await groupOps.restore(groupId, plannedExerciseIds)) };
     },
   };

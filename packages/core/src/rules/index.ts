@@ -44,6 +44,7 @@ import { newId, normalizeText } from '../utils';
 import { assertRestSeconds, defaultPlan, normalizePlan } from '../plan';
 
 export * from './groups';
+export * from './readOnly';
 
 /** Trims `name`; it can't be empty nor longer than `max` characters (ValidationError). */
 export function assertName(name: unknown, label = 'name', max?: number): string {

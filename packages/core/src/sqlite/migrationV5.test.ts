@@ -108,10 +108,10 @@ const snapshotTables = async (driver: Driver) => {
 
 describe('sqlite migration v4 -> v5 with real v4 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     const driver = await buildV4Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(9);
+    expect(await version(driver)).toBe(10);
     const before = await snapshotTables(driver);
     await createSqliteRepositories(driver, { seed: false, now: clock });
     expect(await snapshotTables(driver)).toEqual(before);
@@ -130,7 +130,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
     await createSqliteRepositories(driver, { seed: false, now: clock });
     const after = await snapshotTables(driver);
 
-    expect(after.exercises).toEqual(
+    expect(withoutV8Columns(after.exercises)).toEqual(
       before.exercises.map((row) => ({
         ...row,
         movementPattern: 'isolation',
@@ -196,7 +196,7 @@ describe('sqlite migration v4 -> v5 with real v4 data', () => {
     });
     const services = createDomainServices(repos, { now: clock });
     const payload = await services.exportAllData();
-    expect(payload.version).toBe(8);
+    expect(payload.version).toBe(9);
     expect(payload.data.plannedGroups).toEqual([]);
     expect(payload.data.workoutGroups).toEqual([]);
     expect(payload.data.workouts.map((w) => w.id).sort()).toEqual(['w1', 'w2']);

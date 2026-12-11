@@ -23,6 +23,7 @@ import {
   ROUTINE_DAYS,
   ROUTINE_WEEKS,
   WORKOUTS_SYNC,
+  WORKOUT_COMMENTS,
   WORKOUT_EXERCISES,
   WORKOUT_GROUPS,
   WORKOUT_SETS,
@@ -144,6 +145,12 @@ export interface SyncStore {
    */
   applyRemote(changes: SyncChange[]): Promise<ApplyResult>;
   /**
+   * V3: the server refused a push as read-only and sent its row (`current`). Writes it over the
+   * local one whatever the stamps say (the server is the writer), with no echo, drops the pending
+   * entry of that row and keeps the server's stamp as the row's last seen version.
+   */
+  restoreFromServer(change: SyncChange): Promise<void>;
+  /**
    * First login: every row owned by "local-user" (owner, creator, author) becomes owned by the
    * account, without queuing it again, and the id is stored in `sync_state`.
    */
@@ -193,6 +200,7 @@ const SPECS: Record<Exclude<SyncEntity, 'setting'>, [TableSpec<object>, readonly
   accessory: [erase(ACCESSORIES), ['id']],
   workoutSetAccessory: [erase(WORKOUT_SET_ACCESSORIES), ['workoutSetId', 'accessoryId']],
   exerciseAccessory: [erase(EXERCISE_ACCESSORIES), ['exerciseId', 'accessoryId']],
+  workoutComment: [erase(WORKOUT_COMMENTS), ['id']],
 };
 
 const tableOf = (entity: SyncEntity): SyncedTable => {
@@ -248,7 +256,7 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       loginPhoneWorkouts: number | null;
       loginAccountWorkouts: number | null;
     }>('SELECT * FROM sync_state WHERE "id" = 1');
-    if (!row) throw new Error('sync_state is missing: the database is not on schema v9');
+    if (!row) throw new Error('sync_state is missing: the database is not on schema v10');
     return {
       deviceId: row.deviceId,
       accountId: row.accountId,
@@ -567,6 +575,21 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
       });
     },
 
+    async restoreFromServer(change) {
+      await applyInTransaction(async () => {
+        await writeRemote(change);
+        await db.run('DELETE FROM sync_outbox WHERE "entity" = ? AND "id" = ?', [
+          change.entity,
+          change.id,
+        ]);
+        await db.run(
+          `INSERT INTO sync_row_hlc ("entity", "id", "hlc") VALUES (?, ?, ?)
+           ON CONFLICT("entity", "id") DO UPDATE SET "hlc" = excluded."hlc"`,
+          [change.entity, change.id, change.updatedAt],
+        );
+      });
+    },
+
     async applyBootstrap(page) {
       return applyInTransaction(async (result) => {
         await applyChanges(page.changes, result, true);
@@ -704,6 +727,7 @@ export function createSyncStore(db: SqlDriver, now: () => Date = () => new Date(
           for (const [table, column] of [
             ['exercises', 'ownerId'],
             ['exercises', 'createdBy'],
+            ['exercises', 'authorId'],
             ['routines', 'ownerId'],
             ['routines', 'createdBy'],
             ['routines', 'authorId'],

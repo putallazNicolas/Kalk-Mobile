@@ -117,10 +117,10 @@ const snapshotTables = async (driver: Driver) => {
 
 describe('sqlite migration v5 -> v6 with real v5 data', () => {
   it('is the latest schema version and runs only once', async () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     const driver = await buildV5Database();
     await createSqliteRepositories(driver, { seed: false, now: clock });
-    expect(await version(driver)).toBe(9);
+    expect(await version(driver)).toBe(10);
     const before = await snapshotTables(driver);
     const accessories = await driver.all('SELECT * FROM accessory ORDER BY "order"');
     await createSqliteRepositories(driver, { seed: false, now: clock });
@@ -185,7 +185,7 @@ describe('sqlite migration v5 -> v6 with real v5 data', () => {
     expect(withoutV9Columns(after.workouts)).toEqual(
       before.workouts.map((r) => ({ ...r, accessoriesTracked: null })),
     );
-    expect(after.exercises).toEqual(
+    expect(withoutV8Columns(after.exercises)).toEqual(
       before.exercises.map((r) => ({
         ...r,
         accessoriesChosen: null,
@@ -252,7 +252,7 @@ describe('sqlite migration v5 -> v6 with real v5 data', () => {
     });
     const services = createDomainServices(repos, { now: clock });
     const payload = await services.exportAllData();
-    expect(payload.version).toBe(8);
+    expect(payload.version).toBe(9);
     expect(payload.data.accessories).toHaveLength(6);
     expect(payload.data.workoutSetAccessories).toEqual([]);
     expect(payload.data.exerciseAccessories).toEqual([]);
