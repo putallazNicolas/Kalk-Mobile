@@ -4,6 +4,7 @@ import {
   SYNC_PULL_MAX_LIMIT,
   SYNC_PUSH_MAX_CHANGES,
   WORKOUT_SCOPED_ENTITIES,
+  OWNER_WRITABLE_FIELDS,
   type ApiErrorCode,
   type SyncEntity,
   type SyncPullResponse,
@@ -102,6 +103,42 @@ interface Existing {
   updated_at: string;
   server_seq: number;
   workout_id: string | null;
+  author_id: string | null;
+  payload: string | null;
+  deleted_at: string | null;
+}
+
+type Json = Record<string, unknown>;
+
+/** Content of a payload without absent/null keys and the stamp field, in a stable order. */
+function comparable(payload: Json, ignore: readonly string[]): string {
+  return JSON.stringify(
+    Object.entries(payload)
+      .filter(([k, v]) => v !== null && v !== undefined && !ignore.includes(k))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
+/**
+ * A row somebody else wrote (author_id is not the owner): the owner may only change the fields in
+ * OWNER_WRITABLE_FIELDS (docs/V3-PLAN.md section 2). Returns the payload to store (the stored one with
+ * only those fields and the stamp taken from the push), or null when the change is not allowed.
+ */
+function ownerEdit(change: ValidChange, stored: Existing): string | null {
+  const allowed = OWNER_WRITABLE_FIELDS[change.entity];
+  if (!allowed || change.payload === null || stored.payload === null) return null;
+  if (change.deletedAt !== null || stored.deleted_at !== null) return null;
+  const pushed = JSON.parse(change.payload) as Json;
+  const current = JSON.parse(stored.payload) as Json;
+  const fixed = [...allowed, 'updatedAt'];
+  if (comparable(pushed, fixed) !== comparable(current, fixed)) return null;
+  const merged: Json = { ...current };
+  for (const field of ['updatedAt', ...allowed]) {
+    const value = pushed[field];
+    if (value === null || value === undefined) delete merged[field];
+    else merged[field] = value;
+  }
+  return JSON.stringify(merged);
 }
 
 function fail(status: 400, error: ApiErrorCode) {
@@ -163,7 +200,7 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
         lookups.push(
           db
             .prepare(
-              `SELECT entity, id, owner_id, updated_at, server_seq, workout_id FROM sync_rows WHERE ${chunk
+              `SELECT entity, id, owner_id, updated_at, server_seq, workout_id, author_id, payload, deleted_at FROM sync_rows WHERE ${chunk
                 .map(() => '(entity = ? AND id = ?)')
                 .join(' OR ')}`,
             )
@@ -187,6 +224,25 @@ export function syncRoutes(deps: Deps): Hono<AppEnv> {
       if (!current && stored && !canWrite(user, { ownerId: stored.owner_id })) {
         results[index] = { ...base, status: 'rejected', reason: 'not_owner' };
         continue;
+      }
+      // Somebody else's row (an assigned program, a coach's comment): the owner only edits their own fields.
+      if (
+        stored &&
+        stored.author_id !== null &&
+        stored.author_id !== stored.owner_id &&
+        (current || change.updatedAt !== stored.updated_at)
+      ) {
+        const merged = ownerEdit(change, stored);
+        if (merged === null) {
+          results[index] = {
+            ...base,
+            status: 'rejected',
+            reason: 'read_only',
+            current: rowToChange(stored as unknown as StoredRow),
+          };
+          continue;
+        }
+        change.payload = merged;
       }
       const currentStamp = current?.updatedAt ?? stored?.updated_at;
       if (currentStamp !== undefined && change.updatedAt === currentStamp) {
