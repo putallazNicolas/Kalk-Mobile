@@ -8,11 +8,12 @@ import {
   type WorkoutComment,
 } from '@gym/core';
 import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
+import { Profiler } from 'react';
 import { Keyboard, type KeyboardEvent, type KeyboardEventName } from 'react-native';
 
 import HoyScreen from '../app/(tabs)/index';
 import ResumenScreen from '../app/resumen/[workoutId]';
-import { CommentBubble, CommentComposer } from '../components/coach/CommentComposer';
+import { CommentBubble, CommentComposer, fieldLines } from '../components/coach/CommentComposer';
 import { ConfirmHost } from '../components/ConfirmDialog';
 import { DataProvider } from '../data/DataProvider';
 import { CoachProvider } from '../lib/coach/CoachProvider';
@@ -185,7 +186,7 @@ describe('CommentComposer', () => {
     let node = field.parent;
     while (node && !node.props.style) node = node.parent;
     // The bar is the grandparent of the field: row → bar.
-    const bar = field.parent!.parent!;
+    const bar = field.parent!.parent!.parent!;
     return Object.assign({}, ...[bar.props.style].flat(3).filter(Boolean)) as {
       paddingBottom: number;
     };
@@ -226,13 +227,13 @@ describe('CommentComposer', () => {
     });
     expect(barStyle().paddingBottom).toBe(336 + 12);
     const field = screen.getByTestId('comment-field');
-    expect([field.props.style].flat(3).some((s: { height?: number }) => s?.height === 132)).toBe(
+    expect([field.props.style].flat(3).some((s: { height?: number }) => s?.height === 110)).toBe(
       true,
     );
     expect(field.props.scrollEnabled).toBe(true);
   });
 
-  it('grows with the text up to 5 lines (132) and scrolls only then', async () => {
+  it('grows with the text up to 5 lines (110 of text) and scrolls only then', async () => {
     await ui(async () => null);
     const field = () => screen.getByTestId('comment-field');
     const height = () =>
@@ -241,17 +242,41 @@ describe('CommentComposer', () => {
       fireEvent(field(), 'contentSizeChange', {
         nativeEvent: { contentSize: { width: 300, height: h } },
       });
-    expect(height()).toBe(44);
+    expect(height()).toBe(22);
     await content(22);
-    expect(height()).toBe(44);
+    expect(height()).toBe(22);
     await content(66);
-    expect(height()).toBe(88);
+    expect(height()).toBe(66);
     expect(field().props.scrollEnabled).toBe(false);
+    // Exactly 5 lines still does not scroll: no flip of scrollEnabled at the boundary.
     await content(110);
-    expect(height()).toBe(132);
+    expect(height()).toBe(110);
+    expect(field().props.scrollEnabled).toBe(false);
     await content(400);
-    expect(height()).toBe(132);
+    expect(height()).toBe(110);
     expect(field().props.scrollEnabled).toBe(true);
+  });
+
+  it('does not re-render again and again for sub-pixel or repeated content sizes (no jitter)', async () => {
+    let commits = 0;
+    await renderWith(
+      createInMemoryRepositories(),
+      <Profiler id="composer" onRender={() => (commits += 1)}>
+        <CommentComposer onSend={async () => null} />
+      </Profiler>,
+    );
+    const field = screen.getByTestId('comment-field');
+    const content = (h: number) =>
+      fireEvent(field, 'contentSizeChange', {
+        nativeEvent: { contentSize: { width: 300, height: h } },
+      });
+    await content(66);
+    const settled = commits;
+    // The input echoing its size back ± half a pixel, as a layout feedback would.
+    for (let i = 0; i < 20; i++) await content(i % 2 === 0 ? 66.5 : 65.5);
+    // React may render once more before it bails out; 20 echoes must not be 20 renders.
+    expect(commits - settled).toBeLessThanOrEqual(1);
+    expect(fieldLines(66.5)).toBe(fieldLines(65.5));
   });
 
   it('takes 1.000 characters at most', async () => {
