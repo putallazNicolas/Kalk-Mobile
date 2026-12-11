@@ -47,7 +47,11 @@ export type SyncEngineStore = Pick<
 /** The minimal slice of `fetch` the engine uses (React Native's global `fetch` fits). */
 export type FetchLike = (
   url: string,
-  init: { method: 'GET' | 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
+  init: {
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    headers: Record<string, string>;
+    body?: string;
+  },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 export interface SyncTransport {
@@ -703,6 +707,26 @@ export class SyncEngine {
         : undefined;
     if (res.status >= 500 || res.status === 429) throw new SyncNetworkError(`http ${res.status}`);
     throw new SyncHttpError(res.status, code);
+  }
+
+  /**
+   * The access token for other API clients (the coach client): refreshed when about to expire (or
+   * `forceRefresh`, after a 401), through the same single-flight refresh as the engine. Null when
+   * there is no session or it was refused; rejects with SyncNetworkError when offline.
+   */
+  async getAccessToken(forceRefresh = false): Promise<string | null> {
+    const session = await this.tokens.load();
+    if (!session) return null;
+    try {
+      const fresh =
+        forceRefresh || Date.parse(session.accessExpiresAt) - this.clock.nowMs() < REFRESH_MARGIN_MS
+          ? await this.refreshSession(session)
+          : session;
+      return fresh.accessToken;
+    } catch (error) {
+      if (error instanceof SyncAuthError) return null;
+      throw error;
+    }
   }
 
   /** One refresh at a time; the rotated refresh token is saved before anything else uses it. */

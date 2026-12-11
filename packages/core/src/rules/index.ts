@@ -429,6 +429,9 @@ export function applySettingsPatch(current: Settings, patch: SettingsPatch): Set
 }
 
 export function assertSettingsPatch(patch: SettingsPatch): void {
+  if (patch.coachMode !== undefined && typeof patch.coachMode !== 'boolean') {
+    throw new ValidationError('coachMode must be a boolean');
+  }
   if (patch.accessoriesEnabled !== undefined && typeof patch.accessoriesEnabled !== 'boolean') {
     throw new ValidationError('accessoriesEnabled must be a boolean');
   }

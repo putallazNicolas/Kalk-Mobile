@@ -542,6 +542,11 @@ export interface Settings {
    * export carries it, but an import keeps the device's own value.
    */
   hintsSeen: SwipeHintsSeen;
+  /**
+   * v10+ (S12 «Soy profe»): shows the «Alumnos» tab and «Asignar a alumnos». Off by default; synced
+   * like the other settings (key "coachMode") and exported.
+   */
+  coachMode: boolean;
 }
 
 /** What SettingsRepo.update takes: like Settings, but `hintsSeen` may carry only some keys. */
@@ -554,5 +559,6 @@ export const DEFAULT_SETTINGS: Settings = {
   restTimerEnabled: true,
   restNotifications: 'unasked',
   accessoriesEnabled: false,
+  coachMode: false,
   hintsSeen: { swipeSet: false, swipeWorkout: false, swipeTease: false },
 };

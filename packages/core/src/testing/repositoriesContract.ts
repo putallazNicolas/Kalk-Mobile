@@ -1804,6 +1804,17 @@ export function describeRepositoriesContract(name: string, factory: Repositories
         expect((await r.settings.get()).hintsSeen.swipeSet).toBe(true);
       });
 
+      it('coachMode defaults to false, persists and validates', async () => {
+        const r = await make();
+        expect((await r.settings.get()).coachMode).toBe(false);
+        expect((await r.settings.update({ coachMode: true })).coachMode).toBe(true);
+        expect((await r.settings.update({ unit: 'lb' })).coachMode).toBe(true);
+        await expect(
+          r.settings.update({ coachMode: 'yes' as unknown as boolean }),
+        ).rejects.toBeInstanceOf(ValidationError);
+        expect((await r.settings.get()).coachMode).toBe(true);
+      });
+
       it('returned settings are copies', async () => {
         const r = await make();
         const s = await r.settings.get();
