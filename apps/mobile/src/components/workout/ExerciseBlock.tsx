@@ -59,6 +59,8 @@ interface ExerciseBlockProps {
   position: number;
   count: number;
   mode: ExerciseMode;
+  /** «Lucía: 3 × 5 · 100 kg»: what the coach planned, instead of the plan pill (S12 P7). */
+  coachLine?: string;
   previous: PreviousPerformance | null | undefined;
   unit: WeightUnit;
   inputs: Record<string, SetInput>;
@@ -126,6 +128,7 @@ export function ExerciseBlock({
   position,
   count,
   mode,
+  coachLine,
   previous,
   unit,
   inputs,
@@ -287,12 +290,19 @@ export function ExerciseBlock({
             <Text variant="displayM" numberOfLines={2}>
               {name}
             </Text>
+            {coachLine ? (
+              <Text variant="caption" color="textBody" testID="plan-text">
+                {coachLine}
+              </Text>
+            ) : null}
           </Pressable>
-          <View style={styles.pill}>
-            <Text variant="displayS" testID="plan-text">
-              {planned}
-            </Text>
-          </View>
+          {coachLine ? null : (
+            <View style={styles.pill}>
+              <Text variant="displayS" testID="plan-text">
+                {planned}
+              </Text>
+            </View>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Menú de ${name}`}

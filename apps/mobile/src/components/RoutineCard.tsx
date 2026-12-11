@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { colors, hit, radii, space, stroke } from '../theme';
 
 import { Icon } from './icons';
+import { CoachBadge } from './coach/CoachBadge';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -11,6 +12,8 @@ interface RoutineCardProps {
   name: string;
   dayCount: number;
   isActive: boolean;
+  /** A program a coach assigned (S12 CoachBadge): «DE LUCÍA FERNÁNDEZ» with a lock. */
+  coachName?: string;
   /** Second line: day names (active) or "Último uso: …". */
   subtitle: string;
   menuOpen: boolean;
@@ -28,6 +31,7 @@ export function RoutineCard({
   name,
   dayCount,
   isActive,
+  coachName,
   subtitle,
   menuOpen,
   onPress,
@@ -38,12 +42,13 @@ export function RoutineCard({
     <View>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${dayCount} ${dayCount === 1 ? 'día' : 'días'}${isActive ? ', activa' : ''}`}
+        accessibilityLabel={`${name}, ${dayCount} ${dayCount === 1 ? 'día' : 'días'}${isActive ? ', activa' : ''}${coachName ? `, de ${coachName}` : ''}`}
         onPress={onPress}
         scaleTo={0.985}
         style={[styles.card, isActive && styles.cardActive]}
       >
         <View style={[styles.info, isActive && styles.infoActive]}>
+          {coachName ? <CoachBadge name={coachName} /> : null}
           {isActive ? (
             <View style={styles.activeRow}>
               <View style={styles.dot} />

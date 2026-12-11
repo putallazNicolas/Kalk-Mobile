@@ -1,9 +1,11 @@
+import { duplicateAsMine } from '@gym/core';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import {
+  ActionSheet,
   DashedAddButton,
   EditableTitle,
   EmptyState,
@@ -16,9 +18,11 @@ import {
   Text,
   confirm,
 } from '../../components';
+import { CoachBadge } from '../../components/coach/CoachBadge';
 import { useRepositories } from '../../data/DataProvider';
 import { useFocusAsync } from '../../data/useFocusAsync';
 import { attempt } from '../../lib/errors';
+import { firstNameOf } from '../../lib/coach/names';
 import { moveId } from '../../lib/reorder';
 import { dayMeta } from '../../lib/routineFormat';
 import { colors, hit, motion, radii, space, stroke } from '../../theme';
@@ -33,6 +37,7 @@ export default function RoutineScreen() {
     [routineId],
   );
   const [saved, setSaved] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (loading && data === undefined)
     return (
@@ -57,6 +62,8 @@ export default function RoutineScreen() {
   const dayIds = routine.days.map((d) => d.id);
   /** A program the profe assigned: it trains, activates and archives, but is not edited (V3). */
   const locked = routine.readOnly === true;
+  const coachName = routine.authorName ?? 'tu profe';
+  const coachFirst = firstNameOf(coachName);
 
   /** Runs a mutation; on success marks "Guardado" and reloads (the reload is not awaited: the title keeps its draft until the new name arrives). */
   async function persist(run: () => Promise<unknown>) {
@@ -110,7 +117,20 @@ export default function RoutineScreen() {
       {/* Native header (design/L5 option A): only the chevron; the save status goes on the right. */}
       {/* No headerRight until something was saved: an empty item is an empty glass bubble on iOS 26. */}
       <Stack.Screen
-        options={{ headerRight: saved > 0 ? () => <SavedIndicator stamp={saved} /> : undefined }}
+        options={{
+          headerRight: locked
+            ? () => (
+                <IconButton
+                  glyph="⋯"
+                  label="Opciones del programa"
+                  bare
+                  onPress={() => setMenuOpen(true)}
+                />
+              )
+            : saved > 0
+              ? () => <SavedIndicator stamp={saved} />
+              : undefined,
+        }}
       />
       <ScrollView
         automaticallyAdjustKeyboardInsets
@@ -120,9 +140,15 @@ export default function RoutineScreen() {
         showsVerticalScrollIndicator={false}
       >
         {locked ? (
-          <Text variant="displayM" numberOfLines={2}>
-            {routine.name}
-          </Text>
+          <View style={styles.lockedHead}>
+            <CoachBadge name={coachName} />
+            <Text variant="displayM" numberOfLines={2}>
+              {routine.name}
+            </Text>
+            <Text variant="bodyS" color="textSecondary">
+              {`Este programa lo arma ${coachFirst} y no se edita. Mientras entrenás podés cambiar pesos, reps, series y sumar ejercicios: queda en tu entreno y ${coachFirst} lo ve.`}
+            </Text>
+          </View>
         ) : (
           <EditableTitle
             label="Nombre de la rutina"
@@ -227,6 +253,37 @@ export default function RoutineScreen() {
 
         {locked ? null : <DashedAddButton title="Agregar día" onPress={addDay} />}
       </ScrollView>
+      {locked ? (
+        <ActionSheet
+          visible={menuOpen}
+          label={`${routine.name} · De ${coachFirst}`}
+          onClose={() => setMenuOpen(false)}
+          items={[
+            {
+              label: 'Editar programa',
+              icon: 'pencil',
+              disabled: true,
+              detail: `Solo ${coachFirst}`,
+              onPress: () => {},
+            },
+            {
+              label: 'Duplicar como rutina mía',
+              icon: 'copy',
+              onPress: async () => {
+                const copy = await attempt(() => duplicateAsMine(repos, routine.id));
+                if (copy)
+                  router.replace({
+                    pathname: '/rutina/[routineId]',
+                    params: { routineId: copy.id },
+                  });
+              },
+            },
+            routine.isActive
+              ? { label: 'Activa', icon: 'radio', disabled: true, onPress: () => {} }
+              : { label: 'Usar esta en Hoy', icon: 'radio', onPress: () => toggleActive(true) },
+          ]}
+        />
+      ) : null}
     </Shell>
   );
 }
@@ -239,6 +296,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   /** The title is the first thing, 8 pt below the bar (S5 box "22:30", navigation point 3). */
   content: { gap: space.lg + 2, paddingTop: space.sm, paddingBottom: space.xxxl },
+  lockedHead: { gap: space.sm },
   activeCard: {
     minHeight: 68,
     flexDirection: 'row',

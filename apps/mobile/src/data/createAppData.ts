@@ -8,6 +8,7 @@ import {
 import { transportFetch } from '../lib/account/authClient';
 import { API_URL } from '../lib/account/config';
 import { tokenStore } from '../lib/account/tokenStore';
+import { seedPreviewCoachData } from '../lib/coach/preview';
 import { createExpoNetwork } from '../lib/sync/network';
 import { openExpoSqliteDriver } from './expoSqliteDriver';
 import { createQueue, serializeMethods, serializeRepositories } from './serializeRepositories';
@@ -25,6 +26,7 @@ export interface AppData {
 export async function createAppData(): Promise<AppData> {
   const driver = await openExpoSqliteDriver();
   const repos = await createSqliteRepositories(driver);
+  await seedPreviewCoachData(repos);
   // One queue for both: the sync store writes in transactions on the same connection (and flips
   // the flag that keeps remote rows out of the outbox), so it must not interleave with a repo write.
   const enqueue = createQueue();

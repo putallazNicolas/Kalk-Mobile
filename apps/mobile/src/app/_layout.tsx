@@ -188,6 +188,14 @@ function App({ data }: { data: AppData }) {
               name="rutina/grupo/[groupId]"
               options={{ title: 'Grupo', ...sheetOptions }}
             />
+            <Stack.Screen
+              name="asignar/[routineId]"
+              options={{ title: 'Asignar a alumnos', ...sheetOptions }}
+            />
+            <Stack.Screen
+              name="asignar/revisar"
+              options={{ title: 'Revisar asignación', ...sheetOptions }}
+            />
             <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
             <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
             <Stack.Screen

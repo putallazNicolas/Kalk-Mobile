@@ -29,6 +29,7 @@ export type SyncEngineLike = Pick<
   | 'markWelcomeSeen'
   | 'acknowledgeMerged'
   | 'downloadWorkout'
+  | 'getAccessToken'
 >;
 
 interface SyncContextValue {
@@ -65,6 +66,7 @@ export const idleSyncEngine: SyncEngineLike = {
   markWelcomeSeen: async () => undefined,
   acknowledgeMerged: async () => undefined,
   downloadWorkout: async () => 'alreadyLocal',
+  getAccessToken: async () => null,
 };
 
 const SyncContext = createContext<SyncContextValue>({
