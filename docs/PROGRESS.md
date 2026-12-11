@@ -1,5 +1,30 @@
 # Progreso
 
+## Sitio: página `/i/<código>` de las invitaciones (`feat/site-invite-page`, 2026-12-11)
+
+**Qué quedó hecho**
+
+- `kalk.com.ar/i/KLK4829` (también `klk-4829` o `4829`): el código grande como `KLK-4829`, botón «Copiar» (script en línea
+  con hash en la CSP, sin `unsafe-inline` para scripts) y "Abrí Kalk → Mis profes → Escribir código". Mismo estilo que la home.
+- Pregunta `GET /invites/:code/status` a `kalk-api-production` y `kalk-api-test` por service bindings; válida si alguna dice
+  que sí. Vencido, cancelado, usado, inexistente o mal escrito: "Este código venció o no existe. Pedile a tu profe uno
+  nuevo." (sin código ni datos del profe). Si una API responde 429, 500 o no responde en 3 s: "No pudimos comprobar el
+  código", que igual muestra el código para escribirlo.
+- `noindex` (meta y `X-Robots-Tag`), `Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+- Capturas (valid, invalid, unknown; 393×852 y 1440×900) en `docs/verificacion/site-invitacion/`.
+
+**Lo que tiene que hacer el dueño (nada se desplegó ni se tocó en el panel)**
+
+1. Desplegar `kalk-api-production` y `kalk-api-test` **antes** de `kalk-site`: los service bindings a un Worker que no existe
+   hacen fallar el deploy del sitio.
+2. Después de desplegar, comprobar que el límite por IP de la API ve la IP del visitante: el sitio reenvía `CF-Connecting-IP`
+   en el pedido del binding, pero eso no se pudo probar en local. Si la API ve la IP del sitio, todos los visitantes
+   comparten los 30 pedidos por 15 minutos: avisame y la API pasa a leer un encabezado propio (`X-Kalk-Client-IP`).
+3. El límite propio del sitio (`INVITE_LIMITER`, 30 por minuto por IP, `namespace_id` `1001`) lo crea el deploy; no hace falta
+   nada en el panel. Si el `namespace_id` choca con otro Worker de la cuenta, cambialo en `apps/site/wrangler.jsonc`.
+
+Consumo: 0 subagentes.
+
 ## Sitio: home "próximamente" en `kalk.com.ar` (`feat/site-proximamente`, 2026-12-11)
 
 **Qué quedó hecho**

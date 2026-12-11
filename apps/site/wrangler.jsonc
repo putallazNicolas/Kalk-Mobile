@@ -10,6 +10,20 @@
   "observability": { "enabled": true },
   // Files in ./public (og image, favicons) are served before the Worker runs; the Worker handles the rest.
   "assets": { "directory": "./public", "binding": "ASSETS" },
+  // The invite page (/i/<code>) asks both APIs whether a code is still valid: the app on Expo Go talks to
+  // the test one, the store app to production. A code is valid if either says so.
+  "services": [
+    { "binding": "API_PRODUCTION", "service": "kalk-api-production" },
+    { "binding": "API_TEST", "service": "kalk-api-test" },
+  ],
+  // The site's own per-IP limit for /i/<code> (on top of the API's, which counts the forwarded IP).
+  "ratelimits": [
+    {
+      "name": "INVITE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "vars": {
     // Contact address shown in the privacy policy.
     "CONTACT_EMAIL": "privacidad@kalk.com.ar",
