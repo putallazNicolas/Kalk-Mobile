@@ -7,7 +7,7 @@ import {
 } from '@gym/core';
 import { Hono } from 'hono';
 import { readJson, requireAuth, type AppEnv, type Deps } from '../auth';
-import { releaseStatements } from './release';
+import { releasePrograms } from './release';
 
 /** The name a person shows: their display name, else the email's local part. */
 export const NAME_SQL = (alias: string) =>
@@ -17,6 +17,7 @@ interface LinkRow {
   id: string;
   status: 'active' | 'ended';
   created_at: string;
+  consent_at: string;
   ended_at: string | null;
   other_id: string;
   other_name: string;
@@ -28,6 +29,7 @@ export function toCoachLink(r: LinkRow): CoachLink {
     id: r.id,
     status: r.status,
     createdAt: r.created_at,
+    consentAt: r.consent_at,
     ...(r.ended_at === null ? {} : { endedAt: r.ended_at }),
     other: { userId: r.other_id, displayName: r.other_name, email: r.other_email },
   };
@@ -36,7 +38,7 @@ export function toCoachLink(r: LinkRow): CoachLink {
 /** One link of `coach_links` as the person on `side` sees it (the other one is `other`). */
 export function linkSelect(side: 'coach' | 'student'): string {
   const other = side === 'coach' ? 'student_id' : 'coach_id';
-  return `SELECT l.id, l.status, l.created_at, l.ended_at, u.id AS other_id,
+  return `SELECT l.id, l.status, l.created_at, l.consent_at, l.ended_at, u.id AS other_id,
             ${NAME_SQL('u')} AS other_name, u.email AS other_email
           FROM coach_links l JOIN users u ON u.id = l.${other}`;
 }
@@ -100,15 +102,13 @@ export function linkRoutes(deps: Deps): Hono<AppEnv> {
       .first<{ coach_id: string; student_id: string }>();
     if (!link) return notFound();
     const nowMs = clock();
-    await db.batch([
-      db
-        .prepare(
-          `UPDATE coach_links SET status = 'ended', ended_at = ?, ended_by = ?
-           WHERE id = ? AND status = 'active'`,
-        )
-        .bind(new Date(nowMs).toISOString(), me, c.req.param('id')),
-      ...(await releaseStatements(db, link.coach_id, link.student_id, nowMs)),
-    ]);
+    const end = db
+      .prepare(
+        `UPDATE coach_links SET status = 'ended', ended_at = ?, ended_by = ?
+         WHERE id = ? AND status = 'active'`,
+      )
+      .bind(new Date(nowMs).toISOString(), me, c.req.param('id'));
+    await releasePrograms(db, link.coach_id, link.student_id, nowMs, [end]);
     return c.body(null, 204);
   });
 

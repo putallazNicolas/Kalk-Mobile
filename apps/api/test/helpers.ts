@@ -9,7 +9,7 @@ beforeEach(async () => {
   await env.DB.batch(
     [
       'program_assignments',
-      'invite_responses',
+
       'coach_links',
       'coach_invites',
       'sync_rows',

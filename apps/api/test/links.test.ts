@@ -14,10 +14,10 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { generateInviteCode } from '../src/coach/invites';
 import { canCoach } from '../src/coach/permissions';
-import { releasePrograms } from '../src/coach/release';
+import { releasePrograms, releaseStatements } from '../src/coach/release';
 import { makeHarness, START, type Harness } from './helpers';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** One logged-in account talking to the API. */
 function account(h: Harness, session: AuthSession) {
@@ -35,10 +35,7 @@ function account(h: Harness, session: AuthSession) {
     id: session.user.id,
     call,
     deleteAccount: () => call('DELETE', '/account'),
-    async invite(body?: {
-      maxUses?: number;
-      expiresInDays?: number;
-    }): Promise<CreateInviteResponse> {
+    async invite(body?: { label?: string }): Promise<CreateInviteResponse> {
       const res = await call('POST', '/coach/invites', body ?? {});
       expect(res.status).toBe(201);
       return (await res.json()) as CreateInviteResponse;
@@ -49,8 +46,8 @@ function account(h: Harness, session: AuthSession) {
     async links(): Promise<LinksResponse> {
       return (await (await call('GET', '/links')).json()) as LinksResponse;
     },
-    async accept(code: string, ip?: string): Promise<Response> {
-      return call('POST', `/invites/${code}/accept`, undefined, ip);
+    async accept(code: string, consent = false): Promise<Response> {
+      return call('POST', `/invites/${code}/accept`, consent ? { consent: true } : undefined);
     },
     async pull(since = 0): Promise<SyncPullResponse> {
       return (await (await call('GET', `/sync/pull?since=${since}`)).json()) as SyncPullResponse;
@@ -68,9 +65,15 @@ async function people(h: Harness, ...names: string[]): Promise<Account[]> {
 /** Coach `coach` invites and `student` accepts: returns the link id. */
 async function link(coach: Account, student: Account): Promise<string> {
   const invite = await coach.invite();
-  const res = await student.accept(invite.code);
+  const res = await student.accept(invite.code, true);
   expect(res.status).toBe(200);
   return ((await res.json()) as AcceptInviteResponse).link.id;
+}
+
+async function publicStatus(h: Harness, code: string): Promise<unknown> {
+  const res = await h.request(`/invites/${encodeURIComponent(code)}/status`);
+  expect(res.status).toBe(200);
+  return res.json();
 }
 
 async function count(sql: string, ...binds: unknown[]): Promise<number> {
@@ -147,51 +150,43 @@ describe('profile', () => {
 });
 
 describe('invites', () => {
-  it('generates codes over the alphabet only', () => {
+  it('generates 4-character codes over the alphabet only', () => {
     for (let i = 0; i < 200; i++) {
       const code = generateInviteCode();
-      expect(code).toHaveLength(8);
+      expect(code).toHaveLength(4);
       for (const ch of code) expect(INVITE_CODE_ALPHABET).toContain(ch);
     }
   });
 
-  it('creates with defaults, lists without the code, stores only a hash', async () => {
+  it('creates a single-use 24 h invite with a plain code, a link and a label', async () => {
     const h = makeHarness();
     const [ana] = await people(h, 'ana');
-    const invite = await ana!.invite();
-    expect(invite).toMatchObject({ maxUses: 1, uses: 0, accepted: 0, rejected: 0 });
-    expect(invite.code).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
-    expect(invite.url).toBe(`https://kalk.com.ar/i/${invite.code.replace('-', '')}`);
-    expect(Date.parse(invite.expiresAt)).toBe(START + 7 * DAY_MS);
+    const invite = await ana!.invite({ label: '  Juan Pérez ' });
+    expect(invite).toMatchObject({ label: 'Juan Pérez', status: 'pending' });
+    expect(invite.code).toMatch(/^KLK-[2-9A-HJ-NP-Z]{4}$/);
+    expect(invite.url).toBe(`https://kalk.com.ar/i/KLK${invite.code.slice(4)}`);
+    expect(Date.parse(invite.expiresAt)).toBe(START + 24 * HOUR_MS);
+    expect(invite.createdAt).toBe(new Date(START).toISOString());
+    expect(invite.respondedAt).toBeUndefined();
 
     const list = await ana!.invites();
-    expect(list).toHaveLength(1);
-    expect(JSON.stringify(list)).not.toContain(invite.code.replace('-', ''));
+    expect(list).toEqual([invite]);
     const row = await env.DB.prepare('SELECT * FROM coach_invites').first<
       Record<string, unknown>
     >();
-    expect(JSON.stringify(row)).not.toContain(invite.code.replace('-', ''));
-    expect(String(row?.code_hash)).toMatch(/^[0-9a-f]{64}$/);
-    expect(row?.org_id).toBeNull();
+    expect(row).toMatchObject({ code: invite.code.slice(4), status: 'pending', org_id: null });
   });
 
-  it('honours maxUses and expiresInDays and validates them', async () => {
+  it('works without a label and validates it', async () => {
     const h = makeHarness();
     const [ana] = await people(h, 'ana');
-    const invite = await ana!.invite({ maxUses: 50, expiresInDays: 30 });
-    expect(invite.maxUses).toBe(50);
-    expect(Date.parse(invite.expiresAt)).toBe(START + 30 * DAY_MS);
-    const bad = [
-      { maxUses: 0 },
-      { maxUses: 51 },
-      { maxUses: 1.5 },
-      { maxUses: '2' },
-      { expiresInDays: 0 },
-      { expiresInDays: 31 },
-    ];
-    for (const body of bad)
+    const bare = await ana!.invite();
+    expect(bare.label).toBeUndefined();
+    expect((await ana!.invite({ label: '   ' })).label).toBeUndefined();
+    expect((await ana!.invite({ label: 'x'.repeat(40) })).label).toHaveLength(40);
+    for (const body of [{ label: 'x'.repeat(41) }, { label: 7 }, []]) {
       expect((await ana!.call('POST', '/coach/invites', body)).status).toBe(400);
-    expect((await ana!.call('POST', '/coach/invites', [])).status).toBe(400);
+    }
     const empty = await h.request('/coach/invites', {
       method: 'POST',
       headers: { Authorization: `Bearer ${(await h.login('x@example.com')).accessToken}` },
@@ -199,15 +194,88 @@ describe('invites', () => {
     expect(empty.status).toBe(201);
   });
 
-  it('revokes (idempotently) and lists the revocation', async () => {
+  it('never gives two live invites the same code, retrying on a collision', async () => {
+    const h = makeHarness();
+    const [ana] = await people(h, 'ana');
+    // Nearly every code is taken: fill the table with pending invites, then create more.
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) seen.add((await ana!.invite()).code);
+    expect(seen.size).toBe(60);
+    // A pending invite owns its code even if expired; the unique index refuses a duplicate.
+    const taken = [...seen][0]!.slice(4);
+    await expect(
+      env.DB.prepare(
+        `INSERT INTO coach_invites (id, coach_id, code, status, expires_at, created_at)
+         VALUES ('dup', ?, ?, 'pending', 'x', 'x')`,
+      )
+        .bind(ana!.id, taken)
+        .run(),
+    ).rejects.toThrow();
+    // Once answered or cancelled, the code is free again.
+    await env.DB.prepare("UPDATE coach_invites SET status = 'revoked' WHERE code = ?")
+      .bind(taken)
+      .run();
+    await env.DB.prepare(
+      `INSERT INTO coach_invites (id, coach_id, code, status, expires_at, created_at)
+       VALUES ('dup', ?, ?, 'pending', 'x', 'x')`,
+    )
+      .bind(ana!.id, taken)
+      .run();
+  });
+
+  it('cancels a pending invite and shows it as revoked', async () => {
     const h = makeHarness();
     const [ana, bea] = await people(h, 'ana', 'bea');
     const invite = await ana!.invite();
     expect((await ana!.call('DELETE', `/coach/invites/${invite.id}`)).status).toBe(204);
-    expect((await ana!.call('DELETE', `/coach/invites/${invite.id}`)).status).toBe(204);
-    expect((await ana!.invites())[0]?.revokedAt).toBeDefined();
-    expect((await bea!.accept(invite.code)).status).toBe(404);
+    expect((await ana!.invites())[0]?.status).toBe('revoked');
+    expect((await bea!.accept(invite.code, true)).status).toBe(404);
+    // Only pending ones can be cancelled.
+    expect((await ana!.call('DELETE', `/coach/invites/${invite.id}`)).status).toBe(404);
     expect((await ana!.call('DELETE', '/coach/invites/nope')).status).toBe(404);
+  });
+
+  it('shows expired after 24 h, and the code stops working', async () => {
+    const h = makeHarness();
+    const [ana] = await people(h, 'ana');
+    const invite = await ana!.invite();
+    h.clock.now += 24 * HOUR_MS - 1;
+    const early = account(h, await h.login('early@example.com'));
+    expect((await early.call('GET', `/invites/${invite.code}`)).status).toBe(200);
+    h.clock.now += 1;
+    expect((await early.call('GET', `/invites/${invite.code}`)).status).toBe(404);
+    const coach = account(h, await h.login('ana@example.com', 'dev-2'));
+    const [listed] = await coach.invites();
+    expect(listed).toMatchObject({ id: invite.id, status: 'expired' });
+    expect(await publicStatus(h, invite.code)).toEqual({ valid: false });
+  });
+
+  it('renews: a new code for the same label, the old one revoked; only own and not answered', async () => {
+    const h = makeHarness();
+    const [ana, bea] = await people(h, 'ana', 'bea');
+    const first = await ana!.invite({ label: 'Juan' });
+    const res = await ana!.call('POST', `/coach/invites/${first.id}/renew`);
+    expect(res.status).toBe(201);
+    const renewed = (await res.json()) as CreateInviteResponse;
+    expect(renewed).toMatchObject({ label: 'Juan', status: 'pending' });
+    expect(renewed.id).not.toBe(first.id);
+    expect(renewed.code).not.toBe(first.code);
+    const list = await ana!.invites();
+    expect(list.find((i) => i.id === first.id)?.status).toBe('revoked');
+    expect((await bea!.accept(first.code, true)).status).toBe(404);
+
+    // Expired ones and cancelled ones renew; accepted and others' do not.
+    h.clock.now += 25 * HOUR_MS;
+    const coach = account(h, await h.login('ana@example.com', 'dev-2'));
+    expect((await coach.call('POST', `/coach/invites/${renewed.id}/renew`)).status).toBe(201);
+    expect((await coach.call('POST', `/coach/invites/${first.id}/renew`)).status).toBe(201);
+    const fresh = await coach.invite();
+    const student = account(h, await h.login('dani@example.com'));
+    expect((await student.accept(fresh.code, true)).status).toBe(200);
+    expect((await coach.call('POST', `/coach/invites/${fresh.id}/renew`)).status).toBe(404);
+    const stranger = account(h, await h.login('cris@example.com', 'dev-2'));
+    expect((await stranger.call('POST', `/coach/invites/${fresh.id}/renew`)).status).toBe(404);
+    expect((await coach.call('POST', '/coach/invites/nope/renew')).status).toBe(404);
   });
 
   it("keeps each coach's invites private", async () => {
@@ -217,55 +285,95 @@ describe('invites', () => {
     await bea!.invite();
     expect((await ana!.invites()).map((i) => i.id)).toEqual([mine.id]);
     expect((await bea!.call('DELETE', `/coach/invites/${mine.id}`)).status).toBe(404);
-    expect((await ana!.invites())[0]?.revokedAt).toBeUndefined();
-    expect((await cris!.accept(mine.code)).status).toBe(200);
+    expect((await ana!.invites())[0]?.status).toBe('pending');
+    expect((await cris!.accept(mine.code, true)).status).toBe(200);
   });
 
-  it('previews with the coach name and accepts with or without dash and in lower case', async () => {
+  it('previews with the coach name and accepts KLK4829, klk-4829 and 4829 alike', async () => {
     const h = makeHarness();
-    const [ana, bea, cris] = await people(h, 'ana', 'bea', 'cris');
+    const [ana, bea, cris, dani] = await people(h, 'ana', 'bea', 'cris', 'dani');
     await ana!.call('PUT', '/me/profile', { displayName: 'Lucía' });
-    const invite = await ana!.invite({ maxUses: 2 });
+    const forms = (code: string) => {
+      const four = code.slice(4);
+      return [`KLK${four}`, `klk-${four.toLowerCase()}`, four];
+    };
+    const invite = await ana!.invite();
     const preview = await bea!.call('GET', `/invites/${invite.code.toLowerCase()}`);
     expect(preview.status).toBe(200);
     expect(await preview.json()).toEqual({
       coach: { displayName: 'Lucía' },
       expiresAt: invite.expiresAt,
     } satisfies InvitePreview);
-    // A preview spends nothing.
-    expect((await ana!.invites())[0]?.uses).toBe(0);
+    expect((await ana!.invites())[0]?.status).toBe('pending');
 
-    const accepted = await bea!.accept(invite.code.toLowerCase());
+    const [a, b, c] = forms(invite.code);
+    expect((await bea!.call('GET', `/invites/${b}`)).status).toBe(200);
+    expect((await bea!.call('GET', `/invites/${c}`)).status).toBe(200);
+    const accepted = await bea!.accept(a!, true);
     expect(accepted.status).toBe(200);
     const body = (await accepted.json()) as AcceptInviteResponse;
     expect(body.link).toMatchObject({
       status: 'active',
+      consentAt: new Date(START).toISOString(),
       other: { userId: ana!.id, displayName: 'Lucía' },
     });
-    expect((await cris!.accept(invite.code.replace('-', ''))).status).toBe(200);
-    expect((await ana!.invites())[0]).toMatchObject({ uses: 2, accepted: 2 });
-    expect((await ana!.links()).asCoach).toHaveLength(2);
+    expect((await ana!.invites())[0]).toMatchObject({
+      status: 'accepted',
+      respondedAt: new Date(START).toISOString(),
+    });
+    // The other spellings work for other invites too.
+    for (const [i, student] of [cris!, dani!].entries()) {
+      const next = await ana!.invite();
+      const spelling = forms(next.code)[i + 1]!;
+      expect((await student.accept(spelling, true)).status).toBe(200);
+    }
+    expect((await ana!.links()).asCoach).toHaveLength(3);
   });
 
-  it('answers 404 not_found alike for malformed, unknown, expired, revoked and used-up codes', async () => {
+  it('requires consent: true to accept', async () => {
     const h = makeHarness();
     const [ana, bea] = await people(h, 'ana', 'bea');
+    const invite = await ana!.invite();
+    for (const body of [undefined, {}, { consent: false }, { consent: 'yes' }, []]) {
+      const res = await bea!.call('POST', `/invites/${invite.code}/accept`, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_request' });
+    }
+    expect((await ana!.invites())[0]?.status).toBe('pending');
+    expect((await ana!.links()).asCoach).toEqual([]);
+    expect((await bea!.accept(invite.code, true)).status).toBe(200);
+    const stored = await env.DB.prepare('SELECT consent_at FROM coach_links').first<{
+      consent_at: string;
+    }>();
+    expect(stored?.consent_at).toBe(new Date(START).toISOString());
+  });
+
+  it('answers 404 not_found alike for malformed, unknown, expired, cancelled, used and rejected codes', async () => {
+    const h = makeHarness();
+    const [ana, bea, fran] = await people(h, 'ana', 'bea', 'fran');
     const used = await ana!.invite();
-    await bea!.accept(used.code);
-    const revoked = await ana!.invite();
-    await ana!.call('DELETE', `/coach/invites/${revoked.id}`);
-    const expiring = await ana!.invite({ expiresInDays: 1 });
-    const live = await ana!.invite({ expiresInDays: 3 });
-    h.clock.now += 2 * DAY_MS;
+    await bea!.accept(used.code, true);
+    const rejected = await ana!.invite();
+    await fran!.call('POST', `/invites/${rejected.code}/reject`);
+    const cancelled = await ana!.invite();
+    await ana!.call('DELETE', `/coach/invites/${cancelled.id}`);
+    const expiring = await ana!.invite();
+    h.clock.now += 25 * HOUR_MS;
+    const live = await (async () => {
+      const coach = account(h, await h.login('ana@example.com', 'dev-2'));
+      return coach.invite();
+    })();
     const [cris2, dani2, eli2] = await people(h, 'cris2', 'dani2', 'eli2');
 
     const codes = [
       'nope',
-      '0000-0000',
-      'ABCD-EFG',
+      'KLK-000',
+      'KLK',
       'ZZZZZZZZ',
+      'ABCDE',
       used.code,
-      revoked.code,
+      rejected.code,
+      cancelled.code,
       expiring.code,
     ];
     // Each account stays under its own rate limit: one verb per account.
@@ -276,79 +384,87 @@ describe('invites', () => {
     ] as const;
     for (const [who, method, suffix] of verbs) {
       for (const code of codes) {
-        const res = await who.call(method, `/invites/${encodeURIComponent(code)}${suffix}`);
+        const res = await who.call(
+          method,
+          `/invites/${encodeURIComponent(code)}${suffix}`,
+          suffix === '/accept' ? { consent: true } : undefined,
+        );
         expect(res.status, `${method} ${code}${suffix}`).toBe(404);
         expect(await res.json()).toEqual({ error: 'not_found' });
       }
     }
     const gus = account(h, await h.login('gus@example.com'));
-    expect((await gus.accept(live.code)).status).toBe(200);
+    expect((await gus.accept(live.code, true)).status).toBe(200);
   });
 
-  it('needs a login', async () => {
+  it('needs a login (except the public status)', async () => {
     const h = makeHarness();
-    expect((await h.request('/invites/ABCD2345')).status).toBe(401);
+    expect((await h.request('/invites/KLK2345')).status).toBe(401);
+    expect((await h.request('/invites/KLK2345/accept', { method: 'POST' })).status).toBe(401);
     expect((await h.request('/coach/invites')).status).toBe(401);
+    expect((await h.request('/coach/invites/x/renew', { method: 'POST' })).status).toBe(401);
     expect((await h.request('/links')).status).toBe(401);
+    expect((await h.request('/invites/KLK2345/status')).status).toBe(200);
   });
 
-  it('records a rejection once, spends no use, and lets the student accept later', async () => {
+  it('closes the invite on reject: one person, one answer', async () => {
     const h = makeHarness();
-    const [ana, bea] = await people(h, 'ana', 'bea');
-    const invite = await ana!.invite({ maxUses: 2 });
+    const [ana, bea, cris] = await people(h, 'ana', 'bea', 'cris');
+    const invite = await ana!.invite();
     expect((await bea!.call('POST', `/invites/${invite.code}/reject`)).status).toBe(204);
-    expect((await bea!.call('POST', `/invites/${invite.code}/reject`)).status).toBe(204);
-    expect((await ana!.invites())[0]).toMatchObject({ uses: 0, accepted: 0, rejected: 1 });
-    expect((await bea!.accept(invite.code)).status).toBe(200);
-    // A later reject never overwrites the acceptance.
-    expect((await bea!.call('POST', `/invites/${invite.code}/reject`)).status).toBe(204);
-    expect((await ana!.invites())[0]).toMatchObject({ uses: 1, accepted: 1, rejected: 0 });
+    expect((await ana!.invites())[0]).toMatchObject({ status: 'rejected' });
+    expect((await ana!.invites())[0]?.respondedAt).toBeDefined();
+    expect((await cris!.accept(invite.code, true)).status).toBe(404);
+    expect((await ana!.links()).asCoach).toEqual([]);
   });
 
   it('refuses to accept or reject your own invite', async () => {
     const h = makeHarness();
     const [ana] = await people(h, 'ana');
     const invite = await ana!.invite();
-    expect((await ana!.accept(invite.code)).status).toBe(400);
+    expect((await ana!.accept(invite.code, true)).status).toBe(400);
     expect((await ana!.call('POST', `/invites/${invite.code}/reject`)).status).toBe(400);
-    expect((await ana!.invites())[0]?.uses).toBe(0);
+    expect((await ana!.invites())[0]?.status).toBe('pending');
     expect((await ana!.links()).asCoach).toEqual([]);
   });
 
-  it('accepting again with an active link returns it and spends no use', async () => {
+  it('accepting with an active link returns it and marks the invite accepted', async () => {
     const h = makeHarness();
     const [ana, bea] = await people(h, 'ana', 'bea');
-    const invite = await ana!.invite({ maxUses: 3 });
-    const first = (await (await bea!.accept(invite.code)).json()) as AcceptInviteResponse;
-    const again = await bea!.accept(invite.code);
-    expect(again.status).toBe(200);
-    expect(((await again.json()) as AcceptInviteResponse).link.id).toBe(first.link.id);
-    // Another invite of the same coach, same student: the same link.
+    const first = await ana!.invite();
+    const firstLink = (await (await bea!.accept(first.code, true)).json()) as AcceptInviteResponse;
     const other = await ana!.invite();
-    const third = (await (await bea!.accept(other.code)).json()) as AcceptInviteResponse;
-    expect(third.link.id).toBe(first.link.id);
-    expect((await ana!.invites()).map((i) => i.uses).sort()).toEqual([0, 1]);
+    const again = await bea!.accept(other.code, true);
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as AcceptInviteResponse).link.id).toBe(firstLink.link.id);
+    expect((await ana!.invites()).map((i) => i.status)).toEqual(['accepted', 'accepted']);
     expect(await count('coach_links')).toBe(1);
   });
 
-  it('gives the last use of a single-use invite to only one of two racing students', async () => {
+  it('gives a code to only one of two students racing for it', async () => {
     const h = makeHarness();
     const [ana, bea, cris] = await people(h, 'ana', 'bea', 'cris');
     const invite = await ana!.invite();
-    const results = await Promise.all([bea!.accept(invite.code), cris!.accept(invite.code)]);
+    const results = await Promise.all([
+      bea!.accept(invite.code, true),
+      cris!.accept(invite.code, true),
+    ]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
-    expect((await ana!.invites())[0]?.uses).toBe(1);
+    expect((await ana!.invites())[0]?.status).toBe('accepted');
     expect(await count("coach_links WHERE status = 'active'")).toBe(1);
   });
 
   it('lets one student accept the same invite twice at once and keeps a single link', async () => {
     const h = makeHarness();
     const [ana, bea] = await people(h, 'ana', 'bea');
-    const invite = await ana!.invite({ maxUses: 5 });
-    const results = await Promise.all([bea!.accept(invite.code), bea!.accept(invite.code)]);
+    const invite = await ana!.invite();
+    const results = await Promise.all([
+      bea!.accept(invite.code, true),
+      bea!.accept(invite.code, true),
+    ]);
     expect(results.map((r) => r.status)).toEqual([200, 200]);
     expect(await count('coach_links')).toBe(1);
-    expect((await ana!.invites())[0]?.uses).toBe(1);
+    expect((await ana!.invites())[0]?.status).toBe('accepted');
   });
 
   it('can link again with a new invite after the link ended', async () => {
@@ -363,20 +479,52 @@ describe('invites', () => {
   });
 });
 
+describe('public invite status', () => {
+  it('says only whether a code is valid, without a login', async () => {
+    const h = makeHarness();
+    const [ana, bea] = await people(h, 'ana', 'bea');
+    const invite = await ana!.invite();
+    const four = invite.code.slice(4);
+    for (const form of [invite.code, `KLK${four}`, `klk${four.toLowerCase()}`, four]) {
+      expect(await publicStatus(h, form)).toEqual({ valid: true });
+    }
+    for (const bad of ['nope', 'KLK-2', 'ZZZZ0']) {
+      expect(await publicStatus(h, bad)).toEqual({ valid: false });
+    }
+    await bea!.accept(invite.code, true);
+    expect(await publicStatus(h, invite.code)).toEqual({ valid: false });
+    const res = await h.request(`/invites/${invite.code}/status`);
+    expect(Object.keys((await res.json()) as object)).toEqual(['valid']);
+  });
+
+  it('is limited per IP, sharing the key with the logged-in lookups', async () => {
+    const h = makeHarness();
+    for (let i = 0; i < INVITE_RATE_LIMIT_PER_IP; i++) {
+      expect((await h.request('/invites/KLK2345/status', { ip: '7.7.7.7' })).status).toBe(200);
+    }
+    const limited = await h.request('/invites/KLK2345/status', { ip: '7.7.7.7' });
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: 'rate_limited' });
+    expect((await h.request('/invites/KLK2345/status', { ip: '7.7.7.8' })).status).toBe(200);
+    const [bea] = await people(h, 'bea');
+    expect((await bea!.call('GET', '/invites/KLK2345', undefined, '7.7.7.7')).status).toBe(429);
+  });
+});
+
 describe('invite rate limits', () => {
   it('limits per account: the request past the limit is 429 rate_limited', async () => {
     const h = makeHarness();
     const [ana, bea] = await people(h, 'ana', 'bea');
     for (let i = 0; i < INVITE_RATE_LIMIT_PER_USER; i++) {
-      expect((await bea!.call('GET', '/invites/ABCD2345')).status).toBe(404);
+      expect((await bea!.call('GET', '/invites/KLK2345')).status).toBe(404);
     }
-    const limited = await bea!.call('GET', '/invites/ABCD2345');
+    const limited = await bea!.call('GET', '/invites/KLK2345');
     expect(limited.status).toBe(429);
     expect(await limited.json()).toEqual({ error: 'rate_limited' });
     // Even a valid code is refused, and so are accept and reject.
     const invite = await ana!.invite();
     expect((await bea!.call('GET', `/invites/${invite.code}`)).status).toBe(429);
-    expect((await bea!.accept(invite.code)).status).toBe(429);
+    expect((await bea!.accept(invite.code, true)).status).toBe(429);
     expect((await bea!.call('POST', `/invites/${invite.code}/reject`)).status).toBe(429);
     // Other accounts are unaffected, and the window slides.
     const [cris] = await people(h, 'cris');
@@ -387,21 +535,17 @@ describe('invite rate limits', () => {
 
   it('limits per IP across accounts', async () => {
     const h = makeHarness();
-    const names = ['a1', 'a2', 'a3', 'a4'];
-    const users = await people(h, ...names);
+    const users = await people(h, 'a1', 'a2', 'a3', 'a4');
     let sent = 0;
     for (const user of users) {
       for (let i = 0; i < 8 && sent < INVITE_RATE_LIMIT_PER_IP; i++, sent++) {
-        expect((await user.call('GET', '/invites/ABCD2345', undefined, '9.9.9.9')).status).toBe(
-          404,
-        );
+        expect((await user.call('GET', '/invites/KLK2345', undefined, '9.9.9.9')).status).toBe(404);
       }
     }
     expect(sent).toBe(INVITE_RATE_LIMIT_PER_IP);
-    const blocked = await users[3]!.call('GET', '/invites/ABCD2345', undefined, '9.9.9.9');
+    const blocked = await users[3]!.call('GET', '/invites/KLK2345', undefined, '9.9.9.9');
     expect(blocked.status).toBe(429);
-    // A different IP is fine for an account with budget left.
-    expect((await users[3]!.call('GET', '/invites/ABCD2345', undefined, '8.8.8.8')).status).toBe(
+    expect((await users[3]!.call('GET', '/invites/KLK2345', undefined, '8.8.8.8')).status).toBe(
       404,
     );
   });
@@ -463,13 +607,14 @@ describe('links', () => {
     expect((await cris!.call('DELETE', '/links/unknown')).status).toBe(404);
   });
 
-  it('keeps the coach invites alive after a link is cut', async () => {
+  it('keeps the coach pending invites alive after a link is cut', async () => {
     const h = makeHarness();
-    const [ana, bea] = await people(h, 'ana', 'bea');
-    const invite = await ana!.invite({ maxUses: 5 });
-    const id = ((await (await bea!.accept(invite.code)).json()) as AcceptInviteResponse).link.id;
+    const [ana, bea, cris] = await people(h, 'ana', 'bea', 'cris');
+    const id = await link(ana!, bea!);
+    const pending = await ana!.invite();
     await ana!.call('DELETE', `/links/${id}`);
-    expect((await bea!.accept(invite.code)).status).toBe(200);
+    expect((await ana!.invites()).find((i) => i.id === pending.id)?.status).toBe('pending');
+    expect((await cris!.accept(pending.code, true)).status).toBe(200);
   });
 });
 
@@ -567,6 +712,7 @@ describe('releasing programs', () => {
       .bind(entity, id)
       .first<{
         author_id: string;
+        deleted_at: string | null;
         payload: string | null;
         updated_at: string;
         server_seq: number;
@@ -587,10 +733,11 @@ describe('releasing programs', () => {
       await row('routineDay', 'a1:d1'),
       await row('exercise', `cx:${student!.id}:${coach!.id}:e1`),
       await row('plannedExercise', 'a1:p1'),
+      await row('workoutComment', 'c1'),
     ];
     const seqs = released.map((r) => r!.server_seq);
-    expect([...seqs].sort((a, b) => a - b)).toEqual([11, 12, 13, 14]);
-    for (const r of released) {
+    expect([...seqs].sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 15]);
+    for (const r of released.slice(0, 4)) {
       expect(r!.author_id).toBe(student!.id);
       expect(r!.updated_at > OLD).toBe(true);
       expect(r!.updated_at).toMatch(/^2026-12-06T12:00:00\.000Z#0000@server$/);
@@ -602,13 +749,17 @@ describe('releasing programs', () => {
       authorName: 'Lucía',
     });
     expect(released[3]!.payload).toBeNull();
+    // The comment is tombstoned (still the coach's row, read-only for them too).
+    expect(released[4]).toMatchObject({ author_id: coach!.id, payload: null });
+    expect(released[4]!.deleted_at).toBe(new Date(START).toISOString());
+    expect(released[4]!.updated_at).toMatch(/^2026-12-06T12:00:00\.000Z#0000@server$/);
     expect(
       (
         await env.DB.prepare('SELECT seq FROM users WHERE id = ?')
           .bind(student!.id)
           .first<{ seq: number }>()
       )?.seq,
-    ).toBe(14);
+    ).toBe(15);
 
     // Untouched rows.
     expect((await row('routine', 'own'))!.server_seq).toBe(5);
@@ -616,10 +767,6 @@ describe('releasing programs', () => {
       author_id: other!.id,
       server_seq: 6,
       updated_at: OLD,
-    });
-    expect(await row('workoutComment', 'c1')).toMatchObject({
-      author_id: coach!.id,
-      server_seq: 7,
     });
     expect(await row('routine', 'elsewhere')).toMatchObject({
       author_id: coach!.id,
@@ -635,7 +782,7 @@ describe('releasing programs', () => {
     // A phone that last synced at seq 7 pulls exactly the released rows, now authored by the student.
     const pulled = await student!.pull(7);
     expect(pulled.changes.map((c) => c.id).sort()).toEqual(
-      ['a1', 'a1:d1', 'a1:p1', `cx:${student!.id}:${coach!.id}:e1`].sort(),
+      ['a1', 'a1:d1', 'a1:p1', 'c1', `cx:${student!.id}:${coach!.id}:e1`].sort(),
     );
     for (const change of pulled.changes) {
       expect(change.payload === null || change.payload.authorId === student!.id).toBe(true);
@@ -664,6 +811,21 @@ describe('releasing programs', () => {
     expect((await row('routineDay', 'a1:d1'))!.updated_at).toBe(`${future}#0010@server`);
   });
 
+  it('picks up a row the student pushed while the release ran', async () => {
+    const h = makeHarness();
+    const [coach, other, student] = await people(h, 'coach', 'other', 'student');
+    await seed(coach!, other!, student!);
+    const { statements } = await releaseStatements(env.DB, coach!.id, student!.id, START);
+    // The student's phone pushes a newer stamp for the routine before the batch lands.
+    await env.DB.prepare(
+      "UPDATE sync_rows SET updated_at = '2026-12-02T00:00:00.000Z#0000@phone' WHERE id = 'a1' AND entity = 'routine'",
+    ).run();
+    await env.DB.batch(statements);
+    expect((await row('routine', 'a1'))!.author_id).toBe(coach!.id);
+    await releasePrograms(env.DB, coach!.id, student!.id, START);
+    expect((await row('routine', 'a1'))!.author_id).toBe(student!.id);
+  });
+
   it('is idempotent and harmless with nothing to release', async () => {
     const h = makeHarness();
     const [coach, other, student] = await people(h, 'coach', 'other', 'student');
@@ -676,7 +838,7 @@ describe('releasing programs', () => {
           .bind(student!.id)
           .first<{ seq: number }>()
       )?.seq,
-    ).toBe(14);
+    ).toBe(15);
     await releasePrograms(env.DB, other!.id, coach!.id, START);
     expect(
       (
@@ -739,7 +901,6 @@ describe('account deletion with links', () => {
     expect(await count('users WHERE id = ?', coach!.id)).toBe(0);
     expect(await count('coach_links WHERE coach_id = ?', coach!.id)).toBe(0);
     expect(await count('coach_invites WHERE coach_id = ?', coach!.id)).toBe(0);
-    expect(await count('invite_responses')).toBe(1); // the student's answer to bea's invite
     expect(await count('program_assignments')).toBe(0);
     const forStudent = await student!.links();
     expect(forStudent.asStudent.map((l) => l.other.userId)).toEqual([bea!.id]);
@@ -754,7 +915,10 @@ describe('account deletion with links', () => {
       authorName: 'Lucía',
     });
     expect(byId.get('a1')!.serverSeq).toBeGreaterThan(3);
-    expect(byId.get('c1')?.payload).toMatchObject({ authorId: coach!.id, authorName: 'Lucía' });
+    // The coach's comment is tombstoned for the student too.
+    expect(byId.get('c1')).toMatchObject({ payload: null });
+    expect(byId.get('c1')?.deletedAt).toBeTruthy();
+    expect(byId.get('c1')!.serverSeq).toBeGreaterThan(3);
     expect((await row('routine', 'a1'))?.author_id).toBe(student!.id);
   });
 
@@ -763,8 +927,7 @@ describe('account deletion with links', () => {
     const [coach, student, bea] = await people(h, 'coach', 'student', 'bea');
     await link(coach!, student!);
     await link(coach!, bea!);
-    const invite = await coach!.invite({ maxUses: 5 });
-    await student!.call('POST', `/invites/${invite.code}/reject`);
+    await coach!.invite();
     await seedRows([
       {
         entity: 'routine',
@@ -780,7 +943,6 @@ describe('account deletion with links', () => {
 
     expect(await count('users WHERE id = ?', student!.id)).toBe(0);
     expect(await count('coach_links WHERE student_id = ?', student!.id)).toBe(0);
-    expect(await count('invite_responses')).toBe(1); // bea's answer to the coach's invite
     expect(await count('program_assignments')).toBe(0);
     expect(await count('sync_rows WHERE owner_id = ?', student!.id)).toBe(0);
     expect((await coach!.links()).asCoach.map((l) => l.other.userId)).toEqual([bea!.id]);

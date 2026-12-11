@@ -1,12 +1,12 @@
 import {
   INVITE_CODE_ALPHABET,
   INVITE_CODE_LENGTH,
-  INVITE_DEFAULT_TTL_DAYS,
-  INVITE_MAX_TTL_DAYS,
-  INVITE_MAX_USES,
+  INVITE_LABEL_MAX_LENGTH,
   INVITE_RATE_LIMIT_PER_IP,
   INVITE_RATE_LIMIT_PER_USER,
+  INVITE_TTL_HOURS,
   formatInviteCode,
+  inviteLinkCode,
   normalizeInviteCode,
   type AcceptInviteResponse,
   type ApiErrorCode,
@@ -14,16 +14,17 @@ import {
   type CoachInvitesResponse,
   type CreateInviteResponse,
   type InvitePreview,
+  type InviteStatus,
+  type InviteStatusResponse,
 } from '@gym/core';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { overLimit, requireAuth, type AppEnv, type Deps } from '../auth';
-import { hmacHex } from '../crypto';
-import { NAME_SQL, linkSelect, toCoachLink } from './links';
+import { linkSelect, NAME_SQL, toCoachLink } from './links';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Retries if a freshly generated code collides with a stored one (31^8 codes: practically never). */
-const CODE_ATTEMPTS = 5;
+const HOUR_MS = 60 * 60 * 1000;
+/** Retries if a freshly generated code collides with a live one (32^4 codes: rare, but a pilot of many coaches can hit it). */
+const CODE_ATTEMPTS = 8;
 
 /** A uniformly random code over the alphabet (rejection sampling: no modulo bias). */
 export function generateInviteCode(): string {
@@ -40,15 +41,6 @@ export function generateInviteCode(): string {
   return code;
 }
 
-/**
- * Only this hash is stored. HMAC with AUTH_SECRET instead of a bare SHA-256: a code has ~39 bits, so
- * an unkeyed hash of a leaked table could be brute-forced offline; the keyed one cannot without the
- * secret, which lives outside the database. (Rotating AUTH_SECRET invalidates open invites.)
- */
-function hashCode(env: Env, code: string): Promise<string> {
-  return hmacHex(env.AUTH_SECRET, `invite:${code}`);
-}
-
 type Ctx = Context<AppEnv>;
 
 function error(status: 400 | 404 | 429, code: ApiErrorCode) {
@@ -57,114 +49,172 @@ function error(status: 400 | 404 | 429, code: ApiErrorCode) {
 
 interface InviteRow {
   id: string;
-  max_uses: number;
-  uses: number;
+  label: string | null;
+  code: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'revoked';
   expires_at: string;
-  revoked_at: string | null;
+  responded_at: string | null;
   created_at: string;
-  accepted: number;
-  rejected: number;
 }
 
-function toInvite(r: InviteRow): CoachInvite {
+const INVITE_COLUMNS = 'id, label, code, status, expires_at, responded_at, created_at';
+
+function toInvite(env: Env, r: InviteRow, nowIso: string): CoachInvite {
+  const status: InviteStatus =
+    r.status === 'pending' && r.expires_at <= nowIso ? 'expired' : r.status;
   return {
     id: r.id,
-    maxUses: r.max_uses,
-    uses: r.uses,
+    ...(r.label === null ? {} : { label: r.label }),
+    code: formatInviteCode(r.code),
+    url: `${env.SITE_URL.replace(/\/+$/, '')}/i/${inviteLinkCode(r.code)}`,
+    status,
     expiresAt: r.expires_at,
-    ...(r.revoked_at === null ? {} : { revokedAt: r.revoked_at }),
     createdAt: r.created_at,
-    accepted: r.accepted,
-    rejected: r.rejected,
+    ...(r.responded_at === null ? {} : { respondedAt: r.responded_at }),
   };
 }
 
-const INVITE_SELECT = `SELECT i.id, i.max_uses, i.uses, i.expires_at, i.revoked_at, i.created_at,
-    (SELECT COUNT(*) FROM invite_responses r WHERE r.invite_id = i.id AND r.response = 'accepted') AS accepted,
-    (SELECT COUNT(*) FROM invite_responses r WHERE r.invite_id = i.id AND r.response = 'rejected') AS rejected
-  FROM coach_invites i`;
-
-/** True when a positive integer in [1, max]. */
-function inRange(value: unknown, max: number): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
+/**
+ * Inserts a pending invite with a code no live invite has (the partial unique index decides: a
+ * collision inserts nothing and the next code is tried). `revokeId` is revoked in the same batch,
+ * only if the new one went in.
+ */
+async function createInvite(
+  env: Env,
+  coachId: string,
+  label: string | null,
+  nowMs: number,
+  revokeId?: string,
+): Promise<CoachInvite | null> {
+  const db = env.DB;
+  const id = crypto.randomUUID();
+  const createdAt = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + INVITE_TTL_HOURS * HOUR_MS).toISOString();
+  for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
+    const code = generateInviteCode();
+    const results = await db.batch([
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO coach_invites (id, coach_id, label, code, status, expires_at, created_at)
+           VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+        )
+        .bind(id, coachId, label, code, expiresAt, createdAt),
+      db
+        .prepare(
+          `UPDATE coach_invites SET status = 'revoked'
+           WHERE id = ?1 AND status = 'pending' AND EXISTS (SELECT 1 FROM coach_invites WHERE id = ?2)`,
+        )
+        .bind(revokeId ?? '', id),
+    ]);
+    if (results[0]?.meta.changes === 0) continue;
+    return toInvite(
+      env,
+      {
+        id,
+        label,
+        code,
+        status: 'pending',
+        expires_at: expiresAt,
+        responded_at: null,
+        created_at: createdAt,
+      },
+      createdAt,
+    );
+  }
+  return null;
 }
 
 export function inviteRoutes(deps: Deps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   const clock = () => (deps.now ?? Date.now)();
+  const ipOf = (c: Ctx) => c.req.header('CF-Connecting-IP') ?? 'unknown';
+
+  // GET /invites/:code/status: public (the site's /i/ page), per-IP limit, says nothing but "valid".
+  // Registered before the auth middleware below: it answers without calling next().
+  routes.get('/invites/:code/status', async (c) => {
+    const nowMs = clock();
+    if (await overLimit(c.env.DB, `invite-ip:${ipOf(c)}`, INVITE_RATE_LIMIT_PER_IP, nowMs)) {
+      return error(429, 'rate_limited');
+    }
+    const code = normalizeInviteCode(c.req.param('code'));
+    const row = code
+      ? await c.env.DB.prepare(
+          `SELECT 1 AS ok FROM coach_invites WHERE code = ? AND status = 'pending' AND expires_at > ?`,
+        )
+          .bind(code, new Date(nowMs).toISOString())
+          .first()
+      : null;
+    return c.json({ valid: row !== null } satisfies InviteStatusResponse);
+  });
+
   routes.use('/coach/invites', requireAuth(deps));
   routes.use('/coach/invites/*', requireAuth(deps));
   routes.use('/invites/*', requireAuth(deps));
 
+  /** Optional label: trimmed, up to INVITE_LABEL_MAX_LENGTH; blank means none. `undefined` = invalid. */
+  async function readLabel(c: Ctx): Promise<string | null | undefined> {
+    const text = await c.req.text();
+    if (text.trim() === '') return null;
+    try {
+      const body: unknown = JSON.parse(text);
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
+      const label = (body as Record<string, unknown>).label;
+      if (label === undefined || label === null) return null;
+      if (typeof label !== 'string') return undefined;
+      const trimmed = label.trim();
+      if (trimmed.length > INVITE_LABEL_MAX_LENGTH) return undefined;
+      return trimmed === '' ? null : trimmed;
+    } catch {
+      return undefined;
+    }
+  }
+
   // POST /coach/invites
   routes.post('/coach/invites', async (c) => {
-    // An empty body means "all defaults"; anything else must be a JSON object.
-    const text = await c.req.text();
-    let body: Record<string, unknown> = {};
-    if (text.trim() !== '') {
-      try {
-        const parsed: unknown = JSON.parse(text);
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
-          throw new Error();
-        body = parsed as Record<string, unknown>;
-      } catch {
-        return error(400, 'invalid_request');
-      }
-    }
-    const maxUses = body.maxUses ?? 1;
-    const days = body.expiresInDays ?? INVITE_DEFAULT_TTL_DAYS;
-    if (!inRange(maxUses, INVITE_MAX_USES) || !inRange(days, INVITE_MAX_TTL_DAYS)) {
-      return error(400, 'invalid_request');
-    }
-
-    const nowMs = clock();
-    const id = crypto.randomUUID();
-    const createdAt = new Date(nowMs).toISOString();
-    const expiresAt = new Date(nowMs + days * DAY_MS).toISOString();
-    for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
-      const code = generateInviteCode();
-      const inserted = await c.env.DB.prepare(
-        `INSERT OR IGNORE INTO coach_invites (id, coach_id, code_hash, max_uses, uses, expires_at, created_at)
-         VALUES (?, ?, ?, ?, 0, ?, ?)`,
-      )
-        .bind(id, c.var.user.id, await hashCode(c.env, code), maxUses, expiresAt, createdAt)
-        .run();
-      if (inserted.meta.changes === 0) continue;
-      const site = c.env.SITE_URL.replace(/\/+$/, '');
-      return c.json(
-        {
-          id,
-          maxUses,
-          uses: 0,
-          expiresAt,
-          createdAt,
-          accepted: 0,
-          rejected: 0,
-          code: formatInviteCode(code),
-          url: `${site}/i/${code}`,
-        } satisfies CreateInviteResponse,
-        201,
-      );
-    }
-    return c.json({ error: 'unexpected' }, 500);
+    const label = await readLabel(c);
+    if (label === undefined) return error(400, 'invalid_request');
+    const invite = await createInvite(c.env, c.var.user.id, label, clock());
+    if (!invite) return c.json({ error: 'unexpected' }, 500);
+    return c.json(invite satisfies CreateInviteResponse, 201);
   });
 
-  // GET /coach/invites: the caller's own, newest first, without codes.
+  // GET /coach/invites: the caller's own, newest first.
   routes.get('/coach/invites', async (c) => {
     const { results } = await c.env.DB.prepare(
-      `${INVITE_SELECT} WHERE i.coach_id = ? ORDER BY i.created_at DESC, i.id LIMIT 200`,
+      `SELECT ${INVITE_COLUMNS} FROM coach_invites WHERE coach_id = ?
+       ORDER BY created_at DESC, id LIMIT 200`,
     )
       .bind(c.var.user.id)
       .all<InviteRow>();
-    return c.json({ invites: results.map(toInvite) } satisfies CoachInvitesResponse);
+    const nowIso = new Date(clock()).toISOString();
+    return c.json({
+      invites: results.map((r) => toInvite(c.env, r, nowIso)),
+    } satisfies CoachInvitesResponse);
   });
 
-  // DELETE /coach/invites/:id: revoke (idempotent). Somebody else's invite is a plain 404.
+  // POST /coach/invites/:id/renew: a new code for the same person; the old one is revoked.
+  routes.post('/coach/invites/:id/renew', async (c) => {
+    const old = await c.env.DB.prepare(
+      `SELECT label, status FROM coach_invites WHERE id = ? AND coach_id = ?`,
+    )
+      .bind(c.req.param('id'), c.var.user.id)
+      .first<{ label: string | null; status: InviteRow['status'] }>();
+    // Only pending (live or expired) and cancelled ones; answered invites are done.
+    if (!old || old.status === 'accepted' || old.status === 'rejected') {
+      return error(404, 'not_found');
+    }
+    const invite = await createInvite(c.env, c.var.user.id, old.label, clock(), c.req.param('id'));
+    if (!invite) return c.json({ error: 'unexpected' }, 500);
+    return c.json(invite satisfies CreateInviteResponse, 201);
+  });
+
+  // DELETE /coach/invites/:id: cancels a pending one. Anything else (or somebody else's) is a 404.
   routes.delete('/coach/invites/:id', async (c) => {
     const res = await c.env.DB.prepare(
-      'UPDATE coach_invites SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ? AND coach_id = ?',
+      `UPDATE coach_invites SET status = 'revoked'
+       WHERE id = ? AND coach_id = ? AND status = 'pending'`,
     )
-      .bind(new Date(clock()).toISOString(), c.req.param('id'), c.var.user.id)
+      .bind(c.req.param('id'), c.var.user.id)
       .run();
     return res.meta.changes === 0 ? error(404, 'not_found') : c.body(null, 204);
   });
@@ -182,14 +232,13 @@ export function inviteRoutes(deps: Deps): Hono<AppEnv> {
    */
   async function findInvite(c: Ctx): Promise<Found | Response> {
     const nowMs = clock();
-    const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
     const byUser = await overLimit(
       c.env.DB,
       `invite-user:${c.var.user.id}`,
       INVITE_RATE_LIMIT_PER_USER,
       nowMs,
     );
-    const byIp = await overLimit(c.env.DB, `invite-ip:${ip}`, INVITE_RATE_LIMIT_PER_IP, nowMs);
+    const byIp = await overLimit(c.env.DB, `invite-ip:${ipOf(c)}`, INVITE_RATE_LIMIT_PER_IP, nowMs);
     if (byUser || byIp) return error(429, 'rate_limited');
 
     const code = normalizeInviteCode(c.req.param('code') ?? '');
@@ -197,9 +246,9 @@ export function inviteRoutes(deps: Deps): Hono<AppEnv> {
     const row = await c.env.DB.prepare(
       `SELECT i.id, i.coach_id, i.expires_at, ${NAME_SQL('u')} AS coach_name
        FROM coach_invites i JOIN users u ON u.id = i.coach_id
-       WHERE i.code_hash = ? AND i.revoked_at IS NULL AND i.expires_at > ? AND i.uses < i.max_uses`,
+       WHERE i.code = ? AND i.status = 'pending' AND i.expires_at > ?`,
     )
-      .bind(await hashCode(c.env, code), new Date(nowMs).toISOString())
+      .bind(code, new Date(nowMs).toISOString())
       .first<{ id: string; coach_id: string; expires_at: string; coach_name: string }>();
     if (!row) return error(404, 'not_found');
     return {
@@ -230,70 +279,85 @@ export function inviteRoutes(deps: Deps): Hono<AppEnv> {
     return row ? toCoachLink(row) : null;
   }
 
-  // POST /invites/:code/accept
+  const markAccepted = (c: Ctx, inviteId: string, nowIso: string) =>
+    c.env.DB.prepare(
+      `UPDATE coach_invites SET status = 'accepted', responded_at = ?
+       WHERE id = ? AND status = 'pending'`,
+    ).bind(nowIso, inviteId);
+
+  // POST /invites/:code/accept {"consent": true}
   routes.post('/invites/:code/accept', async (c) => {
     const found = await findInvite(c);
     if (found instanceof Response) return found;
     const me = c.var.user.id;
     if (found.coachId === me) return error(400, 'invalid_request');
-
-    // Already linked: hand back the link, spend nothing.
-    const existing = await activeLink(c, found.coachId);
-    if (existing) return c.json({ link: existing } satisfies AcceptInviteResponse);
+    let consent: unknown;
+    try {
+      consent = ((await c.req.json()) as { consent?: unknown } | null)?.consent;
+    } catch {
+      consent = undefined;
+    }
+    if (consent !== true) return error(400, 'invalid_request');
 
     const db = c.env.DB;
     const nowIso = new Date(clock()).toISOString();
+    // Already linked: hand back the link; the invite counts as used.
+    const existing = await activeLink(c, found.coachId);
+    if (existing) {
+      await markAccepted(c, found.id, nowIso).run();
+      return c.json({ link: existing } satisfies AcceptInviteResponse);
+    }
+
     const linkId = crypto.randomUUID();
-    const live = `(SELECT uses < max_uses AND revoked_at IS NULL AND expires_at > ?3 FROM coach_invites WHERE id = ?4)`;
     let batch;
     try {
-      // One atomic batch. The link is only inserted while a use is still left, and the use is only
-      // counted if the link went in, so two students racing for the last use cannot both get it.
+      // One atomic batch. The link goes in only while the invite is still pending and the invite is
+      // only closed if the link went in, so two students racing for one code cannot both get it.
       batch = await db.batch([
         db
           .prepare(
-            `INSERT INTO coach_links (id, coach_id, student_id, status, invite_id, created_at)
-             SELECT ?1, ?2, ?5, 'active', ?4, ?3 WHERE ${live}`,
+            `INSERT INTO coach_links (id, coach_id, student_id, status, invite_id, created_at, consent_at)
+             SELECT ?1, ?2, ?3, 'active', ?4, ?5, ?5
+             WHERE (SELECT status = 'pending' AND expires_at > ?5 FROM coach_invites WHERE id = ?4)`,
           )
-          .bind(linkId, found.coachId, nowIso, found.id, me),
+          .bind(linkId, found.coachId, me, found.id, nowIso),
         db
           .prepare(
-            `UPDATE coach_invites SET uses = uses + 1
-             WHERE id = ?1 AND uses < max_uses AND revoked_at IS NULL AND expires_at > ?2
+            `UPDATE coach_invites SET status = 'accepted', responded_at = ?1
+             WHERE id = ?2 AND status = 'pending' AND expires_at > ?1
                AND EXISTS (SELECT 1 FROM coach_links WHERE id = ?3)
              RETURNING id`,
           )
-          .bind(found.id, nowIso, linkId),
-        db
-          .prepare(
-            `INSERT INTO invite_responses (invite_id, student_id, response, at)
-             SELECT ?1, ?2, 'accepted', ?3 WHERE EXISTS (SELECT 1 FROM coach_links WHERE id = ?4)
-             ON CONFLICT (invite_id, student_id) DO UPDATE SET response = 'accepted', at = excluded.at`,
-          )
-          .bind(found.id, me, nowIso, linkId),
+          .bind(nowIso, found.id, linkId),
       ]);
     } catch {
       // The unique "one active link per pair" fired: a parallel accept won. Same answer as above.
       const raced = await activeLink(c, found.coachId);
-      if (raced) return c.json({ link: raced } satisfies AcceptInviteResponse);
+      if (raced) {
+        await markAccepted(c, found.id, nowIso).run();
+        return c.json({ link: raced } satisfies AcceptInviteResponse);
+      }
       throw new Error('accept failed');
     }
-    if ((batch[1]?.results.length ?? 0) === 0) return error(404, 'not_found');
+    // Lost the invite to somebody else, unless a parallel accept of ours made the link.
     const link = await activeLink(c, found.coachId);
-    if (!link) return error(404, 'not_found');
+    if (!link || (batch[1]?.results.length ?? 0) === 0) {
+      return link ? c.json({ link } satisfies AcceptInviteResponse) : error(404, 'not_found');
+    }
     return c.json({ link } satisfies AcceptInviteResponse);
   });
 
-  // POST /invites/:code/reject: records it (once; never overwrites an acceptance). Spends no use.
+  // POST /invites/:code/reject: closes the invite (one person, one answer).
   routes.post('/invites/:code/reject', async (c) => {
     const found = await findInvite(c);
     if (found instanceof Response) return found;
     if (found.coachId === c.var.user.id) return error(400, 'invalid_request');
+    const nowIso = new Date(clock()).toISOString();
     await c.env.DB.prepare(
-      `INSERT INTO invite_responses (invite_id, student_id, response, at) VALUES (?, ?, 'rejected', ?)
-       ON CONFLICT (invite_id, student_id) DO NOTHING`,
+      `UPDATE coach_invites SET status = 'rejected', responded_at = ?1
+       WHERE id = ?2 AND status = 'pending' AND expires_at > ?1`,
     )
-      .bind(found.id, c.var.user.id, new Date(clock()).toISOString())
+      .bind(nowIso, found.id)
       .run();
     return c.body(null, 204);
   });
