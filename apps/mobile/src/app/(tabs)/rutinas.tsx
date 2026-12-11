@@ -29,6 +29,10 @@ import {
 import { useRepositories } from '../../data/DataProvider';
 import { useSettings } from '../../data/useSettings';
 import { useFocusAsync } from '../../data/useFocusAsync';
+import { CutNotice } from '../../components/coach/CutNotice';
+import { firstNameOf } from '../../lib/coach/names';
+import { useCutNotice } from '../../lib/coach/useCutNotice';
+import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { attempt } from '../../lib/errors';
 import { formatDayMonth } from '../../lib/routineFormat';
 import { colors, hit, motion, space, stroke } from '../../theme';
@@ -41,15 +45,24 @@ interface RoutineRow {
 
 function subtitleOf({ routine, dayNames, lastUse }: RoutineRow): string {
   const names = dayNames.join(' · ');
-  if (routine.isActive && names) return names;
-  if (lastUse) return `Último uso: ${formatDayMonth(lastUse)}`;
-  return names || 'Sin días todavía';
+  const base =
+    routine.isActive && names
+      ? names
+      : lastUse
+        ? `Último uso: ${formatDayMonth(lastUse)}`
+        : names || 'Sin días todavía';
+  // A program a coach built that is now the student's (the link ended): «antes de Lucía · tuya».
+  return routine.authorName && !routine.readOnly
+    ? `${base} · antes de ${firstNameOf(routine.authorName)} · tuya`
+    : base;
 }
 
 export default function RutinasScreen() {
   const repos = useRepositories();
   const router = useRouter();
   const { coachMode } = useSettings();
+  const { hasAccount } = useSyncSnapshot();
+  const cut = useCutNotice(hasAccount);
   const reduced = useReducedMotion();
   const { width: windowWidth } = useWindowDimensions();
   const { data, loading, error, reload } = useFocusAsync(async (): Promise<RoutineRow[]> => {
@@ -296,7 +309,21 @@ export default function RutinasScreen() {
           ) : null
         }
       />
-      <View style={styles.body}>{body}</View>
+      <View style={styles.body}>
+        {cut.coaches.length > 0 ? (
+          <CutNotice
+            coaches={cut.coaches}
+            programNames={rows
+              .filter(
+                (r) =>
+                  !r.routine.readOnly && cut.coaches.some((c) => c.name === r.routine.authorName),
+              )
+              .map((r) => r.routine.name)}
+            onDismiss={cut.dismiss}
+          />
+        ) : null}
+        {body}
+      </View>
       <ActionMenu
         visible={menu !== null}
         anchor={menu?.anchor}

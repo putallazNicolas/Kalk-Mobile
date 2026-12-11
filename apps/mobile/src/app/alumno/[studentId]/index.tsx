@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
+  ActionMenu,
   ErrorState,
   IconButton,
   LoadingState,
   ScreenContainer,
   SegmentedControl,
   Text,
+  confirm,
 } from '../../../components';
 import { AuthNotice } from '../../../components/account/AuthNotice';
 import { Avatar } from '../../../components/coach/Avatar';
@@ -19,7 +21,13 @@ import { StudentWorkouts, WORKOUTS_PAGE } from '../../../components/coach/Studen
 import { useSettings } from '../../../data/useSettings';
 import { useCoach } from '../../../lib/coach/CoachProvider';
 import { joinNames, sinceLabel } from '../../../lib/coach/inviteFormat';
-import { activeProgram, programWeek, weekStartIso, weekStreak } from '../../../lib/coach/students';
+import {
+  activeProgram,
+  forgetStudent,
+  programWeek,
+  weekStartIso,
+  weekStreak,
+} from '../../../lib/coach/students';
 import { useCoachLoad } from '../../../lib/coach/useCoachLoad';
 import { formatNumber, kgToUnit } from '../../../lib/format';
 import { useNow } from '../../../lib/useNow';
@@ -31,7 +39,9 @@ type Tab = 'entrenos' | 'rutinas' | 'progreso' | 'records';
 export default function StudentProfileRoute() {
   const router = useRouter();
   const { studentId } = useLocalSearchParams<{ studentId: string }>();
-  const { client } = useCoach();
+  const { client, cache } = useCoach();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [removeFailure, setRemoveFailure] = useState<string | null>(null);
   const { unit } = useSettings();
   const now = useNow(60_000);
   const [tab, setTab] = useState<Tab>('entrenos');
@@ -49,9 +59,36 @@ export default function StudentProfileRoute() {
 
   const student = students.view?.data.students.find((s) => s.userId === studentId);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/alumnos'));
+  async function removeStudent() {
+    if (!student) return;
+    const first = student.displayName.split(' ')[0] ?? student.displayName;
+    const yes = await confirm({
+      title: `¿Quitar a ${student.displayName}?`,
+      message: `Deja de aparecer en tus alumnos y ya no vas a ver sus entrenos. Su programa le queda en el teléfono como rutina suya. Tus comentarios se borran.`,
+      confirmLabel: 'Quitar',
+      destructive: true,
+    });
+    if (!yes) return;
+    setRemoveFailure(null);
+    const result = await client.cutLink(student.linkId);
+    if (!result.ok && result.reason !== 'not_found') {
+      setRemoveFailure(
+        result.reason === 'offline'
+          ? `Sin señal: no pudimos quitar a ${first}. Probá cuando vuelva.`
+          : `No pudimos quitar a ${first}. Probá de nuevo.`,
+      );
+      return;
+    }
+    forgetStudent(cache, studentId);
+    back();
+  }
+
   const topBar = (
     <View style={styles.topBar}>
       <IconButton round glyph="chevronLeft" label="Volver" onPress={back} />
+      {student ? (
+        <IconButton round glyph="⋯" label="Más opciones" onPress={() => setMenuOpen(true)} />
+      ) : null}
     </View>
   );
 
@@ -139,6 +176,13 @@ export default function StudentProfileRoute() {
         {stale && students.view ? (
           <SignalNotice nowMs={now} fetchedAt={students.view.fetchedAt} onRetry={students.reload} />
         ) : null}
+        {removeFailure ? (
+          <AuthNotice
+            text={removeFailure}
+            actionLabel="Reintentar"
+            onAction={() => void removeStudent()}
+          />
+        ) : null}
 
         <View style={styles.program}>
           <Text variant="label">PROGRAMA</Text>
@@ -204,6 +248,21 @@ export default function StudentProfileRoute() {
           )}
         </View>
       </ScrollView>
+      <ActionMenu
+        visible={menuOpen}
+        items={[
+          {
+            label: 'Quitar alumno',
+            icon: 'trash',
+            destructive: true,
+            onPress: () => {
+              setMenuOpen(false);
+              void removeStudent();
+            },
+          },
+        ]}
+        onClose={() => setMenuOpen(false)}
+      />
     </ScreenContainer>
   );
 }
