@@ -1,5 +1,30 @@
 # Progreso
 
+## V3 · etapa 2, PR5 (`feat/profe-cortar`): dejar y quitar, y el modo profe de punta a punta (2026-12-11)
+
+- Alumno: Perfil → Mis profes → «Dejar» (confirmación) → `DELETE /links/:id`. Profe: ficha → ⋯ → «Quitar alumno»
+  (confirmación) → mismo endpoint; vuelve a la lista y limpia el caché de ese alumno. Sin señal lo dice y no hace nada.
+- El programa del profe queda como rutina del alumno («antes de Lucía · tuya»); los comentarios se borran por
+  tombstones al sincronizar; si cortó el profe, Rutinas muestra un aviso una sola vez (por dispositivo).
+- Lista de alumnos con programa, último entreno y meta semanal desde el servidor (sin `/routines` por fila); el gráfico
+  usa `bestSetReps`.
+- Capturas lado a lado: `docs/verificacion/profe-cortar/`.
+
+**Para probar en Expo Go, de punta a punta (dos cuentas, entorno de pruebas)**
+
+1. Profe: Perfil → «Soy profe» → Invitar → compartí el link `kalk.com.ar/i/…`; el alumno lo abre y acepta.
+2. Profe: ficha del alumno → asignale un programa; el alumno lo ve en Rutinas con «armado por …» y candado.
+3. Alumno: modo avión, entrená y terminá; al volver la señal el profe lo ve en la ficha (series con punto naranja).
+4. Profe: abrí el entreno y comentá; el alumno ve el comentario en Hoy y en el resumen.
+5. Alumno: Mis profes → «Dejar» → Rutinas conserva el programa como tuyo, sin candado y sin comentarios.
+6. Repetí 1-4 y cortá desde el profe (ficha → ⋯ → «Quitar alumno»): el alumno ve el aviso una vez al sincronizar.
+7. Con dos profes, cortá solo uno: el aviso nombra solo al que se fue.
+8. Modo avión al cortar: «Sin señal: no pudimos …», y el vínculo sigue.
+
+**Mirar en el iPhone:** los diálogos de confirmación, el menú ⋯ y el aviso con el tema claro/oscuro.
+
+Consumo: 0 subagentes.
+
 ## V3 · etapa 2, PR4 (`feat/profe-comentarios`): comentarios del profe (2026-12-11)
 
 **Qué quedó hecho** (`apps/mobile/`; diseño S12 CommentComposer / CoachComment, P8)
