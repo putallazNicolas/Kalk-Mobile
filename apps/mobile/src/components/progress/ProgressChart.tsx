@@ -208,7 +208,9 @@ export function ProgressChart({ points, unit, summary, kind = 'strength' }: Prog
               <Text variant="label">MEJOR SERIE</Text>
               <Text variant="numRead">
                 {cur
-                  ? formatSet({ weightKg: unitToKg(cur.weight, unit), reps: cur.reps }, unit)
+                  ? cur.reps > 0
+                    ? formatSet({ weightKg: unitToKg(cur.weight, unit), reps: cur.reps }, unit)
+                    : `${formatNumber(cur.weight)} ${unit}`
                   : ''}
               </Text>
             </View>

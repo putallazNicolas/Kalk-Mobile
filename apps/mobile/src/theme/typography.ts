@@ -159,6 +159,10 @@ export const type = {
   authRowTitle: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 18 },
   /** Invite code of the InviteScreen card (design/S12), Barlow Condensed 800 52 / 0.12 em. */
   inviteCode: { fontFamily: fonts.display, fontSize: 52, lineHeight: 52, letterSpacing: 6.24 },
+  /** Student name of the StudentProfile header (design/S12 P5), 34. */
+  studentName: { fontFamily: fonts.display, fontSize: 34, lineHeight: 34, ...upper },
+  /** Done value of a set in the WorkoutDiff (design/S12 P5), 21. */
+  diffSet: { fontFamily: fonts.displayBold, fontSize: 21, lineHeight: 24, ...tnum },
   /** Pill text of the StatusPill (design/S12), 12 / 700. */
   pill: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 16 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },

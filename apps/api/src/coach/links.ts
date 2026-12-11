@@ -54,6 +54,14 @@ export function linkRoutes(deps: Deps): Hono<AppEnv> {
   routes.use('/links', requireAuth(deps));
   routes.use('/links/*', requireAuth(deps));
 
+  // GET /me/profile: the name the person set, or null when they never did (the app then asks once).
+  routes.get('/me/profile', async (c) => {
+    const row = await c.env.DB.prepare('SELECT display_name FROM users WHERE id = ?')
+      .bind(c.var.user.id)
+      .first<{ display_name: string | null }>();
+    return c.json({ displayName: row?.display_name ?? null });
+  });
+
   // PUT /me/profile
   routes.put('/me/profile', async (c) => {
     const body = await readJson(c);

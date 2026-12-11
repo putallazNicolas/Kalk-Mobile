@@ -11,17 +11,14 @@ import InviteRoute from '../app/profe/invitar';
 import MyCoachesRoute from '../app/profe/mis-profes';
 import { TabBar } from '../components/TabBar';
 import { pendingInvite } from '../lib/coach/pendingInvite';
-import { fail, fakeClient, HOUR, invite, link, ok, renderCoach } from './coachHarness';
+import { weekStartIso } from '../lib/coach/students';
+import { fail, fakeClient, HOUR, invite, link, ok, renderCoach, student } from './coachHarness';
 import { expoRouterMock, router, routeParams } from './routerMock';
 
 jest.mock(
   'expo-router',
   () => (jest.requireActual('./routerMock') as typeof import('./routerMock')).expoRouterMock,
 );
-jest.mock('../lib/coach/coachName', () => ({
-  readCoachName: jest.fn(async () => null),
-  saveCoachName: jest.fn(async () => undefined),
-}));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const clipboard = jest.requireMock<{ setStringAsync: jest.Mock<(s: string) => Promise<boolean>> }>(
@@ -104,7 +101,7 @@ describe('Alumnos tab', () => {
 
   it('lists linked students and invites with their states', async () => {
     const client = fakeClient({
-      listLinks: jest.fn(async () => ok({ asCoach: [link('s1', 'Camila Rojas')], asStudent: [] })),
+      students: jest.fn(async () => ok({ students: [student('s1', 'Camila Rojas')] })),
       listInvites: jest.fn(async () =>
         ok({
           invites: [
@@ -121,7 +118,7 @@ describe('Alumnos tab', () => {
       ),
     });
     await renderCoach(<AlumnosScreen />, { client });
-    expect(await screen.findByText('camila@mail.com'.replace('camila', 's1'))).toBeTruthy();
+    expect(await screen.findAllByText('Camila Rojas')).toHaveLength(2);
     expect(screen.getByText('Pendiente · vence en 18 h')).toBeTruthy();
     expect(screen.getByText('Aceptada')).toBeTruthy();
     expect(screen.getByText('Vencida')).toBeTruthy();
@@ -169,7 +166,7 @@ describe('Alumnos tab', () => {
 
   it('without signal and with nothing downloaded before, says so and offers to retry', async () => {
     const client = fakeClient({
-      listLinks: jest.fn(() => fail('offline')),
+      students: jest.fn(() => fail('offline')),
       listInvites: jest.fn(() => fail('offline')),
     });
     await renderCoach(<AlumnosScreen />, { client });
@@ -180,9 +177,9 @@ describe('Alumnos tab', () => {
   it('without signal but with an earlier answer, marks it as the last one downloaded', async () => {
     const cache = createCoachCache();
     await cache.load('invites', () => ok({ invites: [invite()] }));
-    await cache.load('links', () => ok({ asCoach: [], asStudent: [] }));
+    await cache.load(`students:${weekStartIso(new Date())}`, () => ok({ students: [] }));
     const client = fakeClient({
-      listLinks: jest.fn(() => fail('offline')),
+      students: jest.fn(() => fail('offline')),
       listInvites: jest.fn(() => fail('offline')),
     });
     await renderCoach(<AlumnosScreen />, { client, cache });
@@ -206,6 +203,21 @@ describe('InviteScreen', () => {
     expect(await screen.findByText('KLK-4829')).toBeTruthy();
     expect(screen.getByText('kalk.test/i/KLK4829 · vence en 24 horas')).toBeTruthy();
     expect(screen.getByText('Código para Juan')).toBeTruthy();
+  });
+
+  it('does not ask for the name when the server already has one', async () => {
+    const client = fakeClient({ getProfile: jest.fn(async () => ok({ displayName: 'Lucía' })) });
+    await renderCoach(<InviteRoute />, { client });
+    await screen.findByLabelText('Nombre del alumno (opcional)');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Generar código' }).props.accessibilityState.disabled,
+      ).toBe(false),
+    );
+    expect(screen.queryByLabelText('Tu nombre')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar código' }));
+    await screen.findByText('KLK-4829');
+    expect(client.setProfile).not.toHaveBeenCalled();
   });
 
   it('shares the message and copies link and code with a «Copiado» toast', async () => {

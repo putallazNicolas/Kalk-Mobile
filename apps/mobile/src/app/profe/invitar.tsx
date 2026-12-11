@@ -17,7 +17,6 @@ import { Icon } from '../../components/icons';
 import { Text } from '../../components/Text';
 import { Toast } from '../../components/Toast';
 import { androidLook } from '../../lib/account/platformLook';
-import { readCoachName, saveCoachName } from '../../lib/coach/coachName';
 import { useCoach } from '../../lib/coach/CoachProvider';
 import { expiresIn, inviteMessage, shortLink } from '../../lib/coach/inviteFormat';
 import { useNow } from '../../lib/useNow';
@@ -41,15 +40,17 @@ export default function InviteRoute() {
   const [problem, setProblem] = useState<CoachFailure | null>(null);
   const [toast, setToast] = useState<number | null>(null);
 
+  // Ask for the name only when the server has none (no signal: not asked, the invite will say so).
   useEffect(() => {
     let alive = true;
-    void readCoachName().then((name) => {
-      if (alive) setKnownName(name);
+    void client.getProfile().then((profile) => {
+      if (!alive) return;
+      setKnownName(profile.ok ? (profile.value.displayName ?? null) : '');
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [client]);
 
   const now = useNow(60_000);
   const askName = knownName === null;
@@ -66,7 +67,6 @@ export default function InviteRoute() {
           setProblem(saved.reason);
           return;
         }
-        await saveCoachName(myName.trim());
         setKnownName(myName.trim());
       }
       const trimmed = label.trim();

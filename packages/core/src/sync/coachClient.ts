@@ -44,6 +44,11 @@ export type CoachResult<T> =
 /** Where the access token comes from: `SyncEngine.getAccessToken` (same session, same refresh). */
 export type CoachTokenSource = (forceRefresh?: boolean) => Promise<string | null>;
 
+/** GET /me/profile: `null` until the person sets a name. */
+export interface ProfileRead {
+  displayName: string | null;
+}
+
 export interface WorkoutsPageOptions {
   cursor?: string;
   limit?: number;
@@ -51,6 +56,7 @@ export interface WorkoutsPageOptions {
 
 export interface CoachClient {
   // Profile
+  getProfile(): Promise<CoachResult<ProfileRead>>;
   setProfile(displayName: string): Promise<CoachResult<ProfileUpdate>>;
   // Invites (coach side)
   createInvite(label?: string): Promise<CoachResult<CreateInviteResponse>>;
@@ -159,6 +165,7 @@ export function createCoachClient(
   const student = (id: ID) => `/coach/students/${enc(id)}`;
 
   return {
+    getProfile: () => call('GET', '/me/profile'),
     setProfile: (displayName) => call('PUT', '/me/profile', { displayName }),
 
     createInvite: (label) => call('POST', '/coach/invites', label === undefined ? {} : { label }),
