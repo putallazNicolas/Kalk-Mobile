@@ -25,6 +25,8 @@
 
 Consumo de toda la etapa 2: 2 subagentes `sonnet`, reusados con SendMessage (7 PRs: #128–#133 y este); ninguno `opus`.
 
+Arreglos tras la prueba con dos cuentas: «Soy profe» por cuenta (`CoachProvider` relee el ajuste y limpia la memoria del profe al cambiar de cuenta) y el campo de comentario sin temblor (#136). Consumo: 2 subagentes `sonnet` reusados; ninguno `opus`.
+
 **Mirar en el iPhone / Android** (la vista web no lo simula; lista de todo el modo profe):
 
 - Vínculo: hoja `ProfeIntroSheet` nativa (grabber, esquinas), hoja de compartir de WhatsApp, `Share` con el link, el teclado

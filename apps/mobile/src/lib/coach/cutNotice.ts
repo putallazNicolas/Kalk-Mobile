@@ -81,3 +81,13 @@ export function pendingNotice(): Promise<KnownCoach[]> {
 export async function dismissNotice(): Promise<void> {
   await write(NOTICE_KEY, []);
 }
+
+/** A phone without an account (signed out and wiped) remembers nothing of anybody's coaches. */
+export async function clearCoachMemory(): Promise<void> {
+  try {
+    await kv.remove(KNOWN_KEY);
+    await kv.remove(NOTICE_KEY);
+  } catch {
+    // Best effort.
+  }
+}
