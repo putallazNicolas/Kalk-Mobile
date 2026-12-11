@@ -8,6 +8,7 @@
 import {
   ACCESS_TOKEN_TTL_MS,
   BOOTSTRAP_FULL_WORKOUTS,
+  OWNER_WRITABLE_FIELDS,
   REFRESH_TOKEN_TTL_MS,
   type AuthSession,
   type SyncBootstrapResponse,
@@ -76,6 +77,15 @@ export class FakeSyncServer {
 
   rowsOf(userId: string): StoredRow[] {
     return [...(this.users.get(userId)?.rows.values() ?? [])];
+  }
+
+  /** V3: a row written by someone else (a coach) straight into the account, as the server would. */
+  injectRow(userId: string, change: SyncChange): StoredRow {
+    const user = this.users.get(userId) as User;
+    user.seq += 1;
+    const row: StoredRow = { ...change, serverSeq: user.seq };
+    user.rows.set(`${change.entity}|${change.id}`, row);
+    return row;
   }
 
   /** What /auth/verify would answer for this email. */
@@ -251,6 +261,39 @@ export class FakeSyncServer {
           id: change.id,
           status: 'accepted',
           serverSeq: existing.serverSeq,
+        });
+        continue;
+      }
+      // V3 (docs/V3-PLAN.md §2): a row someone else wrote only lets the owner change its own fields.
+      const stored = existing?.payload;
+      if (stored && typeof stored.authorId === 'string' && stored.authorId !== stored.ownerId) {
+        const writable = OWNER_WRITABLE_FIELDS[change.entity] ?? [];
+        const incoming = change.payload;
+        const touchesOthers =
+          incoming === null ||
+          Object.keys({ ...stored, ...incoming }).some(
+            (k) =>
+              !writable.includes(k) && JSON.stringify(stored[k]) !== JSON.stringify(incoming[k]),
+          );
+        if (touchesOthers) {
+          results.push({
+            entity: change.entity,
+            id: change.id,
+            status: 'rejected',
+            reason: 'read_only',
+            current: existing as SyncPulledChange,
+          });
+          continue;
+        }
+        user.seq += 1;
+        const merged: Record<string, unknown> = { ...stored };
+        for (const k of writable) merged[k] = incoming[k];
+        user.rows.set(key, { ...change, payload: merged, serverSeq: user.seq });
+        results.push({
+          entity: change.entity,
+          id: change.id,
+          status: 'accepted',
+          serverSeq: user.seq,
         });
         continue;
       }

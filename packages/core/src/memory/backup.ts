@@ -35,6 +35,7 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
         accessories: copyAll(state.accessories.values(), cloneAccessory),
         workoutSetAccessories: copyAll(state.workoutSetAccessories.values()),
         exerciseAccessories: copyAll(state.exerciseAccessories.values()),
+        workoutComments: copyAll(state.workoutComments.values()),
         settings: fullSettings(state.settings),
       };
       return snapshot;
@@ -67,6 +68,7 @@ export function createBackupRepo(ctx: MemoryContext): BackupRepo {
           { ...r },
         ]),
       );
+      next.workoutComments = toMap(snapshot.workoutComments ?? []);
       next.settings = { ...snapshot.settings };
       next.digests = ctx.state.digests; // only for workouts marked onlyInAccount: they survive
       Object.assign(ctx.state, next);

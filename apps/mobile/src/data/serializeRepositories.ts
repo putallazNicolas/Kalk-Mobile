@@ -46,6 +46,7 @@ export function serializeRepositories(
     workouts: wrap(repos.workouts),
     settings: wrap(repos.settings),
     accessories: wrap(repos.accessories),
+    comments: wrap(repos.comments),
     backup: wrap(repos.backup),
   };
 }

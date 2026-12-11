@@ -33,6 +33,7 @@ describe('sqlite migrations', () => {
       'sync_outbox',
       'sync_row_hlc',
       'sync_state',
+      'workout_comments',
       'workout_digests',
       'workout_exercises',
       'workout_groups',

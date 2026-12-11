@@ -55,6 +55,8 @@ export default function RoutineScreen() {
 
   const routine = data;
   const dayIds = routine.days.map((d) => d.id);
+  /** A program the profe assigned: it trains, activates and archives, but is not edited (V3). */
+  const locked = routine.readOnly === true;
 
   /** Runs a mutation; on success marks "Guardado" and reloads (the reload is not awaited: the title keeps its draft until the new name arrives). */
   async function persist(run: () => Promise<unknown>) {
@@ -117,12 +119,25 @@ export default function RoutineScreen() {
         keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
       >
-        <EditableTitle
-          label="Nombre de la rutina"
-          value={routine.name}
-          onCommit={saveName}
-          placeholder="Nombre de la rutina"
-        />
+        {locked ? (
+          <View style={styles.lockedTitle}>
+            <Text variant="displayM" numberOfLines={2}>
+              {routine.name}
+            </Text>
+            <Text variant="caption">
+              {routine.authorName
+                ? `Armado por ${routine.authorName}. No se puede editar.`
+                : 'Armado por tu profe. No se puede editar.'}
+            </Text>
+          </View>
+        ) : (
+          <EditableTitle
+            label="Nombre de la rutina"
+            value={routine.name}
+            onCommit={saveName}
+            placeholder="Nombre de la rutina"
+          />
+        )}
 
         <View style={styles.activeCard}>
           <View style={styles.activeTexts}>
@@ -183,37 +198,41 @@ export default function RoutineScreen() {
                     {dayMeta(day.exercises.length, sets)}
                   </Text>
                 </Pressable>
-                <IconButton
-                  glyph="↑"
-                  label={`Subir ${day.name}`}
-                  bare
-                  narrow
-                  tint="textBody"
-                  disabled={i === 0}
-                  onPress={() => move(i, -1)}
-                />
-                <IconButton
-                  glyph="↓"
-                  label={`Bajar ${day.name}`}
-                  bare
-                  narrow
-                  tint="textBody"
-                  disabled={i === routine.days.length - 1}
-                  onPress={() => move(i, 1)}
-                />
-                <IconButton
-                  glyph="trash"
-                  label={`Eliminar ${day.name}`}
-                  bare
-                  tint="textSecondary"
-                  onPress={() => removeDay(day.id, day.name)}
-                />
+                {locked ? null : (
+                  <>
+                    <IconButton
+                      glyph="↑"
+                      label={`Subir ${day.name}`}
+                      bare
+                      narrow
+                      tint="textBody"
+                      disabled={i === 0}
+                      onPress={() => move(i, -1)}
+                    />
+                    <IconButton
+                      glyph="↓"
+                      label={`Bajar ${day.name}`}
+                      bare
+                      narrow
+                      tint="textBody"
+                      disabled={i === routine.days.length - 1}
+                      onPress={() => move(i, 1)}
+                    />
+                    <IconButton
+                      glyph="trash"
+                      label={`Eliminar ${day.name}`}
+                      bare
+                      tint="textSecondary"
+                      onPress={() => removeDay(day.id, day.name)}
+                    />
+                  </>
+                )}
               </Animated.View>
             );
           })}
         </View>
 
-        <DashedAddButton title="Agregar día" onPress={addDay} />
+        {locked ? null : <DashedAddButton title="Agregar día" onPress={addDay} />}
       </ScrollView>
     </Shell>
   );
@@ -240,6 +259,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   activeTexts: { flex: 1, gap: 2 },
+  lockedTitle: { gap: space.xs },
   inlineRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   sectionHead: {
     flexDirection: 'row',

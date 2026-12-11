@@ -8,6 +8,7 @@ import type {
   RoutineDay,
   RoutineWeek,
   Workout,
+  WorkoutComment,
   WorkoutExercise,
   WorkoutGroup,
   WorkoutSet,
@@ -43,6 +44,7 @@ export const EXERCISES: TableSpec<Exercise> = {
     'updatedAt',
     'ownerId',
     'createdBy',
+    'authorId',
   ],
   bools: ['isCustom', 'usesLoad', 'archived', 'accessoriesChosen'],
   json: ['secondaryMuscleGroups'],
@@ -59,6 +61,7 @@ export const ROUTINES: TableSpec<Routine> = {
     'ownerId',
     'createdBy',
     'authorId',
+    'authorName',
   ],
   bools: ['isActive', 'archived'],
 };
@@ -200,6 +203,21 @@ export const ACCESSORIES: TableSpec<Accessory> = {
   ],
   bools: ['isCustom', 'isVisible'],
   json: ['defaultPatterns'],
+};
+export const WORKOUT_COMMENTS: TableSpec<WorkoutComment> = {
+  table: 'workout_comments',
+  cols: [
+    'id',
+    'workoutId',
+    'authorId',
+    'authorName',
+    'text',
+    'createdAt',
+    'updatedAt',
+    'readAt',
+    'deletedAt',
+  ],
+  bools: [],
 };
 export const WORKOUT_SET_ACCESSORIES: TableSpec<WorkoutSetAccessory> = {
   table: 'workout_set_accessory',

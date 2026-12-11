@@ -556,6 +556,8 @@ export function validateSnapshotWithSkipped(
       updatedAt: r.iso('updatedAt'),
       ownerId: r.string('ownerId'),
       createdBy: r.string('createdBy'),
+      // v9: a coach's exercise copied to the catalog (undefined = the owner).
+      authorId: r.optString('authorId'),
     };
   });
   const present = new Set(exercises.map((e) => e.id));
@@ -576,6 +578,8 @@ export function validateSnapshotWithSkipped(
     createdBy: r.string('createdBy'),
     // v8: files before it have none, so the author is the owner.
     authorId: r.optString('authorId') ?? r.string('ownerId'),
+    // v9: the coach's name on an assigned program.
+    authorName: r.optString('authorName'),
   }));
   routines.forEach((routine, i) => {
     if (routine.isActive && routine.archived) {
@@ -850,6 +854,20 @@ export function validateSnapshotWithSkipped(
     }
   });
 
+  // v9: older files have no comments. They hang from a workout the file may not carry (a workout
+  // only in the account), so there is no reference to check.
+  const workoutComments = readTable({ workoutComments: [], ...data }, 'workoutComments', (r) => ({
+    id: r.string('id'),
+    workoutId: r.string('workoutId'),
+    authorId: r.string('authorId'),
+    authorName: r.string('authorName', { allowEmpty: true }),
+    text: r.string('text'),
+    createdAt: r.iso('createdAt'),
+    updatedAt: r.iso('updatedAt'),
+    readAt: r.optIso('readAt'),
+    deletedAt: r.optIso('deletedAt'),
+  }));
+
   // v8: older files have no weeks (one is made per routine); days always get a week of their routine.
   const weeks = completeWeeks({ routines, routineDays, routineWeeks } as WeeksSnapshot);
   return {
@@ -867,6 +885,7 @@ export function validateSnapshotWithSkipped(
       accessories,
       workoutSetAccessories,
       exerciseAccessories,
+      workoutComments,
       settings: readSettings(data.settings),
     },
     skipped,
@@ -900,8 +919,16 @@ export function withoutDeletedWorkouts(data: DataSnapshot): DataSnapshot {
   const workoutSetAccessories = data.workoutSetAccessories.filter((l) =>
     keptSetIds.has(l.workoutSetId),
   );
+  // Comments of a deleted workout go with it; the rest stay (their workout may be only in the account).
+  const deletedWorkoutIds = new Set(
+    data.workouts.filter((w) => w.deletedAt !== undefined).map((w) => w.id),
+  );
+  const workoutComments = (data.workoutComments ?? []).filter(
+    (c) => !deletedWorkoutIds.has(c.workoutId),
+  );
   return {
     ...data,
+    workoutComments,
     workouts,
     workoutExercises,
     workoutSets,

@@ -7,7 +7,7 @@ import {
   type AccessoryRepo,
   type ID,
 } from '../contracts';
-import { assertAccessoryName } from '../rules';
+import { assertAccessoryName, assertExerciseWritable } from '../rules';
 import { newId } from '../utils';
 import type { SqliteContext } from './context';
 import { inTransaction } from './driver';
@@ -32,6 +32,19 @@ export function createAccessoryRepo({ db, now }: SqliteContext): AccessoryRepo {
     if ((await db.first('SELECT 1 AS one FROM exercises WHERE "id" = ?', [id])) === null) {
       throw new NotFoundError('Exercise', id);
     }
+  };
+  /** V3: a coach's exercise cannot change which accessories it shows. */
+  const assertExerciseEditable = async (id: ID): Promise<void> => {
+    const row = await db.first<{ id: string; ownerId: string; authorId: string | null }>(
+      'SELECT "id", "ownerId", "authorId" FROM exercises WHERE "id" = ?',
+      [id],
+    );
+    if (row === null) throw new NotFoundError('Exercise', id);
+    assertExerciseWritable({
+      id: row.id,
+      ownerId: row.ownerId,
+      authorId: row.authorId ?? undefined,
+    });
   };
   const rowsOf = (exerciseId: ID) =>
     selectAll(db, EXERCISE_ACCESSORIES, '"exerciseId" = ?', [exerciseId], '"order", rowid');
@@ -97,7 +110,7 @@ export function createAccessoryRepo({ db, now }: SqliteContext): AccessoryRepo {
     },
 
     async setExerciseAccessories(exerciseId, accessoryIds) {
-      await assertExercise(exerciseId);
+      await assertExerciseEditable(exerciseId);
       const ids = [...new Set(accessoryIds)];
       if (ids.length > MAX_ACCESSORIES_PER_EXERCISE) {
         throw new ValidationError(
@@ -125,7 +138,7 @@ export function createAccessoryRepo({ db, now }: SqliteContext): AccessoryRepo {
     },
 
     async resetExerciseAccessories(exerciseId) {
-      await assertExercise(exerciseId);
+      await assertExerciseEditable(exerciseId);
       await inTransaction(db, async () => {
         await db.run('DELETE FROM exercise_accessory WHERE "exerciseId" = ?', [exerciseId]);
         await db.run(

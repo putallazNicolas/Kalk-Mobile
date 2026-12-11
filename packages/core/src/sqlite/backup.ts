@@ -13,6 +13,7 @@ import {
   ROUTINE_DAYS,
   ROUTINE_WEEKS,
   WORKOUTS,
+  WORKOUT_COMMENTS,
   WORKOUT_EXERCISES,
   WORKOUT_GROUPS,
   WORKOUT_SETS,
@@ -37,6 +38,7 @@ const INSERT_ORDER = [
   ['workoutSets', WORKOUT_SETS],
   ['workoutSetAccessories', WORKOUT_SET_ACCESSORIES],
   ['exerciseAccessories', EXERCISE_ACCESSORIES],
+  ['workoutComments', WORKOUT_COMMENTS],
 ] as const;
 
 export function createBackupRepo({ db }: SqliteContext): BackupRepo {

@@ -147,7 +147,7 @@ describe('bootstrap of an empty phone', () => {
     );
     const exportFile = await services.exportAllData();
     expect(exportFile.data.workouts).toHaveLength(4); // the cloud-only ones stay out
-    expect(exportFile.version).toBe(8);
+    expect(exportFile.version).toBe(9);
   });
 
   it('opens an old workout: with signal it is downloaded and editable, without it comes from the digest', async () => {

@@ -11,6 +11,7 @@
  * - Returned objects are copies: mutating them never mutates stored state.
  * - Lists are returned in their natural order (`order` / `setIndex` ascending) unless noted.
  */
+import type { WorkoutComment } from './coach';
 import type {
   Accessory,
   Equipment,
@@ -146,9 +147,16 @@ export interface ExerciseRepo {
 
 export interface RoutineListItem extends Routine {
   dayCount: number;
+  /**
+   * V3, derived on read (never stored): an assigned program (authorId ≠ ownerId). Hide edit, rename,
+   * reorder and delete actions; activate, archive and training still work.
+   */
+  readOnly?: boolean;
 }
 
 export interface RoutineDayDetail extends RoutineDay {
+  /** V3, derived on read: the day belongs to an assigned (read-only) routine. */
+  readOnly?: boolean;
   exercises: PlannedExercise[];
   /** v5: the day's live groups (deleted ones excluded), in the order of their first member. */
   groups: PlannedGroup[];
@@ -161,6 +169,8 @@ export interface GroupRests {
 }
 
 export interface RoutineDetail extends Routine {
+  /** V3, derived on read: see RoutineListItem.readOnly. */
+  readOnly?: boolean;
   days: RoutineDayDetail[];
 }
 
@@ -481,7 +491,27 @@ export interface DataSnapshot {
    * without weeks creates one week per routine.
    */
   routineWeeks?: RoutineWeek[];
+  /** v10 (V3): coaches' comments on the workouts. Optional so older snapshots still type-check. */
+  workoutComments?: WorkoutComment[];
   settings: Settings;
+}
+
+// ---------------------------------------------------------------------------
+// Workout comments (V3, docs/V3-PLAN.md §1)
+// ---------------------------------------------------------------------------
+
+/**
+ * A coach's comments on the student's workouts. The phone never creates or edits them: they come
+ * from the pull (`upsertFromSync`, which does not echo to the outbox) and the student only marks
+ * them read.
+ */
+export interface WorkoutCommentRepo {
+  /** Live (not deleted) comments of one workout, oldest first. */
+  listByWorkout(workoutId: ID): Promise<WorkoutComment[]>;
+  /** What a pulled row does: stores it as it came, with no outbox entry. */
+  upsertFromSync(comment: WorkoutComment): Promise<void>;
+  /** Sets `readAt` (now) when still unread; the only local write. NotFoundError for an unknown id. */
+  markRead(id: ID): Promise<WorkoutComment>;
 }
 
 export interface BackupRepo {
@@ -499,5 +529,7 @@ export interface Repositories {
   settings: SettingsRepo;
   /** v6 */
   accessories: AccessoryRepo;
+  /** v10 (V3) */
+  comments: WorkoutCommentRepo;
   backup: BackupRepo;
 }

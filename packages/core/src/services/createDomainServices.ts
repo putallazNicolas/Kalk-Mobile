@@ -40,7 +40,12 @@ import {
 } from '../contracts';
 import { groupLabels } from '../groups';
 import { summarizePlannedSets } from '../plan';
-import { assertEditableWorkout, sortAccessoryIds, trackingFields } from '../rules';
+import {
+  assertEditableWorkout,
+  assertExerciseWritable,
+  sortAccessoryIds,
+  trackingFields,
+} from '../rules';
 import { digestsOf } from '../sync/digestRepo';
 import { convertPlannedSets, repsListToDurations, repsToSeconds } from '../trackingConversion';
 import { combinationRecords, setBehind, type DigestCombination } from './accessoryRecords';
@@ -848,6 +853,7 @@ export const createDomainServices: CreateDomainServices = (repos, options = {}) 
       const snapshot = await repos.backup.snapshot();
       const current = snapshot.exercises.find((e) => e.id === exerciseId);
       if (!current) throw new NotFoundError('Exercise', exerciseId);
+      assertExerciseWritable(current);
       const converts = change.trackingType !== current.trackingType;
       const fields = trackingFields(
         change.trackingType,

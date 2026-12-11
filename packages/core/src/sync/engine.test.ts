@@ -459,3 +459,75 @@ describe('logout', () => {
     expect(a.engine.getSnapshot().status).toBe('todoSubido');
   });
 });
+
+describe('read-only rows written by a coach (V3)', () => {
+  const COACH = 'coach-1';
+  const STAMP = '2026-12-01T10:00:00.000Z#0000@coach:coach-1';
+  const routinePayload = (userId: string) => ({
+    id: 'asg-1',
+    name: 'Del profe',
+    isActive: false,
+    archived: false,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    ownerId: userId,
+    createdBy: COACH,
+    authorId: COACH,
+    authorName: 'Lucía',
+  });
+
+  const withAssignedProgram = async () => {
+    const { clock, server } = setup();
+    const a = await phone(server, clock);
+    const session = server.createSession('a@x.com');
+    await a.engine.login(session);
+    server.injectRow(session.user.id, {
+      entity: 'routine',
+      id: 'asg-1',
+      updatedAt: STAMP,
+      deletedAt: null,
+      payload: routinePayload(session.user.id),
+    });
+    await a.engine.syncNow();
+    return { clock, server, a, session };
+  };
+
+  it('pulls an assigned program locked, and activating it syncs without touching the rest', async () => {
+    const { server, a, session } = await withAssignedProgram();
+    expect((await a.repos.routines.getById('asg-1'))?.readOnly).toBe(true);
+    await a.repos.routines.setActive('asg-1');
+    await a.engine.syncNow();
+    expect(a.engine.getSnapshot()).toMatchObject({ status: 'todoSubido', pending: 0 });
+    const row = server.rowsOf(session.user.id).find((r) => r.id === 'asg-1');
+    expect(row?.payload).toMatchObject({ isActive: true, name: 'Del profe', authorId: COACH });
+    expect((await a.repos.routines.getById('asg-1'))?.isActive).toBe(true);
+  });
+
+  it('applies `current` on a read_only rejection and drops the pending change', async () => {
+    const { server, a, session } = await withAssignedProgram();
+    // an edit that skipped the repository lock (an older app version, say)
+    await a.driver.run(`UPDATE routines SET "name" = 'Cambiado a mano' WHERE "id" = 'asg-1'`);
+    expect(await a.store.pendingCount()).toBe(1);
+    const pushes = () => server.requests.filter((r) => r.path === '/sync/push').length;
+
+    await a.engine.syncNow();
+
+    expect((await a.repos.routines.getById('asg-1'))?.name).toBe('Del profe');
+    expect(await a.store.pendingCount()).toBe(0);
+    expect(a.engine.getSnapshot()).toMatchObject({ status: 'todoSubido', pending: 0 });
+    const row = server.rowsOf(session.user.id).find((r) => r.id === 'asg-1');
+    expect(row?.payload).toMatchObject({ name: 'Del profe' });
+    // nothing is resent
+    const sent = pushes();
+    await a.engine.syncNow();
+    expect(pushes()).toBe(sent);
+  });
+
+  it('restores a deleted coach row the same way', async () => {
+    const { a } = await withAssignedProgram();
+    await a.driver.run(`DELETE FROM routines WHERE "id" = 'asg-1'`);
+    await a.engine.syncNow();
+    expect((await a.repos.routines.getById('asg-1'))?.name).toBe('Del profe');
+    expect(await a.store.pendingCount()).toBe(0);
+  });
+});

@@ -3,6 +3,7 @@ import type { RepositoriesWithDigests } from '../sync/digestRepo';
 import { EXERCISE_SEED, buildSeedAccessories, seedExerciseId } from '../seed';
 import { createAccessoryRepo } from './accessories';
 import { createBackupRepo } from './backup';
+import { createCommentRepo } from './comments';
 import { createDigestRepo } from './digests';
 import { createExerciseRepo } from './exercises';
 import { createRoutineRepo } from './routines';
@@ -61,6 +62,7 @@ export function createInMemoryRepositories(
     workouts: createWorkoutRepo(ctx),
     settings: createSettingsRepo(ctx),
     accessories: createAccessoryRepo(ctx),
+    comments: createCommentRepo(ctx),
     backup: createBackupRepo(ctx),
     digests: createDigestRepo(ctx),
   };
