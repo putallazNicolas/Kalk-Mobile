@@ -9,3 +9,5 @@ export const PREVIEW_SYNC: Partial<SyncSnapshot> | null = null;
 /** Native: only the database says which workouts are only in the account. */
 export const PREVIEW_CLOUD = false;
 export const PREVIEW_CLOUD_STATE: 'downloading' | 'error' | undefined = undefined;
+/** Native: the real coach API decides. */
+export const PREVIEW_COACH: string | null = null;

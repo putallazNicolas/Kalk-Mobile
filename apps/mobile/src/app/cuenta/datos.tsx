@@ -15,6 +15,7 @@ import { Icon } from '../../components/icons';
 import { Text } from '../../components/Text';
 import { useRepositories } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
+import { pendingInvite } from '../../lib/coach/pendingInvite';
 import { useIsOnline } from '../../lib/sync/useIsOnline';
 import { useSyncEngine, useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { transferTotal, transferView } from '../../lib/sync/transfer';
@@ -55,6 +56,13 @@ export default function TransferRoute() {
   function leave() {
     if (merged) void engine.acknowledgeMerged().catch(() => undefined);
     if (router.canDismiss()) router.dismissAll();
+    // A student who came to get an account to accept an invite goes back to it (design/S12 P3).
+    const code = pendingInvite.get();
+    if (code) {
+      pendingInvite.clear();
+      router.replace({ pathname: '/profe/aceptar', params: { codigo: code } });
+      return;
+    }
     router.replace('/');
   }
   const leaveNow = useRef(leave);
