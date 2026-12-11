@@ -115,6 +115,12 @@ export async function renderCoach(
   const cache = options.cache ?? createCoachCache();
   const repos = createInMemoryRepositories({ seed: false });
   await options.setup?.(repos);
+  // The coach side reads the same account state the SyncProvider preview shows.
+  const hasAccount = options.account ?? true;
+  const engine = {
+    ...idleSyncEngine,
+    getSnapshot: () => ({ ...idleSyncEngine.getSnapshot(), hasAccount }),
+  };
   await render(
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider
@@ -128,7 +134,7 @@ export async function renderCoach(
             engine={idleSyncEngine}
             preview={{ hasAccount: options.account ?? true, ...options.snapshot }}
           >
-            <CoachProvider engine={idleSyncEngine} client={client} cache={cache}>
+            <CoachProvider engine={engine} client={client} cache={cache}>
               {ui}
             </CoachProvider>
           </SyncProvider>

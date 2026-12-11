@@ -20,6 +20,7 @@ import { transportFetch } from '../account/authClient';
 import { API_URL } from '../account/config';
 import { PREVIEW_COACH } from '../account/previewParams';
 import type { SyncEngineLike } from '../sync/SyncProvider';
+import { clearCoachMemory } from './cutNotice';
 import { createPreviewCoachClient } from './previewClient';
 
 interface CoachContextValue {
@@ -53,7 +54,7 @@ export function CoachProvider({
   cache,
   children,
 }: {
-  engine: Pick<SyncEngineLike, 'getAccessToken'>;
+  engine: Pick<SyncEngineLike, 'getAccessToken' | 'subscribe' | 'getSnapshot'>;
   client?: CoachClient;
   cache?: CoachCache;
   children: ReactNode;
@@ -73,18 +74,39 @@ export function CoachProvider({
     return { client: realClient, cache: realCache };
   }, [engine, client, cache]);
 
+  // The coach mode belongs to the account: the phone shows what the settings row says, read again each
+  // time the engine reports (login bootstrap, a pull, the sign-out wipe), never what an earlier account left.
   useEffect(() => {
     let alive = true;
-    void repos.settings.get().then(
-      (settings) => {
-        if (alive && PREVIEW_COACH === null) setMode(settings.coachMode);
-      },
-      () => undefined,
-    );
+    let hadAccount = engine.getSnapshot().hasAccount;
+    const reread = () =>
+      void repos.settings.get().then(
+        (settings) => {
+          if (alive && PREVIEW_COACH === null) setMode(settings.coachMode);
+        },
+        () => undefined,
+      );
+    // A phone without an account (signed out, or the app was closed after the wipe) has no coach memory.
+    if (!hadAccount && PREVIEW_COACH === null) void clearCoachMemory();
+    reread();
+    const off = engine.subscribe(() => {
+      const hasAccount = engine.getSnapshot().hasAccount;
+      if (hasAccount !== hadAccount) {
+        // Signed out or in: nothing cached or remembered about coaches belongs to the next account.
+        value.cache.clear();
+        if (!hasAccount) {
+          if (PREVIEW_COACH === null) setMode(false);
+          void clearCoachMemory();
+        }
+        hadAccount = hasAccount;
+      }
+      reread();
+    });
     return () => {
       alive = false;
+      off();
     };
-  }, [repos]);
+  }, [repos, engine, value.cache]);
 
   const setCoachMode = useCallback(
     async (next: boolean) => {
