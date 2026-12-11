@@ -34,6 +34,10 @@
 
 Ya hecho por el orquestador: el deploy a producción (no hace falta que lo corras).
 
+**Actualización (2026-12-11):** los pasos 1 y 2 están hechos: `api.kalk.com.ar`, `api-test.kalk.com.ar` y
+`kalk.com.ar` responden, y el código de producción llegó por email desde `codigo@kalk.com.ar`. Expo Go pasa a
+`https://api-test.kalk.com.ar`.
+
 **Pasar tus datos de pruebas a producción** (probado con tests: sube todo con los mismos ids)
 
 1. En Expo Go (pruebas): Perfil → **Exportar datos** → guardalo en Archivos o iCloud Drive.
