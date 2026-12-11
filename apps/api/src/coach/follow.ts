@@ -4,6 +4,10 @@ import {
   nextHlc,
   type ApiErrorCode,
   type CoachStudent,
+  type CoachStudentProgressPoint,
+  type CoachStudentProgressResponse,
+  type CoachStudentRecord,
+  type CoachStudentRecordsResponse,
   type CoachStudentExercise,
   type CoachStudentExercisesResponse,
   type CoachStudentRoutine,
@@ -34,30 +38,6 @@ const DEFAULT_PAGE = 20;
 /** Digests recomputed per follow-up request (the same budget as a push). */
 const RECOMPUTE_BUDGET = 25;
 const IN_CHUNK = 90;
-
-/** GET /coach/students/:id/records: personal bests of the student per exercise, from the digests. */
-export interface CoachStudentRecord {
-  exerciseId: ID;
-  maxWeightKg: { value: number; workoutId: ID; achievedAt: ISODateString } | null;
-  maxE1rmKg: { value: number; workoutId: ID; achievedAt: ISODateString } | null;
-}
-export interface CoachStudentRecordsResponse {
-  records: CoachStudentRecord[];
-}
-
-/** GET /coach/students/:id/progress?exerciseId=: one point per workout with completed sets, oldest first. */
-export interface CoachStudentProgressPoint {
-  workoutId: ID;
-  startedAt: ISODateString;
-  maxWeightKg: number;
-  maxE1rmKg: number;
-  volumeKg: number;
-  completedSets: number;
-}
-export interface CoachStudentProgressResponse {
-  exerciseId: ID;
-  points: CoachStudentProgressPoint[];
-}
 
 function fail(c: Ctx, status: 400 | 404, error: ApiErrorCode) {
   return c.json({ error }, status);

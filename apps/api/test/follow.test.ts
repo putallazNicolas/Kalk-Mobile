@@ -2,6 +2,8 @@ import {
   type AcceptInviteResponse,
   type AuthSession,
   type CoachStudentExercisesResponse,
+  type CoachStudentProgressResponse,
+  type CoachStudentRecordsResponse,
   type CoachStudentRoutinesResponse,
   type CoachStudentsResponse,
   type CoachWorkoutDetailResponse,

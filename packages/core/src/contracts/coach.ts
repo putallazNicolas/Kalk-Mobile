@@ -437,6 +437,30 @@ export interface CommentResponse {
   comment: WorkoutComment;
 }
 
+/** GET /coach/students/:id/records: personal bests of the student per exercise, from the digests. */
+export interface CoachStudentRecord {
+  exerciseId: ID;
+  maxWeightKg: { value: number; workoutId: ID; achievedAt: ISODateString } | null;
+  maxE1rmKg: { value: number; workoutId: ID; achievedAt: ISODateString } | null;
+}
+export interface CoachStudentRecordsResponse {
+  records: CoachStudentRecord[];
+}
+
+/** GET /coach/students/:id/progress?exerciseId=: one point per workout with completed sets, oldest first. */
+export interface CoachStudentProgressPoint {
+  workoutId: ID;
+  startedAt: ISODateString;
+  maxWeightKg: number;
+  maxE1rmKg: number;
+  volumeKg: number;
+  completedSets: number;
+}
+export interface CoachStudentProgressResponse {
+  exerciseId: ID;
+  points: CoachStudentProgressPoint[];
+}
+
 /** Events the server will push later (docs/V3-PLAN.md §10). `notify` is a no-op in V3. */
 export type NotificationEvent =
   | { kind: 'programAssigned'; assignmentId: ID; coachId: ID }
