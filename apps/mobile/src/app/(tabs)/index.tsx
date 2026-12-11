@@ -35,6 +35,7 @@ import {
   type WeekProgress,
 } from '../../components/home/HoyHeader';
 import { NewProgramCard } from '../../components/coach/NewProgramCard';
+import { commentersByWorkout } from '../../lib/coach/commenters';
 import { TodayCard } from '../../components/home/TodayCard';
 import { useRepositories, useServices } from '../../data/DataProvider';
 import { useHint } from '../../data/useHint';
@@ -93,12 +94,15 @@ async function findRecentPr(
 function RecentRow({
   item,
   unit,
+  commented,
   onPress,
   onDelete,
   onSwipe,
 }: {
   item: WorkoutListItem;
   unit: WeightUnit;
+  /** «Lucía comentó»: a coach comment not opened yet. */
+  commented?: string;
   onPress: () => void;
   onDelete: () => void;
   onSwipe: () => void;
@@ -128,6 +132,14 @@ function RecentRow({
               {item.workout.name}
             </Text>
             {item.workout.kind === 'free' ? <InfoTag label="Libre" /> : null}
+            {commented ? (
+              <View style={styles.commented}>
+                <View style={styles.commentedDot} />
+                <Text variant="pill" color="accent" numberOfLines={1}>
+                  {commented}
+                </Text>
+              </View>
+            ) : null}
             {item.workout.onlyInAccount === true ? (
               <View accessibilityLabel="Está en tu cuenta" accessible>
                 <Icon name="cloud" size={14} color="textTertiary" />
@@ -178,6 +190,10 @@ export default function HoyScreen() {
       findRecentPr(repos, services, new Date()),
       listNewPrograms(repos),
     ]);
+    const commented = await commentersByWorkout(
+      repos,
+      recent.map((r) => r.workout.id),
+    );
     const inProgressDetail = inProgress ? await repos.workouts.getById(inProgress.id) : null;
     const lastForRoutine = active
       ? await repos.workouts.getLastFinishedForRoutine(active.id)
@@ -195,6 +211,7 @@ export default function HoyScreen() {
       workoutsThisWeek: weekly[0]?.workouts ?? 0,
       recentPr,
       newPrograms,
+      commented,
     };
   }, [historyVersion]);
 
@@ -450,6 +467,7 @@ export default function HoyScreen() {
                   key={r.workout.id}
                   item={r}
                   unit={settings.unit}
+                  commented={data.commented[r.workout.id]}
                   onPress={() =>
                     router.push({
                       pathname: '/resumen/[workoutId]',
@@ -485,6 +503,8 @@ export default function HoyScreen() {
 }
 
 const styles = StyleSheet.create({
+  commented: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  commentedDot: { width: 8, height: 8, borderRadius: radii.pill, backgroundColor: colors.accent },
   recentName: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   recentNameText: { flexShrink: 1 },
   body: { flex: 1 },
