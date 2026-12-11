@@ -2,9 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { CoachStudent } from '@gym/core';
 
-import { useCoach } from '../../lib/coach/CoachProvider';
-import { acceptedText, activeProgram, lastWorkoutText, studentTag } from '../../lib/coach/students';
-import { useCoachLoad } from '../../lib/coach/useCoachLoad';
+import { acceptedText, lastWorkoutText, studentTag } from '../../lib/coach/students';
 import { colors, radii, space } from '../../theme';
 import { PressableScale } from '../PressableScale';
 import { Text } from '../Text';
@@ -24,19 +22,15 @@ export function StudentRow({
   onPress: () => void;
   first: boolean;
 }) {
-  const { client } = useCoach();
-  // The program only decorates the row: while it loads (or if it fails) the row still works.
-  const routines = useCoachLoad(`routines:${student.userId}`, () =>
-    client.routines(student.userId),
-  );
-  const program = routines.view ? activeProgram(routines.view.data.routines) : null;
   const tag = studentTag(student, nowMs);
   const never = !student.lastWorkoutAt;
   const last = student.lastWorkoutAt
     ? lastWorkoutText(student.lastWorkoutAt, nowMs)
     : `Todavía no entrenó · ${acceptedText(student.linkedAt, nowMs)}`;
-  const line = never ? last : [program?.name, last].filter(Boolean).join(' · ');
-  const target = program?.target ?? 0;
+  const line = never
+    ? last
+    : [student.programName, student.lastWorkoutName, last].filter(Boolean).join(' · ');
+  const target = student.weeklyTarget ?? 0;
   const done = student.workoutsSince;
   const count = target > 0 ? `${done}/${target}` : `${done}`;
   const tagText = tag?.kind === 'idle' ? `${tag.days} días sin entrenar` : 'Nueva';

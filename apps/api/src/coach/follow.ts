@@ -48,6 +48,57 @@ interface WorkoutRef {
   notes: string | null;
 }
 
+/**
+ * The caller's program per linked student, in two queries for the whole list: the student's active
+ * routine authored by the coach (name) and the busiest week of it (days per week).
+ */
+async function programsOf(
+  db: D1Database,
+  coachId: string,
+): Promise<Map<string, { programName: string; weeklyTarget: number }>> {
+  const mine = `owner_id IN (SELECT student_id FROM coach_links WHERE coach_id = ?1 AND status = 'active')`;
+  const [routines, days] = await Promise.all([
+    db
+      .prepare(
+        `SELECT owner_id, id, json_extract(payload, '$.name') AS name FROM sync_rows
+         WHERE entity = 'routine' AND author_id = ?1 AND ${mine} AND deleted_at IS NULL
+           AND json_extract(payload, '$.isActive') = 1
+           AND json_extract(payload, '$.archived') IS NOT 1
+           AND json_extract(payload, '$.deletedAt') IS NULL
+         ORDER BY updated_at DESC`,
+      )
+      .bind(coachId)
+      .all<{ owner_id: string; id: string; name: string }>(),
+    db
+      .prepare(
+        `SELECT json_extract(payload, '$.routineId') AS routine_id,
+           COALESCE(json_extract(payload, '$.weekId'), '') AS week_id, COUNT(*) AS n
+         FROM sync_rows
+         WHERE entity = 'routineDay' AND ${mine} AND deleted_at IS NULL
+           AND json_extract(payload, '$.deletedAt') IS NULL
+         GROUP BY routine_id, week_id`,
+      )
+      .bind(coachId)
+      .all<{ routine_id: string; week_id: string; n: number }>(),
+  ]);
+  const target = new Map<string, number>();
+  const byRoutine = new Map<string, { week_id: string; n: number }[]>();
+  for (const d of days.results)
+    byRoutine.set(d.routine_id, [...(byRoutine.get(d.routine_id) ?? []), d]);
+  for (const [routineId, weeks] of byRoutine) {
+    // Days without a week belong to every week of the routine.
+    const shared = weeks.find((w) => w.week_id === '')?.n ?? 0;
+    const counts = weeks.filter((w) => w.week_id !== '').map((w) => w.n + shared);
+    target.set(routineId, counts.length > 0 ? Math.max(...counts) : shared);
+  }
+  const out = new Map<string, { programName: string; weeklyTarget: number }>();
+  for (const r of routines.results) {
+    if (!out.has(r.owner_id))
+      out.set(r.owner_id, { programName: r.name, weeklyTarget: target.get(r.id) ?? 0 });
+  }
+  return out;
+}
+
 /** The routine → author map of a student (tombstoned routines too: their workouts keep their origin). */
 async function routineAuthors(db: D1Database, studentId: string) {
   const { results } = await db
@@ -55,6 +106,22 @@ async function routineAuthors(db: D1Database, studentId: string) {
     .bind(studentId)
     .all<{ id: string; author_id: string | null }>();
   return new Map(results.map((r) => [r.id, r.author_id ?? studentId]));
+}
+
+/** Reps of the heaviest set among the session's entries of one exercise, when it has any. */
+function heaviestReps(
+  sets: WorkoutDigest['exercises'],
+): { bestSetReps: number } | Record<string, never> {
+  let best: { weightKg: number; reps: number } | undefined;
+  for (const e of sets) {
+    const s = e.bestSet;
+    if (
+      s &&
+      (!best || s.weightKg > best.weightKg || (s.weightKg === best.weightKg && s.reps > best.reps))
+    )
+      best = s;
+  }
+  return best && best.reps > 0 ? { bestSetReps: best.reps } : {};
 }
 
 function chunks<T>(list: T[]): T[][] {
@@ -298,6 +365,9 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
         `SELECT l.id AS link_id, l.created_at, u.id AS user_id, ${NAME_SQL('u')} AS name, u.email,
            (SELECT MAX(json_extract(w.payload, '$.startedAt')) FROM sync_rows w
              WHERE w.owner_id = u.id AND w.entity = 'workout' AND w.deleted_at IS NULL) AS last_at,
+           (SELECT json_extract(w.payload, '$.name') FROM sync_rows w
+             WHERE w.owner_id = u.id AND w.entity = 'workout' AND w.deleted_at IS NULL
+             ORDER BY json_extract(w.payload, '$.startedAt') DESC LIMIT 1) AS last_name,
            (SELECT COUNT(*) FROM sync_rows w
              WHERE w.owner_id = u.id AND w.entity = 'workout' AND w.deleted_at IS NULL
                AND json_extract(w.payload, '$.startedAt') >= ?2) AS since_count
@@ -312,8 +382,10 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
         name: string;
         email: string;
         last_at: string | null;
+        last_name: string | null;
         since_count: number;
       }>();
+    const programs = await programsOf(db, me);
     const students = results.map((r): CoachStudent => ({
       userId: r.user_id,
       displayName: r.name,
@@ -322,6 +394,8 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
       linkedAt: r.created_at,
       ...(r.last_at === null ? {} : { lastWorkoutAt: r.last_at }),
       workoutsSince: r.since_count,
+      ...(r.last_name === null ? {} : { lastWorkoutName: r.last_name }),
+      ...programs.get(r.user_id),
     }));
     return c.json({ students } satisfies CoachStudentsResponse);
   });
@@ -519,6 +593,7 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
         maxE1rmKg: Math.max(...sets.map((e) => e.bests.maxE1rmKg)),
         volumeKg: sets.reduce((sum, e) => sum + e.volumeKg, 0),
         completedSets: sets.reduce((sum, e) => sum + e.completedSets, 0),
+        ...heaviestReps(sets),
       });
     }
     return c.json({ exerciseId, points } satisfies CoachStudentProgressResponse);

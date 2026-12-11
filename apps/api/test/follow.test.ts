@@ -281,6 +281,46 @@ describe('students', () => {
     expect(students[1]!.lastWorkoutAt).toBeUndefined();
     expect((await coach!.call('GET', '/coach/students?since=nope')).status).toBe(400);
   });
+
+  it('gives the last workout name and the coach program of each student in one call', async () => {
+    const h = makeHarness();
+    const [coach, other, ana, bea] = await people(h, 'coach', 'other', 'ana', 'bea');
+    await link(coach!, ana!);
+    await link(coach!, bea!);
+    await link(other!, ana!);
+    await seed([
+      ...workoutSeed(ana!.id, 'a1', 1),
+      ...workoutSeed(ana!.id, 'a2', 5),
+      ...routineSeed(ana!.id, 'r-mine', coach!.id),
+      {
+        entity: 'routineDay',
+        id: 'r-mine:d2',
+        owner: ana!.id,
+        author: coach!.id,
+        payload: {
+          id: 'r-mine:d2',
+          routineId: 'r-mine',
+          weekId: 'r-mine:w1',
+          name: 'Pull',
+          order: 1,
+        },
+      },
+      // Another coach's program and the student's own never count for this coach.
+      ...routineSeed(ana!.id, 'r-other', other!.id),
+      ...routineSeed(bea!.id, 'r-own', bea!.id),
+      ...routineSeed(bea!.id, 'r-old', coach!.id, { isActive: false }),
+    ]);
+    const { students } = await coach!.json<CoachStudentsResponse>('GET', '/coach/students');
+    expect(students[0]).toMatchObject({
+      displayName: 'ana',
+      lastWorkoutName: 'Entreno a2',
+      programName: 'Rutina r-mine',
+      weeklyTarget: 2,
+    });
+    expect(students[1]!.lastWorkoutName).toBeUndefined();
+    expect(students[1]!.programName).toBeUndefined();
+    expect(students[1]!.weeklyTarget).toBeUndefined();
+  });
 });
 
 describe('workouts', () => {
@@ -477,6 +517,7 @@ describe('routines, exercises, records and progress', () => {
       ['w2', 80],
       ['w3', 70],
     ]);
+    expect(progress.points.map((p) => p.bestSetReps)).toEqual([8, 8, 8]);
     expect((await coach!.call('GET', `/coach/students/${student!.id}/progress`)).status).toBe(400);
   });
 });

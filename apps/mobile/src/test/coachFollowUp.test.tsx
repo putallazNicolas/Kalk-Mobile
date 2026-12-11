@@ -63,16 +63,19 @@ function routine(over: Partial<CoachStudentRoutine> = {}): CoachStudentRoutine {
 
 describe('Mis alumnos', () => {
   it('orders by fewest workouts this week, tags idle and never-trained students', async () => {
+    const plan = { programName: 'Fuerza 4 días', weeklyTarget: 4 };
     const students = [
-      student('a', 'Juan Pérez', { workoutsSince: 3, lastWorkoutAt: ago(0) }),
-      student('b', 'Lautaro Benítez', { workoutsSince: 0, lastWorkoutAt: ago(9) }),
-      student('c', 'Ana Vega', { workoutsSince: 0 }),
-      student('d', 'Camila Ruiz', { workoutsSince: 1, lastWorkoutAt: ago(4) }),
+      student('a', 'Juan Pérez', {
+        workoutsSince: 3,
+        lastWorkoutAt: ago(0),
+        lastWorkoutName: 'Piernas A',
+        ...plan,
+      }),
+      student('b', 'Lautaro Benítez', { workoutsSince: 0, lastWorkoutAt: ago(9), ...plan }),
+      student('c', 'Ana Vega', { workoutsSince: 0, ...plan }),
+      student('d', 'Camila Ruiz', { workoutsSince: 1, lastWorkoutAt: ago(4), ...plan }),
     ];
-    const client = fakeClient({
-      students: jest.fn(async () => ok({ students })),
-      routines: jest.fn(async () => ok({ routines: [routine()] })),
-    });
+    const client = fakeClient({ students: jest.fn(async () => ok({ students })) });
     await renderCoach(<AlumnosScreen />, { client });
     expect(await screen.findByText('Lautaro Benítez')).toBeTruthy();
     expect(screen.getByText('9 días sin entrenar')).toBeTruthy();
@@ -85,7 +88,9 @@ describe('Mis alumnos', () => {
       .map((l) => l.split('.')[0]);
     // 0 workouts: Ana (never) before Lautaro (9 days ago); then Camila (1), then Juan (3).
     expect(names).toEqual(['Ana Vega', 'Lautaro Benítez', 'Camila Ruiz', 'Juan Pérez']);
-    await waitFor(() => expect(screen.getAllByText('0/4').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('0/4').length).toBeGreaterThan(0);
+    expect(screen.getByText('Fuerza 4 días · Piernas A · hoy')).toBeTruthy();
+    expect(client.routines).not.toHaveBeenCalled();
   });
 
   it('with 30 students and long names shows the search and filters by name', async () => {

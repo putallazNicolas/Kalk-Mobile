@@ -31,8 +31,8 @@ export function chartPointsOf(
       monthLabel: formatMonthShort(d),
       weight: kgToUnit(p.maxWeightKg, unit),
       e1rm: kgToUnit(p.maxE1rmKg, unit),
-      // The server sends no reps of the best set: the chart shows just the weight.
-      reps: 0,
+      // No reps (timed work, or an older server): the chart shows just the weight.
+      reps: p.bestSetReps ?? 0,
       pr,
     };
   });

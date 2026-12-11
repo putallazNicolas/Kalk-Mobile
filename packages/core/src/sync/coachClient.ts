@@ -18,6 +18,7 @@ import type {
   InvitePreview,
   ISODateString,
   LinksResponse,
+  ProfileRead,
   ProfileUpdate,
   UpdateAssignmentRequest,
   UpdateAssignmentResponse,
@@ -43,11 +44,6 @@ export type CoachResult<T> =
 
 /** Where the access token comes from: `SyncEngine.getAccessToken` (same session, same refresh). */
 export type CoachTokenSource = (forceRefresh?: boolean) => Promise<string | null>;
-
-/** GET /me/profile: `null` until the person sets a name. */
-export interface ProfileRead {
-  displayName: string | null;
-}
 
 export interface WorkoutsPageOptions {
   cursor?: string;

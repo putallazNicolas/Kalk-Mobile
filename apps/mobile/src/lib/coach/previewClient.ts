@@ -79,7 +79,9 @@ function students(kind: string): CoachStudent[] {
     linkId: `l-${name}`,
     linkedAt: ago(since),
     workoutsSince: done,
-    ...(last === null ? {} : { lastWorkoutAt: ago(last) }),
+    ...(last === null ? {} : { lastWorkoutAt: ago(last), lastWorkoutName: 'Piernas A' }),
+    programName: 'Fuerza 4 días',
+    weeklyTarget: 4,
   });
   if (kind === 'seguimiento')
     return [
