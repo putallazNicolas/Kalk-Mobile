@@ -12,14 +12,20 @@
 
 **Para probar en Expo Go, de punta a punta (dos cuentas, entorno de pruebas)**
 
-1. Profe: Perfil → «Soy profe» → Invitar → compartí el link `kalk.com.ar/i/…`; el alumno lo abre y acepta.
-2. Profe: Rutinas → ⋯ → «Asignar a alumnos»; el alumno lo ve en Rutinas con «armado por …» y candado.
+1. Profe: Perfil → «Soy profe» → Invitar → compartí el link `kalk.com.ar/i/…`. El alumno lo abre en el navegador (los
+   links que abren la app llegan con la app propia), copia el código y en Kalk va a Perfil → «Tengo un código» → acepta.
+2. Profe: Rutinas → ⋯ → «Asignar a alumnos»; el alumno ve la card «Programa nuevo» en Hoy («Empezar a usarlo») y, en
+   Rutinas, el programa con «DE LUCÍA …» y candado, sin poder editarlo («Duplicar como rutina mía» sí).
 3. Alumno: modo avión, entrená y terminá; al volver la señal el profe lo ve en la ficha (series con punto naranja).
 4. Profe: abrí el entreno y comentá; el alumno ve el comentario en Hoy y en el resumen.
 5. Alumno: Mis profes → «Dejar» → Rutinas conserva el programa como tuyo, sin candado y sin comentarios.
 6. Repetí 1-4 y cortá desde el profe (ficha → ⋯ → «Quitar alumno»): el alumno ve el aviso una vez al sincronizar.
 7. Con dos profes, cortá solo uno: el aviso nombra solo al que se fue.
 8. Modo avión al cortar: «Sin señal: no pudimos …», y el vínculo sigue.
+
+Consumo de toda la etapa 2: 2 subagentes `sonnet`, reusados con SendMessage (7 PRs: #128–#133 y este); ninguno `opus`.
+
+Arreglos tras la prueba con dos cuentas: «Soy profe» por cuenta (`CoachProvider` relee el ajuste y limpia la memoria del profe al cambiar de cuenta) y el campo de comentario sin temblor (#136). Consumo: 2 subagentes `sonnet` reusados; ninguno `opus`.
 
 **Mirar en el iPhone / Android** (la vista web no lo simula; lista de todo el modo profe):
 
