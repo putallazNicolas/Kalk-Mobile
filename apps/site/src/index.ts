@@ -1,4 +1,5 @@
-import { homePage, notFoundPage, privacyEn, privacyEs } from './pages';
+import { HOME_CSP, homePage } from './home';
+import { notFoundPage, privacyEn, privacyEs } from './pages';
 
 const HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -8,8 +9,9 @@ const HEADERS = {
   'Cache-Control': 'public, max-age=3600',
 };
 
-function html(body: string, status = 200): Response {
-  return new Response(body, { status, headers: HEADERS });
+function html(body: string, status = 200, csp?: string): Response {
+  const headers = csp ? { ...HEADERS, 'Content-Security-Policy': csp } : HEADERS;
+  return new Response(body, { status, headers });
 }
 
 export default {
@@ -21,7 +23,15 @@ export default {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
     switch (path) {
       case '/':
-        return html(homePage());
+        return html(
+          homePage({
+            siteUrl: env.SITE_URL,
+            helloEmail: env.HELLO_EMAIL,
+            year: new Date().getUTCFullYear(),
+          }),
+          200,
+          HOME_CSP,
+        );
       case '/privacidad':
         return html(privacyEs(env.CONTACT_EMAIL));
       case '/privacy':

@@ -8,8 +8,13 @@
   "account_id": "<CLOUDFLARE_ACCOUNT_ID>",
   "workers_dev": true,
   "observability": { "enabled": true },
+  // Files in ./public (og image, favicons) are served before the Worker runs; the Worker handles the rest.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
   "vars": {
     // Contact address shown in the privacy policy.
     "CONTACT_EMAIL": "privacidad@kalk.com.ar",
+    // Public origin (og:image, og:url) and the contact address shown on the home.
+    "SITE_URL": "https://kalk.com.ar",
+    "HELLO_EMAIL": "hola@kalk.com.ar",
   },
 }
