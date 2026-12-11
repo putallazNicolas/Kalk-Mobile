@@ -3,6 +3,7 @@
  * Owned by the orchestrator.
  */
 import type { ID, ISODateString, WorkoutKind } from './entities';
+import type { WorkoutPlanDiff } from './coach';
 import type { BestSet, BestTimeSet } from './services';
 
 // ---------------------------------------------------------------------------
@@ -213,7 +214,8 @@ export interface SyncPullResponse {
 
 /** Newest workouts (by startedAt) that a bootstrap sends complete; older ones as digests. */
 export const BOOTSTRAP_FULL_WORKOUTS = 4;
-export const WORKOUT_DIGEST_VERSION = 1;
+/** 2 (V3): adds `planDiff`. Digests of version 1 stay readable; the server recomputes them. */
+export const WORKOUT_DIGEST_VERSION = 2;
 
 /** Record-relevant bests of one exercise in one workout, from its completed sets. */
 export interface WorkoutDigestBests {
@@ -261,7 +263,8 @@ export interface WorkoutDigestExercise {
  * workout's rows change and stores the result.
  */
 export interface WorkoutDigest {
-  version: typeof WORKOUT_DIGEST_VERSION;
+  /** 1 = before V3 (no `planDiff`). New digests are WORKOUT_DIGEST_VERSION. */
+  version: 1 | typeof WORKOUT_DIGEST_VERSION;
   workoutId: ID;
   kind: WorkoutKind;
   name: string;
@@ -278,6 +281,11 @@ export interface WorkoutDigest {
   accessoriesTracked: boolean;
   /** In workout order. */
   exercises: WorkoutDigestExercise[];
+  /**
+   * V3 (docs/V3-PLAN.md §5): what changed against the plan. Only on routine workouts with a plan
+   * snapshot, and only from version 2.
+   */
+  planDiff?: WorkoutPlanDiff;
 }
 
 /**

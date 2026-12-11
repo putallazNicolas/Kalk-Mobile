@@ -415,7 +415,7 @@ describe('digests', () => {
     const { c } = await setup();
     await seed(c, 6);
     const d = (await c.bootstrapAll()).digests[0] as WorkoutDigest;
-    expect(d).toMatchObject({ version: 1, kind: 'free' });
+    expect(d).toMatchObject({ version: 2, kind: 'free' });
     expect(d.name).toMatch(/^Entreno \d$/);
     expect(typeof d.startedAt).toBe('string');
   });

@@ -11,6 +11,7 @@ import {
   type WorkoutSetAccessory,
 } from '../contracts';
 import { groupLabels } from '../groups';
+import { computePlanDiff, type PlannedDayForDiff } from '../planDiff';
 import { EXERCISE_SEED, seedExerciseId } from '../seed';
 import { combinationOf } from '../services/accessoryRecords';
 import {
@@ -43,6 +44,8 @@ export interface WorkoutDigestInput {
   exercises: { id: ID; usesLoad?: boolean }[];
   /** "Now" for a workout still in progress (its duration runs to it). Default: its start. */
   now?: string;
+  /** The routine day now, for the planned weights of `planDiff` (weightChanged). Optional. */
+  plannedDay?: PlannedDayForDiff;
 }
 
 const bestsOf = (sets: WorkoutSet[], usesLoad: boolean): WorkoutDigestBests => ({
@@ -116,6 +119,15 @@ export function computeWorkoutDigest(input: WorkoutDigestInput): WorkoutDigest {
   });
 
   const allSets = exercises.flatMap((we) => setsOf.get(we.id) ?? []);
+  // V3 (docs/V3-PLAN.md §5): what changed against the plan, from the workout's own snapshots.
+  const planDiff = computePlanDiff(
+    {
+      ...workout,
+      exercises: exercises.map((we) => ({ ...we, sets: setsOf.get(we.id) ?? [] })),
+      groups: liveGroups,
+    },
+    input.plannedDay,
+  );
   return {
     version: WORKOUT_DIGEST_VERSION,
     workoutId: workout.id,
@@ -134,6 +146,7 @@ export function computeWorkoutDigest(input: WorkoutDigestInput): WorkoutDigest {
     exerciseCount: digestExercises.filter((e) => e.completedSets > 0).length,
     accessoriesTracked: tracked,
     exercises: digestExercises,
+    ...(planDiff !== undefined ? { planDiff } : {}),
   };
 }
 
@@ -154,7 +167,7 @@ const isLive = (row: DigestSyncRow): row is DigestSyncRow & { payload: Record<st
  */
 export function digestFromSyncRows(
   rows: DigestSyncRow[],
-  options: { now?: string } = {},
+  options: { now?: string; plannedDay?: PlannedDayForDiff } = {},
 ): WorkoutDigest | null {
   const live = rows.filter(isLive);
   const of = <T>(entity: string): T[] =>
@@ -179,5 +192,6 @@ export function digestFromSyncRows(
     workoutSetAccessories: of<WorkoutSetAccessory>('workoutSetAccessory'),
     exercises,
     ...(options.now !== undefined ? { now: options.now } : {}),
+    ...(options.plannedDay !== undefined ? { plannedDay: options.plannedDay } : {}),
   });
 }
