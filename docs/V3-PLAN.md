@@ -275,7 +275,7 @@ en el teléfono o en el panel web, y las asigna desde ahí.
 ## 11. Base local (PR 5, migración v10)
 
 - **Bloqueo:** una rutina con `authorId` ≠ la cuenta es de solo lectura, y también sus semanas, días, planificados y
-  grupos, y los ejercicios con `authorId` ≠ la cuenta. Los repos tiran `ReadOnlyRoutineError` o `ReadOnlyExerciseError`.
+  grupos, y los ejercicios con `authorId` ≠ la cuenta. Los repos tiran `ReadOnlyByCoachError`.
   Sí se puede activar y archivar. Cuando el servidor los "suelta" (§6), llegan con `authorId` = la cuenta y se
   desbloquean solos: el teléfono no necesita conocer los vínculos.
 - Tabla `workout_comments`, con triggers de outbox como el resto. Solo `readAt` se escribe desde el teléfono.
