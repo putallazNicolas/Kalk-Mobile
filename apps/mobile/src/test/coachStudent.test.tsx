@@ -8,7 +8,7 @@ import WorkoutScreen from '../app/entrenando/[workoutId]';
 import RoutineScreen from '../app/rutina/[routineId]';
 import { ConfirmHost } from '../components/ConfirmDialog';
 
-import { assignedBy, makeRoutine, renderWith, settle } from './coachHarness';
+import { assignedBy, makeRoutine, renderWith, settle } from './assignHarness';
 import { router, routeParams } from './routerMock';
 
 jest.mock(

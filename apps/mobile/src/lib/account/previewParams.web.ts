@@ -85,3 +85,10 @@ export const PREVIEW_CLOUD: boolean =
 /** Web preview only: `?cloud=downloading|error` freezes the old workout on that download state. */
 export const PREVIEW_CLOUD_STATE: 'downloading' | 'error' | undefined =
   cloudParam === 'downloading' || cloudParam === 'error' ? cloudParam : undefined;
+
+/**
+ * Web preview only: `?coach=vacio|lista|muchas|offline|dos|alumno` fakes the coach API (and turns coach
+ * mode on) to draw design/P1 to P3 without a server: no invites, a few, 30, no signal, or two coaches (`alumno`: one coach, coach mode off).
+ */
+export const PREVIEW_COACH: string | null =
+  typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('coach');

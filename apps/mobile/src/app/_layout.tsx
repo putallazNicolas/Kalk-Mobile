@@ -32,6 +32,7 @@ import { PreviewInsets } from '../components/PreviewInsets';
 import { DataProvider } from '../data/DataProvider';
 import { createAppData, type AppData } from '../data/createAppData';
 import { installRestNotificationHandler } from '../lib/restNotifications';
+import { CoachProvider } from '../lib/coach/CoachProvider';
 import { SyncProvider } from '../lib/sync/SyncProvider';
 import { colors, motion } from '../theme';
 
@@ -157,108 +158,134 @@ function App({ data }: { data: AppData }) {
   return (
     <DataProvider repositories={data.repositories}>
       <SyncProvider engine={data.engine}>
-        <ThemeProvider value={navigationTheme}>
-          {/*
-           * Stack navigation, option A of design/L5 (S5 box "22:30"): native header with only the back
-           * chevron, in bone, no title in the bar (the big title lives in the content) and no orange.
-           * `title` on every screen is still set: VoiceOver and the long-press back menu read it.
-           */}
-          <Stack
-            screenOptions={{
-              headerBackButtonDisplayMode: 'minimal',
-              headerTintColor: colors.textPrimary,
-              headerTitle: '',
-              headerShadowVisible: false,
-              headerStyle: { backgroundColor: colors.background },
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="rutina/[routineId]" options={{ title: 'Rutina' }} />
-            <Stack.Screen name="rutina/dia/[dayId]" options={{ title: 'Día' }} />
-            <Stack.Screen
-              name="rutina/ejercicio/[plannedId]"
-              options={{ title: 'Editar ejercicio', ...sheetOptions }}
-            />
-            <Stack.Screen
-              name="rutina/descanso/[plannedId]"
-              options={{ title: 'Descanso', ...sheetOptions }}
-            />
-            <Stack.Screen
-              name="rutina/grupo/[groupId]"
-              options={{ title: 'Grupo', ...sheetOptions }}
-            />
-            {/* P6 board 2: the chooser is a sheet drawn by the screen itself (dimmed routine behind). */}
-            <Stack.Screen
-              name="asignar/[routineId]"
-              options={{
-                title: 'Asignar a alumnos',
-                presentation: 'transparentModal',
-                animation: 'slide_from_bottom',
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.transparent },
+        <CoachProvider engine={data.engine}>
+          <ThemeProvider value={navigationTheme}>
+            {/*
+             * Stack navigation, option A of design/L5 (S5 box "22:30"): native header with only the back
+             * chevron, in bone, no title in the bar (the big title lives in the content) and no orange.
+             * `title` on every screen is still set: VoiceOver and the long-press back menu read it.
+             */}
+            <Stack
+              screenOptions={{
+                headerBackButtonDisplayMode: 'minimal',
+                headerTintColor: colors.textPrimary,
+                headerTitle: '',
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: colors.background },
+                contentStyle: { backgroundColor: colors.background },
               }}
-            />
-            {/* P6 board 3: a pushed screen. */}
-            <Stack.Screen name="asignar/revisar" options={{ title: 'Revisar asignación' }} />
-            <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
-            <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
-            <Stack.Screen
-              name="agregar-ejercicio"
-              options={{ title: 'Agregar ejercicio', ...sheetOptions }}
-            />
-            <Stack.Screen name="ejercicio/nuevo" options={{ title: 'Crear ejercicio' }} />
-            <Stack.Screen
-              name="ejercicio/[exerciseId]/editar"
-              options={{ title: 'Editar ejercicio' }}
-            />
-            <Stack.Screen name="elegir-dia" options={{ title: 'Elegir día' }} />
-            <Stack.Screen
-              name="accesorio/nuevo"
-              options={{ title: 'Crear accesorio', ...sheetOptions }}
-            />
-            <Stack.Screen
-              name="entrenando/[workoutId]"
-              options={{
-                title: 'Entrenando',
-                headerShown: false,
-                gestureEnabled: false,
-                animation: 'fade',
-              }}
-            />
-            {/* Account flow (design/S11): full screens, no native header, A1 is a root (no back). */}
-            <Stack.Screen
-              name="cuenta/bienvenida"
-              options={{ title: 'Bienvenida', headerShown: false, gestureEnabled: false }}
-            />
-            <Stack.Screen name="cuenta/email" options={{ title: 'Email', headerShown: false }} />
-            <Stack.Screen name="cuenta/codigo" options={{ title: 'Código', headerShown: false }} />
-            <Stack.Screen
-              name="cuenta/datos"
-              options={{ title: 'Tus datos', headerShown: false, gestureEnabled: false }}
-            />
-            <Stack.Screen
-              name="cuenta/pedido"
-              options={{ title: 'Crear cuenta', headerShown: false, gestureEnabled: false }}
-            />
-            <Stack.Screen
-              name="cuenta/privacidad"
-              options={{ title: 'Privacidad', headerShown: false }}
-            />
-            <Stack.Screen name="cuenta/index" options={{ title: 'Cuenta', headerShown: false }} />
-            <Stack.Screen
-              name="cuenta/borrar"
-              options={{ title: 'Borrar cuenta', headerShown: false }}
-            />
-            <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
-            <Stack.Screen
-              name="reordenar/[workoutId]"
-              options={{ title: 'Reordenar ejercicios', ...sheetOptions }}
-            />
-          </Stack>
-          <ConfirmHost />
-          <UndoToastHost />
-        </ThemeProvider>
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="rutina/[routineId]" options={{ title: 'Rutina' }} />
+              <Stack.Screen name="rutina/dia/[dayId]" options={{ title: 'Día' }} />
+              <Stack.Screen
+                name="rutina/ejercicio/[plannedId]"
+                options={{ title: 'Editar ejercicio', ...sheetOptions }}
+              />
+              <Stack.Screen
+                name="rutina/descanso/[plannedId]"
+                options={{ title: 'Descanso', ...sheetOptions }}
+              />
+              <Stack.Screen
+                name="rutina/grupo/[groupId]"
+                options={{ title: 'Grupo', ...sheetOptions }}
+              />
+              {/* P6 board 2: the chooser is a sheet drawn by the screen itself (dimmed routine behind). */}
+              <Stack.Screen
+                name="asignar/[routineId]"
+                options={{
+                  title: 'Asignar a alumnos',
+                  presentation: 'transparentModal',
+                  animation: 'slide_from_bottom',
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.transparent },
+                }}
+              />
+              {/* P6 board 3: a pushed screen. */}
+              <Stack.Screen name="asignar/revisar" options={{ title: 'Revisar asignación' }} />
+              <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
+              <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
+              <Stack.Screen
+                name="agregar-ejercicio"
+                options={{ title: 'Agregar ejercicio', ...sheetOptions }}
+              />
+              <Stack.Screen name="ejercicio/nuevo" options={{ title: 'Crear ejercicio' }} />
+              <Stack.Screen
+                name="ejercicio/[exerciseId]/editar"
+                options={{ title: 'Editar ejercicio' }}
+              />
+              <Stack.Screen name="elegir-dia" options={{ title: 'Elegir día' }} />
+              <Stack.Screen
+                name="accesorio/nuevo"
+                options={{ title: 'Crear accesorio', ...sheetOptions }}
+              />
+              <Stack.Screen
+                name="entrenando/[workoutId]"
+                options={{
+                  title: 'Entrenando',
+                  headerShown: false,
+                  gestureEnabled: false,
+                  animation: 'fade',
+                }}
+              />
+              {/* Account flow (design/S11): full screens, no native header, A1 is a root (no back). */}
+              <Stack.Screen
+                name="cuenta/bienvenida"
+                options={{ title: 'Bienvenida', headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen name="cuenta/email" options={{ title: 'Email', headerShown: false }} />
+              <Stack.Screen
+                name="cuenta/codigo"
+                options={{ title: 'Código', headerShown: false }}
+              />
+              <Stack.Screen
+                name="cuenta/datos"
+                options={{ title: 'Tus datos', headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="cuenta/pedido"
+                options={{ title: 'Crear cuenta', headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="cuenta/privacidad"
+                options={{ title: 'Privacidad', headerShown: false }}
+              />
+              <Stack.Screen name="cuenta/index" options={{ title: 'Cuenta', headerShown: false }} />
+              <Stack.Screen
+                name="cuenta/borrar"
+                options={{ title: 'Borrar cuenta', headerShown: false }}
+              />
+              {/* Coach side (design/S12): the intro is a sheet, the rest are full screens with their own back. */}
+              <Stack.Screen
+                name="profe/intro"
+                options={{ title: 'Entrenar a otros', ...sheetOptions }}
+              />
+              <Stack.Screen
+                name="profe/invitar"
+                options={{ title: 'Invitar alumno', headerShown: false }}
+              />
+              <Stack.Screen
+                name="profe/codigo"
+                options={{ title: 'Código de tu profe', headerShown: false }}
+              />
+              <Stack.Screen
+                name="profe/aceptar"
+                options={{ title: 'Invitación', headerShown: false }}
+              />
+              <Stack.Screen
+                name="profe/mis-profes"
+                options={{ title: 'Mis profes', headerShown: false }}
+              />
+              <Stack.Screen name="resumen/[workoutId]" options={{ title: 'Resumen' }} />
+              <Stack.Screen
+                name="reordenar/[workoutId]"
+                options={{ title: 'Reordenar ejercicios', ...sheetOptions }}
+              />
+            </Stack>
+            <ConfirmHost />
+            <UndoToastHost />
+          </ThemeProvider>
+        </CoachProvider>
       </SyncProvider>
     </DataProvider>
   );

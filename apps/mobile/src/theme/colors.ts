@@ -17,6 +17,8 @@ export const colors = {
   accent: '#FF5B1F',
   accentPressed: '#E04A12',
   accentMuted: 'rgba(255,91,31,0.12)',
+  /** Active destination of the Android NavigationBar (design/S12): the accent at 22 %. */
+  accentPill: 'rgba(255,91,31,0.22)',
   accentFaint: 'rgba(255,91,31,0.10)',
   /** Start of the 1.2 s highlight of a just-saved exercise row (fades to accentFaint). */
   accentHighlight: 'rgba(255,91,31,0.32)',

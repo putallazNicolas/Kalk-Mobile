@@ -12,6 +12,7 @@ export const router = {
   dismissAll: jest.fn(),
   setParams: jest.fn(),
   canGoBack: jest.fn(() => true),
+  canDismiss: jest.fn(() => false),
 };
 
 /** Minimal expo-router for screen tests: params, a router spy and focus effects run on mount. */

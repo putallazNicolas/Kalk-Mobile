@@ -32,6 +32,10 @@ import { useRepositories, useServices } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
 import { useFocusAsync } from '../../data/useFocusAsync';
 import { ACCOUNTS_AVAILABLE } from '../../lib/account/config';
+import { useCoach } from '../../lib/coach/CoachProvider';
+import { joinNames } from '../../lib/coach/inviteFormat';
+import { busyMessage, canTurnOffCoachMode } from '../../lib/coach/turnOff';
+import { useCoachLoad } from '../../lib/coach/useCoachLoad';
 import { syncSummary } from '../../lib/account/syncStatus';
 import { MOSTRAR_RESPALDO_ARCHIVO } from '../../lib/account/constants';
 import { configVersion } from '../../lib/appVersion';
@@ -99,6 +103,37 @@ export default function PerfilScreen() {
   // Hidden: a long press on the version in "Acerca de Kalk" (always shown while developing).
   const [diagnostics, setDiagnostics] = useState(__DEV__);
   const version = configVersion();
+  const coach = useCoach();
+  const myCoaches = useCoachLoad(
+    'links',
+    () => coach.client.listLinks(),
+    ACCOUNTS_AVAILABLE && account.hasAccount,
+  );
+  const coachNames =
+    myCoaches.view && !myCoaches.view.stale
+      ? myCoaches.view.data.asStudent.map((l) => l.other.displayName)
+      : [];
+  const [checking, setChecking] = useState(false);
+
+  async function turnOffCoachMode() {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const check = await canTurnOffCoachMode(coach.client);
+      if (check.ok) {
+        await coach.setCoachMode(false);
+        return;
+      }
+      if (check.reason === 'offline')
+        Alert.alert(
+          'Sin señal',
+          'Para apagar el modo profe tenemos que ver si tenés alumnos o invitaciones. Probá cuando vuelva la señal.',
+        );
+      else Alert.alert('No se puede apagar todavía', busyMessage(check.students, check.pending));
+    } finally {
+      setChecking(false);
+    }
+  }
 
   if (loading && !data)
     return (
@@ -222,6 +257,54 @@ export default function PerfilScreen() {
             />
           )}
         </AccountCard>
+
+        {ACCOUNTS_AVAILABLE ? (
+          <>
+            <Text variant="label" style={styles.section}>
+              PROFES
+            </Text>
+            <AccountCard>
+              <AccountRow
+                title="Mis profes"
+                {...(coachNames.length > 0 ? { detail: joinNames(coachNames) } : {})}
+                trailing={<Icon name="chevron" size={18} color="textTertiary" />}
+                onPress={() => router.push('/profe/mis-profes')}
+              />
+              <AccountRow
+                divider
+                title="Tengo un código de invitación"
+                trailing={<Icon name="chevron" size={18} color="textTertiary" />}
+                onPress={() => router.push('/profe/codigo')}
+              />
+            </AccountCard>
+
+            <Text variant="label" style={styles.section}>
+              ENTRENAR A OTROS
+            </Text>
+            <AccountCard>
+              {coach.coachMode ? (
+                <AccountRow
+                  title="Modo profe"
+                  detail="Pestaña Alumnos prendida. Para apagarla no tienen que quedar alumnos ni invitaciones."
+                  trailing={
+                    <Switch
+                      accessibilityLabel="Modo profe"
+                      value
+                      onValueChange={() => void turnOffCoachMode()}
+                    />
+                  }
+                />
+              ) : (
+                <AccountRow
+                  title="Soy profe"
+                  detail="Invitá alumnos, armales programas y seguí cómo entrenan."
+                  trailing={<Icon name="chevron" size={18} color="textTertiary" />}
+                  onPress={() => router.push('/profe/intro')}
+                />
+              )}
+            </AccountCard>
+          </>
+        ) : null}
 
         <Text variant="label" style={styles.section}>
           UNIDAD DE PESO

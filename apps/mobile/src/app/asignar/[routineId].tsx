@@ -17,7 +17,7 @@ import { Avatar } from '../../components/coach/Avatar';
 import { useRealRepositories } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
 import { assignDraft, type AssignStudent } from '../../lib/coach/assignDraft';
-import { useCoachClient } from '../../lib/coach/CoachClientProvider';
+import { useCoachClient } from '../../lib/coach/useCoachClient';
 import { colors, hit, inputType, radii, space, stroke } from '../../theme';
 
 /** How many `GET /coach/students/:id/assignments` run at once. */

@@ -1,31 +1,31 @@
 import { StyleSheet, View } from 'react-native';
 
-import { initialsOf } from '../../lib/coach/names';
-import { colors, radii } from '../../theme';
+import { initials } from '../../lib/coach/inviteFormat';
+import { colors, fonts } from '../../theme';
 import { Text } from '../Text';
 
-/** Round initials of a person (S12 CoachBadge 26 pt, student rows 40 pt). */
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+/** Initials in a grey circle (design/S12 AcceptInvite 84, Mis profes 32). */
+export function Avatar({ name, size }: { name: string; size: number }) {
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.circle, { width: size, height: size }]}
+      style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }]}
     >
-      <Text variant={size < 32 ? 'tagSmall' : 'numS'} color="textBody">
-        {initialsOf(name)}
+      <Text
+        style={{
+          fontFamily: fonts.display,
+          fontSize: size * 0.4,
+          lineHeight: size * 0.46,
+          letterSpacing: size >= 60 ? 0.5 : 0,
+        }}
+      >
+        {initials(name)}
       </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  circle: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  circle: { backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
 });

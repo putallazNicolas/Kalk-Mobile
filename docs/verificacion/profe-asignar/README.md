@@ -15,27 +15,32 @@ Las artboards son de iPhone: las capturas Android se comparan contra la misma.
 | P6 · elegir alumnos              | `p6-1b-elegidos-iphone`, `p6-1b-elegidos-android`                   |
 | P6 · ajustar y elegir semana     | `p6-2-revisar-iphone`, `p6-2-revisar-android`                       |
 | P6 · armador «Asignar a alumnos» | sin imagen: la entrada es el ⋯ de la tarjeta (ver diferencias)      |
-| P6 · ajustar para uno            | no está en este PR (ver diferencias)                                |
+| P6 · ajustar para uno            | `p6-3-ajustar-dia-iphone`, `p6-3-ajustar-dia-android`               |
 
 ## Diferencias
 
-Errores arreglados: la búsqueda tenía rótulo y marcador a la vez (ahora solo el marcador con lupa); los casilleros iban
-a la derecha (ahora a la izquierda, como el diseño).
+Datos de las capturas: `?coachdemo=coach6` (programa de 6 semanas, 6 alumnos falsos; solo vista web).
+
+Errores arreglados en la ronda 1: «Ajustar» por alumno (editor de Armar día sobre una copia en memoria, punto naranja,
+«plan: …», resumen en naranja y un POST por programa distinto); «Elegir alumnos» como hoja con fondo atenuado y «Asignar»
+como pantalla empujada (antes eran modales y la cabecera pisaba la barra de estado); semana de inicio S1…Sn desde las
+semanas de la rutina; «Hoy: X» desde `GET /coach/students/:id/routines`; card «PROGRAMA NUEVO DE LUCÍA» con el avatar en
+la misma línea y borde naranja de 1,5.
 
 Justificadas (en `docs/DECISIONS.md`):
 
 1. **Tarjeta de rutina** de P7: se mantiene `RoutineCard` (P05) con la insignia del profe encima; el diseño dibuja una
-   tarjeta más simple con «Activa» verde y «Semana 3 de 6». Sin semanas en el modelo local, no hay «Semana x de y».
-2. **«Hoy: Fuerza 4 días»** bajo cada alumno: la API no dice qué tiene activo el alumno. Se muestra el último programa que
-   este profe le asignó («Programa: …») o «Sin programa».
-3. **«Ajustar»** por alumno (editor de Armar día con punto naranja) no entra en este PR: cada alumno recibe el programa
-   tal cual. El resumen dice «Igual al programa» y avisa «Ya tenía este programa» si es una reasignación. Los chips de
-   semana S1…Sn solo aparecen con más de una semana (una rutina local tiene una).
-4. **Entrada «Asignar a alumnos»**: en el ⋯ de cada rutina (pedido del dueño), sin la sección «Asignado a».
-5. **Hoja modal en la vista web**: no simula el margen del modal nativo (la cabecera queda bajo la barra de estado). Va a
-   «mirar en el iPhone».
-6. **Card «Programa nuevo»**: el diseño tiene «PROGRAMA NUEVO DE LUCÍA» en una línea, «fase 2» y «Empieza el lunes 14». Acá:
-   insignia con el nombre completo, «Programa nuevo», y «N días · Reemplaza a «X»» cuando hay uno activo. La fecha de inicio no
-   viaja al teléfono.
-7. **Entrenando**: «Lucía: 3 × 5 · 100 kg» es un texto de plan (series × reps), no una serie hecha: no usa `formatSet`; el
-   peso va con la unidad del usuario.
+   tarjeta más simple con «Activa» verde y «Semana 3 de 6».
+2. **Entrada «Asignar a alumnos»**: en el ⋯ de cada rutina (pedido del dueño), sin la sección «Asignado a»; por eso detrás
+   de la hoja se ve la lista de Rutinas y no el armador.
+3. **Atrás y «Listo»** de «Asignar» y «Ajustar para»: son el header nativo (flecha en la web, vidrio en iOS 26), no el
+   círculo de 44 del diseño.
+4. **Filas del editor «Ajustar para»**: son las tarjetas de siempre de Armar día (P07b), no la lista agrupada del
+   diseño; el punto naranja y «plan: …» sí están. El peso del alumno se escribe en la hoja del ejercicio («Peso para
+   Juan»), igual en todas las series.
+5. **Aviso de reasignación**: la API tiene un solo `startWeek` por pedido, así que dice «empezando en la semana que
+   elijas» y no «cada uno desde Ajustar».
+6. **Card «Programa nuevo»**: sin «Empieza el lunes 14» (la fecha no viaja al teléfono): queda «Reemplaza a «X»».
+7. **Entrenando**: «Lucía: 3 × 5 · 100 kg» es un texto de plan, no una serie hecha: no usa `formatSet`.
+8. **Orden de los alumnos** y datos de ejemplo distintos a los del diseño (la lista va por nombre).
+9. **Vista web**: no simula el gesto ni el margen del modal nativo; va a «mirar en el iPhone» de `docs/PROGRESS.md`.

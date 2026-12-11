@@ -1,106 +1,108 @@
 import { jest } from '@jest/globals';
 import {
+  createCoachCache,
   createInMemoryRepositories,
+  type CoachCache,
   type CoachClient,
+  type CoachInvite,
+  type CoachLink,
   type CoachResult,
-  type ID,
-  type Repositories,
+  type SyncSnapshot,
 } from '@gym/core';
-import { act, render } from '@testing-library/react-native';
+import { render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DataProvider } from '../data/DataProvider';
-import { CoachClientProvider } from '../lib/coach/CoachClientProvider';
+import { CoachProvider } from '../lib/coach/CoachProvider';
+import { idleSyncEngine, SyncProvider } from '../lib/sync/SyncProvider';
 
-const METRICS = {
-  frame: { x: 0, y: 0, width: 393, height: 852 },
-  insets: { top: 59, left: 0, right: 0, bottom: 34 },
-};
+export const ok = <T,>(value: T): Promise<CoachResult<T>> => Promise.resolve({ ok: true, value });
+export const fail = <T,>(
+  reason: 'offline' | 'not_found' | 'unauthorized' | 'rate_limited' | 'error',
+) => Promise.resolve({ ok: false, reason } as CoachResult<T>);
 
-export const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+export const HOUR = 3_600_000;
 
-/** A coach client whose every method answers "error" unless the test overrides it. */
-export function fakeCoachClient(overrides: Partial<CoachClient> = {}): CoachClient {
-  const fail = async (): Promise<CoachResult<never>> => ({ ok: false, reason: 'error' });
-  const names = [
-    'setProfile',
-    'createInvite',
-    'listInvites',
-    'renewInvite',
-    'cancelInvite',
-    'previewInvite',
-    'acceptInvite',
-    'rejectInvite',
-    'listLinks',
-    'cutLink',
-    'assign',
-    'listAssignments',
-    'getAssignment',
-    'updateAssignment',
-    'deleteAssignment',
-    'students',
-    'workouts',
-    'workout',
-    'routines',
-    'exercises',
-    'records',
-    'progress',
-    'createComment',
-    'editComment',
-    'deleteComment',
-  ] as const;
-  const base = Object.fromEntries(names.map((n) => [n, jest.fn(fail)])) as unknown as CoachClient;
-  return { ...base, ...overrides };
+export function invite(over: Partial<CoachInvite> = {}): CoachInvite {
+  return {
+    id: 'i1',
+    label: 'Juan Pérez',
+    code: 'KLK-4829',
+    url: 'https://kalk.test/i/KLK4829',
+    status: 'pending',
+    expiresAt: new Date(Date.now() + 18 * HOUR).toISOString(),
+    createdAt: new Date().toISOString(),
+    ...over,
+  };
 }
 
-export async function renderWith(repos: Repositories, ui: ReactElement, client?: CoachClient) {
-  const tree = (
-    <GestureHandlerRootView>
-      <SafeAreaProvider initialMetrics={METRICS}>
+export function link(id: string, name: string, over: Partial<CoachLink> = {}): CoachLink {
+  return {
+    id,
+    status: 'active',
+    createdAt: '2026-10-08T12:00:00.000Z',
+    consentAt: '2026-10-08T12:00:00.000Z',
+    other: { userId: id, displayName: name, email: `${id}@mail.com` },
+    ...over,
+  };
+}
+
+/** A coach client whose every call is a jest mock (override what a test needs). */
+export function fakeClient(over: { [K in keyof CoachClient]?: unknown } = {}): CoachClient {
+  const base = {
+    setProfile: jest.fn(async (displayName: string) => ok({ displayName })),
+    createInvite: jest.fn(async () =>
+      ok(invite({ expiresAt: new Date(Date.now() + 24 * HOUR).toISOString() })),
+    ),
+    listInvites: jest.fn(async () => ok({ invites: [] as CoachInvite[] })),
+    renewInvite: jest.fn(async () => ok(invite({ id: 'i9' }))),
+    cancelInvite: jest.fn(async () => ok(undefined)),
+    previewInvite: jest.fn(async () =>
+      ok({ coach: { displayName: 'Lucía Fernández' }, expiresAt: new Date().toISOString() }),
+    ),
+    acceptInvite: jest.fn(async () => ok({ link: link('l1', 'Lucía Fernández') })),
+    rejectInvite: jest.fn(async () => ok(undefined)),
+    listLinks: jest.fn(async () =>
+      ok({ asCoach: [] as CoachLink[], asStudent: [] as CoachLink[] }),
+    ),
+  };
+  return { ...base, ...over } as unknown as CoachClient;
+}
+
+export async function renderCoach(
+  ui: ReactElement,
+  options: {
+    client?: CoachClient;
+    cache?: CoachCache;
+    account?: boolean;
+    snapshot?: Partial<SyncSnapshot>;
+  } = {},
+) {
+  const client = options.client ?? fakeClient();
+  const cache = options.cache ?? createCoachCache();
+  const repos = createInMemoryRepositories({ seed: false });
+  await render(
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 393, height: 852 },
+          insets: { top: 59, left: 0, right: 0, bottom: 34 },
+        }}
+      >
         <DataProvider repositories={repos}>
-          {client ? <CoachClientProvider client={client}>{ui}</CoachClientProvider> : ui}
+          <SyncProvider
+            engine={idleSyncEngine}
+            preview={{ hasAccount: options.account ?? true, ...options.snapshot }}
+          >
+            <CoachProvider engine={idleSyncEngine} client={client} cache={cache}>
+              {ui}
+            </CoachProvider>
+          </SyncProvider>
         </DataProvider>
       </SafeAreaProvider>
-    </GestureHandlerRootView>
+    </GestureHandlerRootView>,
   );
-  await render(tree);
-  await settle();
+  return { client, cache, repos };
 }
-
-/** Makes `routineIds` programs of the coach (authorId ≠ owner), as a pull would leave them. */
-export async function assignedBy(
-  repos: Repositories,
-  coach: { id: ID; name: string },
-  ...routineIds: ID[]
-): Promise<void> {
-  const snapshot = await repos.backup.snapshot();
-  await repos.backup.restore({
-    ...snapshot,
-    routines: snapshot.routines.map((r) =>
-      routineIds.includes(r.id) ? { ...r, authorId: coach.id, authorName: coach.name } : r,
-    ),
-  });
-}
-
-/** A routine with `days` days of one exercise each (squat, 3 × 5 at 100 kg on the first set). */
-export async function makeRoutine(repos: Repositories, name: string, days = 2): Promise<ID> {
-  const routine = await repos.routines.create({ name });
-  for (let i = 0; i < days; i++) {
-    const day = await repos.routines.addDay(routine.id, { name: `Día ${i + 1}` });
-    await repos.routines.addPlannedExercises(day.id, [
-      {
-        exerciseId: 'seed-squat',
-        plannedSets: [
-          { reps: '5', weightKg: 100 },
-          { reps: '5', weightKg: 100 },
-          { reps: '5', weightKg: 100 },
-        ],
-      },
-    ]);
-  }
-  return routine.id;
-}
-
-export { createInMemoryRepositories };

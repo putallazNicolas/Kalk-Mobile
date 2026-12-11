@@ -11,7 +11,7 @@ import { useAsync } from '../../data/useAsync';
 import { describeAdjustments, listAdjustments } from '../../lib/coach/adjust';
 import { adjustStore, useAdjustVersion } from '../../lib/coach/adjustStore';
 import { assignDraft, namesLine, type AssignStudent } from '../../lib/coach/assignDraft';
-import { useCoachClient } from '../../lib/coach/CoachClientProvider';
+import { useCoachClient } from '../../lib/coach/useCoachClient';
 import { buildProgramDoc } from '../../lib/coach/programDoc';
 import { colors, hit, radii, space, stroke } from '../../theme';
 

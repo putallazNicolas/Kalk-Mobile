@@ -272,7 +272,15 @@ export default function DayScreen() {
       <Stack.Screen
         options={{
           headerRight: adjust
-            ? () => <Button title="Listo" variant="secondary" size="sm" onPress={finishAdjusting} />
+            ? () => (
+                <Button
+                  title="Listo"
+                  variant="secondary"
+                  size="sm"
+                  onPress={finishAdjusting}
+                  style={styles.listo}
+                />
+              )
             : !(canGroup || saved > 0)
               ? undefined
               : () => (
@@ -540,6 +548,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: -space.sm,
   },
+  listo: { alignSelf: 'center' },
   adjustHead: { gap: space.sm + 2 },
   tabs: {
     padding: 4,

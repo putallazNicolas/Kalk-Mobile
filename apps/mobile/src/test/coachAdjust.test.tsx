@@ -15,7 +15,7 @@ import {
   makeRoutine,
   renderWith,
   settle,
-} from './coachHarness';
+} from './assignHarness';
 import { router, routeParams } from './routerMock';
 
 jest.mock(
