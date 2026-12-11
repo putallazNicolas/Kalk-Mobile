@@ -10,6 +10,7 @@ import { EmailField } from '../../components/account/EmailField';
 import { KeyboardDock } from '../../components/account/KeyboardDock';
 import { Text } from '../../components/Text';
 import { appleSignIn, GUEST_ALLOWANCE } from '../../lib/account/constants';
+import { pendingInvite } from '../../lib/coach/pendingInvite';
 import { authClient } from '../../lib/account/authClient';
 import { isPlausibleEmail, normalizeEmail } from '../../lib/account/email';
 import { colors, space } from '../../theme';
@@ -68,7 +69,7 @@ export default function EmailRoute() {
             disabled={offline}
             onPress={() => void send()}
           />
-          {offline ? (
+          {offline && !pendingInvite.get() ? (
             // TODO(cuenta-datos): the remaining count comes from the guest margin (PR 2).
             <Pressable
               accessibilityRole="button"

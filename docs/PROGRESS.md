@@ -1,5 +1,47 @@
 # Progreso
 
+## V3 · etapa 2, PR1 (`feat/profe-vinculo`): modo profe y vínculo (2026-12-11)
+
+**Qué quedó hecho** (solo `apps/mobile/`; diseño S12 P1 a P3 y «Mis profes» de P9)
+
+- Perfil: grupos «PROFES» (Mis profes, Tengo un código de invitación) y «ENTRENAR A OTROS» (Soy profe, que abre la hoja
+  `ProfeIntroSheet` y prende `coachMode`). Con el modo prendido la fila es un switch: apagarlo pide no tener alumnos ni
+  invitaciones pendientes y, si no, lo explica (sin señal no se puede comprobar y también lo dice).
+- Barra de 5 pestañas (Hoy · Rutinas · Progreso · Alumnos · Perfil) solo con `coachMode`; la barra de Android lleva la
+  píldora naranja al 22 %.
+- Alumnos (por ahora): vacío con «+ Invitar alumno», alumnos vinculados como filas simples y `InviteList` (estados,
+  «Renovar», deslizar para cancelar). La lista completa de alumnos es el PR siguiente.
+- `InviteScreen` (nombre opcional, código grande, link del `url` de la invitación, WhatsApp, copiar link y código con el
+  aviso «Copiado»), `CodeEntry` (máscara `KLK-0000`), `AcceptInvite` (con cuenta, sin cuenta, con otro profe, vencida) y
+  `MyCoaches` (sin «Dejar»: llega con el PR de cortar).
+- Sin cuenta, aceptar pasa por A2 → A3 → A4 sin el margen de 3 entrenos y vuelve a la invitación con el código.
+- Sin señal: cada pantalla del profe lo dice («Sin señal. Esto es lo último que bajamos, hace 5 min») y nunca muestra lo
+  guardado como actual; sin nada guardado, dice que necesita internet y ofrece reintentar.
+- Tests: mobile 424 (los nuevos en `src/test/coachFlows.test.tsx` y `coachFormat.test.ts`).
+
+**Para probar en Expo Go (dos cuentas, entorno de pruebas)**
+
+1. Cuenta A (profe): Perfil → «Soy profe» → «Invitar a mi primer alumno». Poné tu nombre (solo la primera vez) y, si querés,
+   el del alumno → «Generar código». Tiene que aparecer `KLK-XXXX` grande, el link `…/i/KLKXXXX` y «vence en 24 horas».
+2. «Compartir por WhatsApp» abre la hoja de compartir con el mensaje y el link; «Copiar link» y «Copiar código» muestran
+   «Copiado» arriba.
+3. En el teléfono de la cuenta B (alumno), abrí el link del mensaje o Perfil → «Tengo un código de invitación» → escribí
+   el código (las mayúsculas y el guion se ponen solos; «Seguir» queda arriba del teclado) → tiene que decir «<Profe> te
+   invita» con lo que ve el profe → «Aceptar» → Perfil → «Mis profes» lo muestra.
+4. Sin sesión (B cerrada): el mismo código lleva a «Crear cuenta para aceptar», pide el email, el código de 6 números y
+   vuelve a la invitación.
+5. Cuenta A: la pestaña Alumnos muestra a B y la invitación como «Aceptada». Una invitación pendiente se cancela
+   deslizándola; una vencida se renueva con «Renovar» y da otro código.
+6. Pedí otro código a A y pegá el viejo en B: «Esta invitación venció», sin el nombre del profe.
+7. Modo avión en A: Alumnos dice «Sin señal…» con lo último que bajó; apagar «Modo profe» en Perfil explica que sin señal
+   no se puede comprobar. Con B vinculada, apagarlo dice que tiene un alumno vinculado.
+
+**Mirar en el iPhone** (no se puede simular en la vista web): hoja `ProfeIntroSheet` nativa (grabber, esquinas), hoja de
+compartir de WhatsApp, `Share` con el link en el mensaje, el teclado sobre «Seguir» de `CodeEntry`, el gesto de deslizar
+en `InviteList` con el dedo.
+
+Consumo: 0 subagentes.
+
 ## V3 · etapa 1: servidor profe–alumno y datos locales (2026-12-11)
 
 **Qué quedó hecho** (todo en `main`; plan técnico en `docs/V3-PLAN.md`)

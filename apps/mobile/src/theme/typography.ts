@@ -157,6 +157,10 @@ export const type = {
   authSmallButton: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
   /** Row title of the privacy screen, 15 Bold. */
   authRowTitle: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 18 },
+  /** Invite code of the InviteScreen card (design/S12), Barlow Condensed 800 52 / 0.12 em. */
+  inviteCode: { fontFamily: fonts.display, fontSize: 52, lineHeight: 52, letterSpacing: 6.24 },
+  /** Pill text of the StatusPill (design/S12), 12 / 700. */
+  pill: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 16 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.bodyBold, fontSize: 16, lineHeight: 22 },
   /** Rows of a checklist sheet (ExerciseAccessorySheet), 16 semibold. */
