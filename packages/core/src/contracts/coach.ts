@@ -17,6 +17,11 @@ export interface ProfileUpdate {
   displayName: string;
 }
 
+/** GET /me/profile: `displayName` is null until the person sets one (never the email fallback). */
+export interface ProfileRead {
+  displayName: string | null;
+}
+
 /** The other side of a link, as each one sees it. */
 export interface PersonSummary {
   userId: ID;
@@ -343,6 +348,12 @@ export interface CoachStudent extends PersonSummary {
   lastWorkoutAt?: ISODateString;
   /** Live workouts started at or after `since`. */
   workoutsSince: number;
+  /** Name of the student's most recent live workout (with `lastWorkoutAt`). */
+  lastWorkoutName?: string;
+  /** The caller's active program for this student (their active routine authored by the caller). */
+  programName?: string;
+  /** Days per week that program asks for (the busiest week); with `programName`. */
+  weeklyTarget?: number;
 }
 
 export interface CoachStudentsResponse {
@@ -455,6 +466,8 @@ export interface CoachStudentProgressPoint {
   maxE1rmKg: number;
   volumeKg: number;
   completedSets: number;
+  /** Reps of the heaviest set of that session (pairs with `maxWeightKg`); absent for timed work. */
+  bestSetReps?: number;
 }
 export interface CoachStudentProgressResponse {
   exerciseId: ID;

@@ -1,4 +1,4 @@
-import type { CoachStudent, CoachStudentRoutine, ProgramDoc } from '@gym/core';
+import type { CoachCache, CoachStudent, CoachStudentRoutine, ProgramDoc } from '@gym/core';
 
 const DAY_MS = 86_400_000;
 /** A student with no workout for this many days gets the «N días sin entrenar» tag (design/S12 P-4a). */
@@ -166,4 +166,19 @@ export function weekStreak(workoutDates: readonly string[], nowMs: number): numb
     cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 7);
   }
   return n;
+}
+
+/** After a cut: nothing of that student stays in the coach's memory (nor the list they were in). */
+export function forgetStudent(cache: CoachCache, studentId: string): void {
+  for (const kind of [
+    'routines',
+    'exercises',
+    'records',
+    'assignments',
+    'workouts',
+    'workout',
+    'progress',
+  ])
+    cache.invalidate(`${kind}:${studentId}`);
+  cache.invalidate('students:');
 }

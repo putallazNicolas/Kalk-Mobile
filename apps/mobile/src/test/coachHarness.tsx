@@ -87,6 +87,7 @@ export function fakeClient(over: { [K in keyof CoachClient]?: unknown } = {}): C
     listLinks: jest.fn(async () =>
       ok({ asCoach: [] as CoachLink[], asStudent: [] as CoachLink[] }),
     ),
+    cutLink: jest.fn(async () => ok(undefined)),
     students: jest.fn(async () => ok({ students: [] as CoachStudent[] })),
     routines: jest.fn(async () => ok({ routines: [] as CoachStudentRoutine[] })),
     exercises: jest.fn(async () => ok({ exercises: [] as CoachStudentExercise[] })),
@@ -106,11 +107,14 @@ export async function renderCoach(
     cache?: CoachCache;
     account?: boolean;
     snapshot?: Partial<SyncSnapshot>;
+    /** Runs on the in-memory repositories before anything is drawn (seed a routine, say). */
+    setup?: (repos: ReturnType<typeof createInMemoryRepositories>) => Promise<void>;
   } = {},
 ) {
   const client = options.client ?? fakeClient();
   const cache = options.cache ?? createCoachCache();
   const repos = createInMemoryRepositories({ seed: false });
+  await options.setup?.(repos);
   await render(
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider

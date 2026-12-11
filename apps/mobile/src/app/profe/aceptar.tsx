@@ -12,6 +12,7 @@ import { Icon } from '../../components/icons';
 import { Text } from '../../components/Text';
 import { useCoach } from '../../lib/coach/CoachProvider';
 import { joinNames } from '../../lib/coach/inviteFormat';
+import { rememberCoach } from '../../lib/coach/cutNotice';
 import { pendingInvite } from '../../lib/coach/pendingInvite';
 import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { colors, radii, space, stroke } from '../../theme';
@@ -101,6 +102,10 @@ export default function AcceptInviteRoute() {
     setBusy(false);
     if (result.ok) {
       cache.invalidate('links');
+      void rememberCoach({
+        userId: result.value.link.other.userId,
+        name: result.value.link.other.displayName,
+      });
       pendingInvite.clear();
       if (router.canDismiss()) router.dismissAll();
       router.replace({

@@ -1,3 +1,4 @@
+import { rememberCoach } from './cutNotice';
 import type {
   CoachClient,
   CoachInvite,
@@ -80,7 +81,9 @@ function students(kind: string): CoachStudent[] {
     linkId: `l-${name}`,
     linkedAt: ago(since),
     workoutsSince: done,
-    ...(last === null ? {} : { lastWorkoutAt: ago(last) }),
+    ...(last === null ? {} : { lastWorkoutAt: ago(last), lastWorkoutName: 'Piernas A' }),
+    programName: 'Fuerza 4 días',
+    weeklyTarget: 4,
   });
   if (kind === 'seguimiento')
     return [
@@ -423,21 +426,27 @@ export function createPreviewCoachClient(kind: string): CoachClient {
       ok({ coach: { displayName: 'Lucía Fernández' }, expiresAt: new Date().toISOString() }),
     acceptInvite: () => ok({ link: link('l1', 'Lucía Fernández', since) }),
     rejectInvite: () => ok(undefined),
-    listLinks: () =>
-      down
-        ? fail()
-        : ok({
-            asCoach: kind === 'lista' ? [link('s1', 'Camila Rojas', since)] : [],
-            asStudent:
-              kind === 'dos'
-                ? [
-                    link('c1', 'Lucía Fernández', since),
-                    link('c2', 'Martín Gómez', '2026-11-03T12:00:00.000Z'),
-                  ]
-                : kind === 'un-profe' || kind === 'alumno'
-                  ? [link('c1', 'Lucía Fernández', since)]
-                  : [],
-          }),
+    cutLink: () => ok(undefined),
+    listLinks: async () => {
+      if (kind === 'cortado') {
+        // The phone remembered Lucía; the server no longer lists her (she cut the link).
+        await rememberCoach({ userId: 'c1', name: 'Lucía Fernández' });
+        return ok({ asCoach: [], asStudent: [] });
+      }
+      if (down) return fail();
+      return ok({
+        asCoach: kind === 'lista' ? [link('s1', 'Camila Rojas', since)] : [],
+        asStudent:
+          kind === 'dos'
+            ? [
+                link('c1', 'Lucía Fernández', since),
+                link('c2', 'Martín Gómez', '2026-11-03T12:00:00.000Z'),
+              ]
+            : kind === 'un-profe' || kind === 'alumno'
+              ? [link('c1', 'Lucía Fernández', since)]
+              : [],
+      });
+    },
   } satisfies Partial<CoachClient>);
 }
 
