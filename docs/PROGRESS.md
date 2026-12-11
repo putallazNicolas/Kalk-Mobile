@@ -34,6 +34,7 @@
 cuenta del alumno, no la tuya).
 
 Consumo: 0 subagentes.
+
 ## V3 · etapa 2, PR `feat/profe-asignar`: asignar y ver el programa del profe (2026-12-11)
 
 **Hecho:** «Asignar a alumnos» (⋯ de Rutinas, solo con `coachMode`) → elegir alumnos (búsqueda, 30 alumnos, nombres largos)
