@@ -21,6 +21,8 @@ export interface RunningWorker {
   fetch: FetchLike;
   /** The two requests of a code login (/auth/code in reveal mode, then /auth/verify). */
   login(email: string, deviceId: string): Promise<AuthSession>;
+  /** Runs SQL on the Worker's local D1 (seeding rows no endpoint creates yet). */
+  exec(sql: string): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -50,6 +52,8 @@ export async function startWorker(testEmails: string[]): Promise<RunningWorker> 
   const persist = await mkdtemp(path.join(tmpdir(), 'kalk-e2e-'));
   await run(['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', persist]);
   const port = await freePort();
+  // Its own inspector port too: two Workers started together (parallel Jest files) must not collide on 9229.
+  const inspectorPort = await freePort();
   const child: ChildProcess = spawn(
     process.execPath,
     [
@@ -60,6 +64,8 @@ export async function startWorker(testEmails: string[]): Promise<RunningWorker> 
       '127.0.0.1',
       '--port',
       String(port),
+      '--inspector-port',
+      String(inspectorPort),
       '--persist-to',
       persist,
       '--var',
@@ -117,6 +123,9 @@ export async function startWorker(testEmails: string[]): Promise<RunningWorker> 
       const verified = await post('/auth/verify', { email, code: revealed, deviceId });
       if (verified.status !== 200) throw new Error(`verify failed: ${verified.status}`);
       return verified.json as AuthSession;
+    },
+    async exec(sql) {
+      await run(['d1', 'execute', 'DB', '--local', '--persist-to', persist, '--command', sql]);
     },
     async stop() {
       child.kill('SIGTERM');

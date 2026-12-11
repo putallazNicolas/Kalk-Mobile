@@ -40,3 +40,9 @@ pending codes), `coach_links` (partial unique index: one active link per coach/s
 - `DELETE /account` ends the user's coach links (releasing programs) and removes their links, invites and assignments.
 
 Invite links use the `SITE_URL` var.
+
+Assigned programs (`0004_assignment_fields.sql`, `src/coach/assignments.ts`, `program.ts`):
+
+- `POST /coach/assignments`, `GET /coach/students/:studentId/assignments`, `GET|PUT|DELETE /coach/assignments/:id`, all gated by `canCoach`; a coach only sees and edits their own assignments (anything else is 404).
+- `PUT` is a diff against the stored rows in one atomic batch (compare-and-set on `version`; 409 `version_conflict` with `current`). `DELETE` writes tombstones.
+- `/sync/push`: a row whose `author_id` is not its owner accepts only `OWNER_WRITABLE_FIELDS` changes; anything else is `rejected` / `read_only` with the stored row in `current`.
