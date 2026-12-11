@@ -28,6 +28,8 @@ interface IconButtonProps {
   narrow?: boolean;
   /** Icon color when not danger. Default textPrimary. */
   tint?: ColorToken;
+  /** A circle instead of a rounded square (the back and + buttons of the coach screens, design/S12). */
+  round?: boolean;
 }
 
 /** 44pt square icon button for row actions. */
@@ -40,6 +42,7 @@ export function IconButton({
   bare = false,
   narrow = false,
   tint = 'textPrimary',
+  round = false,
 }: IconButtonProps) {
   const name = GLYPHS[glyph] ?? (glyph as IconName);
   return (
@@ -53,6 +56,7 @@ export function IconButton({
         styles.btn,
         bare && styles.bare,
         narrow && styles.narrow,
+        round && styles.round,
         disabled && styles.disabled,
       ]}
     >
@@ -71,6 +75,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   bare: { backgroundColor: colors.transparent },
+  round: { borderRadius: radii.pill },
   narrow: { width: hit.min - 4 },
   disabled: { opacity: 0.3 },
 });

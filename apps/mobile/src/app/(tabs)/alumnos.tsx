@@ -1,11 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
   Button,
   ErrorState,
   Icon,
+  IconButton,
   LoadingState,
   ScreenContainer,
   ScreenHeader,
@@ -14,22 +15,34 @@ import {
 import { AuthNotice } from '../../components/account/AuthNotice';
 import { InviteList } from '../../components/coach/InviteList';
 import { SignalNotice } from '../../components/coach/SignalNotice';
+import { StudentRow } from '../../components/coach/StudentRow';
+import { WeekSummary } from '../../components/coach/WeekSummary';
 import { useCoach } from '../../lib/coach/CoachProvider';
 import { useCoachLoad } from '../../lib/coach/useCoachLoad';
+import {
+  filterStudents,
+  SEARCH_FROM,
+  sortStudents,
+  weekStartIso,
+  weekSummary,
+} from '../../lib/coach/students';
 import { useInvites } from '../../lib/coach/useInvites';
+import { androidLook } from '../../lib/account/platformLook';
 import { useNow } from '../../lib/useNow';
-import { colors, radii, space, stroke } from '../../theme';
+import { colors, inputType, radii, space } from '../../theme';
 
 /**
- * Alumnos (design/S12 P1 «vacío», P2 «invitaciones»): for now the students as simple rows and the
- * invites; the full StudentList (week summary, search) comes with the follow-up PR.
+ * Alumnos (design/S12 P1 «vacío», P2 «invitaciones», P4 «Mis alumnos»): the week summary, the
+ * students (fewest workouts this week first), a search past 10, and the pending invites below.
  */
 export default function AlumnosScreen() {
   const router = useRouter();
   const { client } = useCoach();
   const now = useNow(60_000);
   const invites = useInvites();
-  const links = useCoachLoad('links', () => client.listLinks());
+  const weekStart = weekStartIso(new Date(now));
+  const links = useCoachLoad(`students:${weekStart}`, () => client.students(weekStart));
+  const [query, setQuery] = useState('');
   // Refetch when coming back (from InviteScreen, or from another tab); the first focus is the mount.
   const mounted = useRef(false);
   const reloadInvites = invites.reload;
@@ -45,7 +58,8 @@ export default function AlumnosScreen() {
     }, [reloadInvites, reloadLinks]),
   );
 
-  const students = links.view?.data.asCoach ?? null;
+  const students = links.view?.data.students ?? null;
+  const sorted = useMemo(() => sortStudents(students ?? []), [students]);
   const list = invites.invites;
   const loaded = students !== null && list !== null;
   const stale = (links.view?.stale ?? false) || (invites.view?.stale ?? false);
@@ -91,12 +105,25 @@ export default function AlumnosScreen() {
     );
 
   const empty = students.length === 0 && list.length === 0;
+  const shown = filterStudents(sorted, query);
   const invite = () => router.push('/profe/invitar');
 
   return (
     <ScreenContainer>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Alumnos" />
+      <ScrollView
+        contentContainerStyle={[styles.content, androidLook && styles.androidPad]}
+        showsVerticalScrollIndicator={false}
+      >
+        {androidLook ? (
+          <Text variant="appBarTitle" accessibilityRole="header" style={styles.androidTitle}>
+            Alumnos
+          </Text>
+        ) : (
+          <ScreenHeader
+            title="Alumnos"
+            right={<IconButton round glyph="+" label="Invitar alumno" onPress={invite} />}
+          />
+        )}
         {stale && fetchedAt ? (
           <View style={styles.gap}>
             <SignalNotice
@@ -134,21 +161,43 @@ export default function AlumnosScreen() {
           <>
             {students.length > 0 ? (
               <>
-                <Text variant="label" style={styles.section}>
-                  ALUMNOS
+                <WeekSummary {...weekSummary(students)} />
+                {students.length > SEARCH_FROM ? (
+                  <View style={styles.search}>
+                    <Icon name="search" size={18} color="textSecondary" />
+                    <TextInput
+                      value={query}
+                      onChangeText={setQuery}
+                      placeholder={`Buscar entre ${students.length} alumnos`}
+                      placeholderTextColor={colors.textDisabled}
+                      accessibilityLabel="Buscar alumno"
+                      selectionColor={colors.accent}
+                      autoCorrect={false}
+                      style={styles.searchInput}
+                    />
+                  </View>
+                ) : null}
+                {shown.length > 0 ? (
+                  <View style={styles.card}>
+                    {shown.map((s, i) => (
+                      <StudentRow
+                        key={s.userId}
+                        student={s}
+                        nowMs={now}
+                        first={i === 0}
+                        onPress={() => router.push(`/alumno/${s.userId}`)}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <Text variant="bodyS" color="textBody" style={styles.center}>
+                    Nadie se llama así entre tus alumnos.
+                  </Text>
+                )}
+                <Text variant="hint" color="textTertiary" style={styles.footnote}>
+                  Primero, quien entrenó menos esta semana. Los puntos son sus entrenos de la semana
+                  sobre los del programa.
                 </Text>
-                <View style={styles.card}>
-                  {students.map((link, i) => (
-                    <View key={link.id} style={[styles.student, i > 0 && styles.divider]}>
-                      <Text variant="bodyStrong" numberOfLines={1}>
-                        {link.other.displayName}
-                      </Text>
-                      <Text variant="caption" numberOfLines={1}>
-                        {link.other.email}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
               </>
             ) : null}
             {list.length > 0 ? (
@@ -186,13 +235,28 @@ export default function AlumnosScreen() {
           </>
         )}
       </ScrollView>
+      {androidLook && !empty ? (
+        <View style={styles.fab}>
+          <Button
+            title="Invitar"
+            accessibilityLabel="Invitar alumno"
+            icon="add"
+            size="lg"
+            fullWidth={false}
+            onPress={invite}
+          />
+        </View>
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingBottom: space.xxl },
+  androidPad: { paddingBottom: 96 },
   gap: { marginBottom: space.md },
+  androidTitle: { paddingTop: space.md, paddingBottom: space.lg },
+  fab: { position: 'absolute', right: space.lg, bottom: space.lg },
   section: { marginTop: space.lg, marginBottom: space.sm },
   center: { textAlign: 'center' },
   emptyCta: { marginTop: space.sm },
@@ -206,8 +270,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   card: { backgroundColor: colors.surface, borderRadius: radii.lg, overflow: 'hidden' },
-  student: { paddingHorizontal: 14, paddingVertical: space.md, gap: 2 },
-  divider: { borderTopWidth: stroke.hairline, borderTopColor: colors.divider },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm + 2,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    paddingHorizontal: 14,
+    height: 48,
+    marginBottom: space.md,
+  },
+  searchInput: { flex: 1, color: colors.textPrimary, ...inputType.bodyInput, padding: 0 },
   footnote: { marginTop: space.sm },
   cta: { marginTop: space.lg },
 });

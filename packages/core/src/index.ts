@@ -30,6 +30,7 @@ export {
   type CoachFailure,
   type CoachResult,
   type CoachTokenSource,
+  type ProfileRead,
   type WorkoutsPageOptions,
 } from './sync/coachClient';
 export {

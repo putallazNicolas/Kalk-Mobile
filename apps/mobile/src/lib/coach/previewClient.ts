@@ -1,4 +1,16 @@
-import type { CoachClient, CoachInvite, CoachLink, CoachResult } from '@gym/core';
+import type {
+  CoachClient,
+  CoachInvite,
+  CoachLink,
+  CoachResult,
+  CoachStudent,
+  CoachStudentRoutine,
+  CoachWorkoutDetailResponse,
+  CoachWorkoutItem,
+  ProgramDoc,
+  SyncPulledChange,
+  WorkoutDigest,
+} from '@gym/core';
 
 /**
  * Web preview only (`?coach=`): a coach API that answers from memory, to draw design/P1 to P3
@@ -52,12 +64,326 @@ function invites(kind: string): CoachInvite[] {
   ];
 }
 
+const DAY = 86_400_000;
+const ago = (days: number, hour = 18) => {
+  const d = new Date(Date.now() - days * DAY);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+};
+
+function students(kind: string): CoachStudent[] {
+  const mk = (name: string, since: number, done: number, last: number | null): CoachStudent => ({
+    userId: name.toLowerCase().replace(/[^a-z]/g, ''),
+    displayName: name,
+    email: `${name.toLowerCase().replace(/[^a-z]/g, '')}@mail.com`,
+    linkId: `l-${name}`,
+    linkedAt: ago(since),
+    workoutsSince: done,
+    ...(last === null ? {} : { lastWorkoutAt: ago(last) }),
+  });
+  if (kind === 'seguimiento')
+    return [
+      mk('Juan Pérez', 60, 3, 0),
+      mk('María Fernanda González Rodríguez', 60, 2, 1),
+      mk('Tomás Sosa', 45, 2, 2),
+      mk('Camila Ruiz', 30, 1, 4),
+      mk('Lautaro Benítez', 40, 0, 9),
+      { ...mk('Ana Vega', 3, 0, null) },
+    ];
+  if (kind === 'muchos') {
+    const names = [
+      'Juan Pérez',
+      'María Fernanda González Rodríguez',
+      'Tomás Sosa',
+      'Camila Ruiz',
+      'Rocío Paz',
+      'Facundo Díaz',
+    ];
+    return Array.from({ length: 30 }, (_, i) =>
+      i < names.length
+        ? mk(names[i] ?? '', 60, [3, 2, 2, 1, 1, 3][i] ?? 0, [0, 1, 2, 4, 3, 1][i] ?? 0)
+        : mk(`Alumno número ${i + 1}`, 50, i % 4, i % 5),
+    );
+  }
+  if (kind === 'lista') return [mk('Camila Rojas', 60, 1, 2)];
+  return [];
+}
+
+function program(name: string, days: number, weeks: number): ProgramDoc {
+  return {
+    name,
+    exercises: [],
+    weeks: Array.from({ length: weeks }, (_, w) => ({
+      id: `w${w}`,
+      days: Array.from({ length: days }, (_, d) => ({
+        id: `w${w}d${d}`,
+        name: `Día ${d + 1}`,
+        groups: [],
+        exercises: [],
+      })),
+    })),
+  };
+}
+
+function routinesOf(kind: string): CoachStudentRoutine[] {
+  const base = { editable: false, archived: false };
+  const first: CoachStudentRoutine = {
+    ...base,
+    routineId: 'r1',
+    origin: 'mine',
+    assignmentId: 'as1',
+    isActive: true,
+    editable: true,
+    program: program(kind === 'seguimiento' ? 'Fuerza 4 días' : 'Hipertrofia', 4, 6),
+  };
+  return [
+    first,
+    {
+      ...base,
+      routineId: 'r2',
+      origin: 'otherCoach',
+      authorName: 'Martín',
+      isActive: false,
+      program: program('Hipertrofia', 3, 4),
+    },
+    {
+      ...base,
+      routineId: 'r3',
+      origin: 'student',
+      isActive: false,
+      program: program('Mi rutina de verano', 3, 1),
+    },
+  ];
+}
+
+const EXERCISES = [
+  { exerciseId: 'e1', name: 'Sentadilla trasera' },
+  { exerciseId: 'e2', name: 'Prensa 45°' },
+  { exerciseId: 'e3', name: 'Camilla femoral' },
+];
+
+function workoutItems(): CoachWorkoutItem[] {
+  const digest = (
+    id: string,
+    name: string,
+    days: number,
+    sets: number,
+    min: number,
+  ): WorkoutDigest =>
+    ({
+      version: 2,
+      workoutId: id,
+      kind: 'routine',
+      name,
+      startedAt: ago(days),
+      finishedAt: ago(days, 19),
+      durationSeconds: min * 60,
+      completedSets: sets,
+      totalSets: sets,
+      volumeKg: 5000,
+      timedSecondsTotal: 0,
+      exerciseCount: 3,
+      accessoriesTracked: false,
+      exercises: [],
+    }) as WorkoutDigest;
+  const diff = (n: number) => ({
+    addedExercises: [],
+    removedExercises: [],
+    skippedExercises: n > 1 ? [{ plannedExerciseId: 'p3', exerciseId: 'e3' }] : [],
+    swappedExercises: [],
+    sets: [
+      {
+        plannedExerciseId: 'p1',
+        exerciseId: 'e1',
+        added: 1,
+        missing: 0,
+        repsChanged: [],
+        durationChanged: [],
+        weightChanged: n > 2 ? [{ setIndex: 2, planned: '100', done: '102.5' }] : [],
+      },
+    ].slice(0, n > 0 ? 1 : 0),
+    reordered: false,
+    groupsChanged: false,
+    asPlanned: n === 0,
+  });
+  return [
+    {
+      digest: digest('w1', 'Piernas A', 0, 16, 58),
+      planDiff: diff(3),
+      outsideProgram: false,
+      notes: 'La última estuvo pesada',
+      comments: [],
+    },
+    {
+      digest: digest('w2', 'Mi rutina de verano', 3, 12, 45),
+      planDiff: null,
+      outsideProgram: true,
+      comments: [],
+    },
+    {
+      digest: digest('w3', 'Piernas B', 4, 15, 52),
+      planDiff: diff(1),
+      outsideProgram: false,
+      comments: [],
+    },
+    {
+      digest: digest('w4', 'Torso A', 6, 14, 50),
+      planDiff: diff(0),
+      outsideProgram: false,
+      comments: [],
+    },
+  ];
+}
+
+function change(entity: string, id: string, payload: Record<string, unknown>): SyncPulledChange {
+  return {
+    entity,
+    id,
+    updatedAt: 'x',
+    deletedAt: null,
+    payload: { id, ...payload },
+    serverSeq: 1,
+  } as unknown as SyncPulledChange;
+}
+
+function workoutDetail(): CoachWorkoutDetailResponse {
+  const set = (
+    id: string,
+    we: string,
+    i: number,
+    kg: number,
+    reps: number,
+    done = true,
+    source = 'planned',
+  ) =>
+    change('workoutSet', id, {
+      workoutExerciseId: we,
+      setIndex: i,
+      source,
+      weightKg: kg,
+      reps,
+      completed: done,
+    });
+  const ex = (id: string, exerciseId: string, order: number, planned: number, skipped = false) =>
+    change('workoutExercise', id, {
+      workoutId: 'w1',
+      exerciseId,
+      order,
+      origin: 'planned',
+      plannedExerciseId: `p${order + 1}`,
+      plannedSets: planned,
+      plannedReps: '5',
+      plannedSetReps: Array.from({ length: planned }, () => '5'),
+      skipped,
+    });
+  return {
+    changes: [
+      change('workout', 'w1', {
+        name: 'Piernas A',
+        startedAt: ago(0),
+        finishedAt: ago(0, 19),
+        notes: 'La última estuvo pesada',
+      }),
+      ex('we1', 'e1', 0, 3),
+      set('s1', 'we1', 0, 100, 5),
+      set('s2', 'we1', 1, 100, 5),
+      set('s3', 'we1', 2, 102.5, 4),
+      ex('we2', 'e2', 1, 3),
+      set('s4', 'we2', 0, 190, 12),
+      set('s5', 'we2', 1, 190, 12),
+      set('s6', 'we2', 2, 190, 10),
+      set('s7', 'we2', 3, 190, 10, true, 'added'),
+      ex('we3', 'e3', 2, 1, true),
+      set('s8', 'we3', 0, 45, 12, false),
+    ],
+    planDiff: {
+      addedExercises: [],
+      removedExercises: [],
+      skippedExercises: [{ plannedExerciseId: 'p3', exerciseId: 'e3' }],
+      swappedExercises: [],
+      sets: [
+        {
+          plannedExerciseId: 'p1',
+          exerciseId: 'e1',
+          added: 0,
+          missing: 0,
+          repsChanged: [{ setIndex: 2, planned: '5', done: '4' }],
+          durationChanged: [],
+          weightChanged: [{ setIndex: 2, planned: '100', done: '102.5' }],
+        },
+        {
+          plannedExerciseId: 'p2',
+          exerciseId: 'e2',
+          added: 1,
+          missing: 0,
+          repsChanged: [],
+          durationChanged: [],
+          weightChanged: [],
+        },
+      ],
+      reordered: false,
+      groupsChanged: false,
+      asPlanned: false,
+    },
+    outsideProgram: false,
+    comments: [],
+  };
+}
+
 export function createPreviewCoachClient(kind: string): CoachClient {
   const list = invites(kind);
   const down = kind === 'offline';
   const fail = <T>(): Promise<CoachResult<T>> => Promise.resolve({ ok: false, reason: 'offline' });
   const since = '2026-10-08T12:00:00.000Z';
+  const list2 = students(kind);
   return withFallback({
+    students: () => (down ? fail() : ok({ students: list2 })),
+    routines: () => ok({ routines: routinesOf(kind) }),
+    exercises: () => ok({ exercises: EXERCISES }),
+    records: () =>
+      ok({
+        records: [
+          {
+            exerciseId: 'e1',
+            maxWeightKg: { value: 102.5, workoutId: 'w1', achievedAt: ago(0) },
+            maxE1rmKg: { value: 116, workoutId: 'w1', achievedAt: ago(0) },
+          },
+          {
+            exerciseId: 'e2',
+            maxWeightKg: { value: 190, workoutId: 'w1', achievedAt: ago(0) },
+            maxE1rmKg: { value: 266, workoutId: 'w1', achievedAt: ago(0) },
+          },
+        ],
+      }),
+    progress: () =>
+      ok({
+        exerciseId: 'e1',
+        points: [60, 45, 30, 15, 0].map((d, i) => ({
+          workoutId: `w${i}`,
+          startedAt: ago(d),
+          maxWeightKg: 90 + i * 3,
+          maxE1rmKg: 100 + i * 4,
+          volumeKg: 3000,
+          completedSets: 3,
+        })),
+      }),
+    listAssignments: () =>
+      ok({
+        assignments: [
+          {
+            id: 'as1',
+            studentId: 's',
+            routineId: 'r1',
+            startWeek: 1,
+            name: 'Fuerza 4 días',
+            version: 1,
+            createdAt: ago(15),
+            updatedAt: ago(15),
+          },
+        ],
+      }),
+    workouts: () => (down ? fail() : ok({ workouts: workoutItems(), hasMore: false })),
+    workout: () => ok(workoutDetail()),
     setProfile: (displayName: string) => ok({ displayName }),
     createInvite: (label?: string) =>
       down
