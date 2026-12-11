@@ -177,7 +177,9 @@ describe('removing a set', () => {
   }, 15_000);
 
   it('a second removal writes the first one', async () => {
-    const { f, initial, sets } = await removeFirstSet();
+    // A wide window (as in "Deshacer"): on a slow CI runner 150 ms can expire between the two removals or before the
+    // check, and then both get written.
+    const { f, initial, sets } = await removeFirstSet(1_000);
     await fireEvent(screen.getByLabelText('Serie 1'), 'accessibilityAction', removeAction);
     await settle();
     expect((await workoutOf(f, initial.id)).exercises[0]!.sets).toHaveLength(sets - 1);
