@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas de profe y alumno</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;color:#F4F4F2;font-size:12.5px}
+.t{border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45}
+.h{display:grid;gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F}
+.r{display:grid;gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416}
+.c{color:#C9C9CC}
+.lab{font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F}
+.box{padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E}
+.box b{color:#F4F4F2}
+</style>
+</helmet>
+<div style="width:1100px;height:5600px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S12 · PROFE Y ALUMNO (V3, PILOTO) · PARA EL DESARROLLADOR · APROBADO 11 DIC</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas de profe</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en P1 a P10, prototipo en P11. Se apoya en S1 a S11. Sin pagos, planes ni precios.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 11 DIC 2026</span><b style="color:#F4F4F2">P-1a · P-2a con vencimiento de 24 horas · P-3a · P-4a · P-5a</b>, y el profe ve todas las rutinas y todos los entrenos del alumno (también los de otro profe). Es lo que se implementa.</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">1 · DECISIONES (ELEGIDAS EL 11 DIC)</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:60px 220px minmax(0,1fr) 240px"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">P-1</b><b>Dónde vive el modo profe</b><span class="c">(a) quinta pestaña «Alumnos», solo después de «Soy profe» · (b) fila «Mis alumnos» en Perfil · (c) selector «Yo / Mis alumnos» arriba de Hoy</span><span><b style="color:#FF5B1F">(a)</b> Cero ruido para quien no es profe.</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">P-2</b><b>Invitación</b><span class="c">(a) por persona, un solo uso, vence a los 7 días · (b) código general que no vence · (c) por persona, sin vencimiento</span><span><b style="color:#FF5B1F">(a), 24 horas</b> No se suman desconocidos.</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">P-3</b><b>Qué cambió el alumno</b><span class="c">(a) punto + «plan …» debajo de cada serie, AGREGÓ / SALTEÓ, resumen «N cambios» · (b) solo el resumen · (c) dos columnas</span><span><b style="color:#FF5B1F">(a)</b> Se lee de un vistazo.</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">P-4</b><b>Quien no entrena</b><span class="c">(a) etiqueta amarilla desde 7 días y van primero · (b) sección aparte arriba · (c) sin marca</span><span><b style="color:#FF5B1F">(a)</b> Se ve sin partir la lista.</span></div>
+      <div class="r" style="grid-template-columns:60px 220px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">P-5</b><b>Programa nuevo</b><span class="c">(a) card en Hoy con «Empezar a usarlo» · (b) reemplaza solo al anterior</span><span><b style="color:#FF5B1F">(a)</b> Nadie se encuentra otra rutina sin aviso.</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">2 · REGLAS</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <div class="box"><b>Rol de profe.</b> Se activa con «Soy profe» (Perfil). Desde ahí aparece la pestaña «Alumnos» (P-1a), y en Rutinas, «Asignar a alumnos». Se apaga solo si el profe no tiene alumnos ni invitaciones pendientes y lo desactiva desde Perfil.</div>
+      <div class="box"><b>Invitación (P-2a).</b> Código <code>KLK-XXXX</code> (4 dígitos, sin 0/O ni 1/I para dictarlo) + link <code>kalk.com.ar/i/KLKXXXX</code>. Un uso, vence a las 24 horas. Estados: pendiente, aceptada, vencida, cancelada. «Renovar» genera uno nuevo para la misma persona. El link abre la app (universal link / app link) o la tienda.</div>
+      <div class="box"><b>Aceptar.</b> Sin sesión: pasa por A1→A3 sin el margen de 3 entrenos y vuelve a P3. Con otro profe: se acepta igual; un alumno puede tener varios. Al aceptar, el profe recibe aviso.</div>
+      <div class="box"><b>Qué ve el profe.</b> Todo lo del alumno, solo para mirar: <b>todas</b> sus rutinas (las suyas, las propias del alumno y las de otros profes) y <b>todos</b> sus entrenos, también los hechos con otras rutinas (marcados «Fuera del programa»), con récords, progreso, notas del día y nota fija. Solo edita lo que él asignó. El alumno lo acepta explícitamente en P3.</div>
+      <div class="box"><b>Programa del profe del lado del alumno.</b> Rutina con <code>authorId</code> del profe: no se edita (sin botones de edición; ⋯ → «Editar» apagado). «Duplicar como rutina mía» crea una copia con el alumno como autor. En el entreno se puede cambiar todo (S6/S7): eso queda en el <code>Workout</code>, no en el programa.</div>
+      <div class="box"><b>Una rutina activa.</b> Hoy sigue la activa. Un programa nuevo de un profe no la reemplaza hasta «Empezar a usarlo» (P-5a). Con dos profes, cada programa aparece en Rutinas y el alumno elige cuál usar.</div>
+      <div class="box"><b>Cambios respecto del programa (P-3a).</b> Se calculan comparando el <code>Workout</code> con el <code>PlannedExercise</code> (con el ajuste del alumno): peso o reps distintos, series de más (AGREGÓ), ejercicios de más (AGREGÓ) y ejercicios o series no hechos (SALTEÓ). «N cambios» cuenta cada ejercicio con al menos una diferencia.</div>
+      <div class="box"><b>Cortar el vínculo.</b> Cualquiera de los dos. El programa queda en el teléfono del alumno como rutina suya (autor pasa a ser el alumno). El profe deja de ver todos sus datos al instante. Los comentarios del profe se borran. Si lo cortó el profe, el alumno ve un aviso una vez en Rutinas.</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">3 · COMPONENTES</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:210px minmax(0,1fr)"><span>COMPONENTE</span><span>QUÉ HACE</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>TabBar (5)</b><span class="c">Con rol de profe: Hoy · Rutinas · Progreso · Alumnos · Perfil. Mismo estilo de S1 (indicador naranja arriba del activo). Android: <code>NavigationBar</code> de Material con píldora naranja al 22 %.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>ProfeIntroSheet</b><span class="c">Hoja de «Soy profe»: tres pasos numerados, «Invitar a mi primer alumno» (primario) y «Ahora no».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>InviteScreen</b><span class="c">Nombre opcional (solo para el profe), tarjeta con el código en Barlow Condensed 800 de 52 pt con espaciado 0,12 em, link y vencimiento. «Compartir por WhatsApp» abre <code>Share.share</code> con el mensaje armado. «Copiar link» y «Copiar código» secundarios, con toast «Copiado».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>InviteList</b><span class="c">Filas con nombre (una línea, «…»), código y <code>StatusPill</code>: pendiente (<code>record</code> al 14 %), aceptada (<code>success</code>), vencida (<code>danger</code>) con «Renovar». Deslizar cancela una pendiente.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AcceptInvite</b><span class="c">Avatar de 84 pt, «Nombre te invita», qué ve y qué no (✓ / ✕), «Aceptar» y «No, gracias». Variantes: sin cuenta, con otro profe (banner), vencida.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>CodeEntry</b><span class="c">Campo con máscara <code>KLK-0000</code> (mayúsculas y guion automáticos), botón «Seguir» en <code>KeyboardDock</code> (S11).</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>StudentList</b><span class="c"><code>WeekSummary</code> arriba («8 de 12 alumnos entrenaron», barra verde). Filas: avatar 40, nombre (una línea), programa · último entreno, <code>WeekDots</code> (cuadraditos de 10 pt, verde = hecho) y «3/4». Orden: menos entrenos esta semana primero; empate, el más antiguo. Etiqueta «N días sin entrenar» desde 7 días (P-4a), «Nueva» si nunca entrenó. Buscador con más de 10 alumnos. Vacío: ilustración, texto e «Invitar alumno».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>StudentProfile</b><span class="c">Avatar 52 + nombre 34 pt (dos líneas máx.), «Alumno desde…». <code>ProgramCard</code> con semana y «Cambiar». Tres números. Segmentado Entrenos · Rutinas · Progreso · Récords (Progreso y Récords reusan P09 y la lista de PR del alumno). En Rutinas, todas las del alumno con su origen (TUYA · ASIGNADA / DE JUAN / DE OTRO PROFE), solo lectura salvo la propia. ⋯: Cambiar programa, Quitar alumno.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>WorkoutDiff</b><span class="c">Detalle de un entreno del alumno. Fila de serie: número, punto naranja de 8 pt si cambió, valor hecho 21 pt y debajo «plan 100 × 5» en <code>textTertiary</code> 14 pt. Series de más con pill «AGREGÓ» (naranja al 16 %), ejercicios no hechos tachados con «SALTEÓ». Arriba, pill «N cambios respecto del programa». Nota del día del alumno al final.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>CommentComposer</b><span class="c">Barra fija abajo «Comentar este entreno…». Al tocar, se apoya sobre el teclado; el campo crece hasta 5 líneas (después hace scroll adentro), botón de enviar redondo de 44 pt (naranja si hay texto). Máximo 1.000 caracteres. Varios comentarios por entreno; toque largo para borrar el propio.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>AssignSheet</b><span class="c">Desde Rutinas → programa → «Asignar a alumnos». Lista con buscador y casilleros hueso; debajo de cada nombre, su programa actual. Luego <code>AssignReview</code>: «Ajustar» por alumno (abre el editor de Armar día con «AJUSTAR PARA …» y puntos naranjas en lo que difiere) y la semana de inicio (S1…Sn). Reasignar o cambiar la semana: misma pantalla desde la ficha.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>CoachBadge</b><span class="c">Avatar 26 + «DE LUCÍA FERNÁNDEZ» (11 pt, 0,14 em) + candado de 14 pt. En Rutinas, en el programa y en Entrenando («ENTRENANDO · DE LUCÍA»). En la card del ejercicio, «Lucía: 3 × 5 · 100 kg» reemplaza al plan.</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>NewProgramCard</b><span class="c">En Hoy, arriba de la card de hoy: borde naranja 1,5, «PROGRAMA NUEVO DE …», nombre, fecha de inicio, «Ver» y «Empezar a usarlo» (primario).</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>CoachComment</b><span class="c">En el detalle del entreno (arriba de las series): avatar 36, «Lucía · hace 20 min», pill «Nuevo» y borde naranja al 50 % hasta verlo; texto completo. En el historial de Hoy, punto naranja + «Lucía comentó».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>MyCoaches</b><span class="c">Perfil → Mis profes: cada profe con «Dejar» (borde <code>danger</code>). Confirmación con <code>Alert</code> / diálogo de Material. Perfil → «Tengo un código».</span></div>
+      <div class="r" style="grid-template-columns:210px minmax(0,1fr)"><b>Avisos</b><span class="c">App propia. Alumno: «Lucía te comentó» (con el texto), «Programa nuevo de Lucía». Profe: «Juan terminó su entreno» (con «N cambios»), «Ana aceptó tu invitación»; varios fin de entreno en menos de 30 min se agrupan. Perfil → Avisos con un switch por tipo; «Como profe» solo con el rol.</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span class="lab">4 · DATOS QUE NECESITA EL DISEÑO</span>
+      <div class="box">• <code>User.isCoach</code>.<br>• <code>Invite { code, coachId, label?, status, expiresAt }</code>.<br>• <code>CoachLink { coachId, athleteId, since }</code>.<br>• <code>Assignment { programId, athleteId, startWeek, active, overrides }</code>: los ajustes por alumno como diferencias sobre el programa, no como copia.<br>• <code>WorkoutComment { workoutId, coachId, text, createdAt, seenAt? }</code>.<br>• <code>Athlete.activeRoutineId</code> para P-5a.<br>• El modelo exacto lo define el orquestador en el plan técnico.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span class="lab">5 · SEÑAL, EXPO GO Y APP PROPIA</span>
+      <div class="t">
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 120px;border-top:0"><span>Vista del profe (Alumnos, ficha, asignar, comentar)</span><b style="color:#FFC83D">Con señal</b></div>
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 120px"><span>Programa y entreno del alumno, comentarios ya bajados</span><b style="color:#3DDC84">Sin señal</b></div>
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 120px"><span>P1–P9 en Expo Go</span><b style="color:#3DDC84">Sí</b></div>
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 120px"><span>Links que abren la app y avisos (P10)</span><b style="color:#FFC83D">App propia</b></div>
+      </div>
+      <span style="font-size:12.5px;color:#7C7C82">Sin señal, la pestaña Alumnos muestra lo último que bajó, con el aviso de A5 («Sin señal») y los botones de asignar y comentar apagados.</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":5600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

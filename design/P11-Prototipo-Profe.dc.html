@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prototipo · profe y alumno</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050505}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.h1{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:800;text-transform:uppercase;line-height:0.95}
+button{font-family:'Barlow',sans-serif;cursor:pointer;color:inherit}
+.btn{width:100%;height:56px;box-sizing:border-box;border-radius:14px;border:0;background:#FF5B1F;color:#0B0B0C;font-size:17px;font-weight:800}
+.btn2{width:100%;height:52px;box-sizing:border-box;border-radius:14px;border:1.5px solid #3A3A3F;background:transparent;color:#F4F4F2;font-size:16px;font-weight:800}
+.card{border-radius:14px;background:#141416;padding:14px;display:flex;flex-direction:column;gap:8px}
+.lab{font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F}
+.av{width:40px;height:40px;border-radius:20px;background:#2A2A2E;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;flex:none}
+</style>
+</helmet>
+<div style="width:393px;height:852px;box-sizing:border-box;padding-top:58px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;position:relative;overflow:hidden">
+
+  <div style="position:absolute;top:10px;left:12px;right:12px;height:38px;display:flex;align-items:center;gap:8px;z-index:5">
+    <span style="height:30px;padding:0 10px;border-radius:15px;background:{{roleBg}};color:#0B0B0C;display:flex;align-items:center;font-size:12.5px;font-weight:800">{{roleLabel}}</span>
+    <span style="flex:1;font-size:12px;color:#9A9A9F">Paso {{stepN}} de 9 · {{hint}}</span>
+    <button onClick="{{reset}}" style="height:30px;padding:0 10px;border-radius:10px;border:1.5px solid #3A3A3F;background:transparent;color:#C9C9CC;font-size:12px;font-weight:700">Reiniciar</button>
+  </div>
+
+  <sc-if value="{{s0}}" hint-placeholder-val="{{true}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:16px">
+      <h1 class="h1" style="font-size:38px">Alumnos</h1>
+      <div style="margin-top:70px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+        <h2 class="h1" style="font-size:28px">Todavía no tenés alumnos</h2>
+        <p style="margin:0;font-size:15px;color:#C9C9CC">Invitá al primero con un código o un link.</p>
+      </div>
+      <button onClick="{{next}}" class="btn">+ Invitar alumno</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s1}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:14px">
+      <h1 class="h1" style="font-size:38px">Invitar alumno</h1>
+      <div style="height:56px;padding:0 14px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1px #2A2A2E;display:flex;align-items:center;font-size:17px;font-weight:600">Juan Pérez</div>
+      <div style="padding:18px;border-radius:16px;background:#141416;box-shadow:inset 0 0 0 1.5px #3A3A3F;display:flex;flex-direction:column;align-items:center;gap:8px">
+        <span class="lab">CÓDIGO PARA JUAN</span>
+        <span class="num" style="font-size:52px;font-weight:800;letter-spacing:0.12em;line-height:1">KLK-4829</span>
+        <span style="font-size:14px;color:#9A9A9F">kalk.com.ar/i/KLK4829 · vence en 24 horas</span>
+      </div>
+      <button onClick="{{next}}" class="btn">Compartir por WhatsApp</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+    <div style="padding:30px 24px 0;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
+      <span class="av" style="width:84px;height:84px;border-radius:42px;font-size:34px">LF</span>
+      <h1 class="h1" style="font-size:40px">Lucía Fernández<br>te invita</h1>
+      <p style="margin:0;font-size:17px;color:#C9C9CC">a entrenar con ella en Kalk.</p>
+      <div class="card" style="text-align:left;width:100%;box-sizing:border-box">
+        <span class="lab">SI ACEPTÁS, LUCÍA PUEDE</span>
+        <span style="font-size:15px;color:#C9C9CC">✓ Ver todos tus entrenos y rutinas, récords, progreso y notas del día</span>
+        <span style="font-size:15px;color:#C9C9CC">✓ Mandarte programas y comentar tus entrenos</span>
+        <span style="font-size:15px;color:#C9C9CC">✕ Cambiar tus rutinas</span>
+      </div>
+    </div>
+    <div style="position:absolute;left:24px;right:24px;bottom:46px;display:flex;flex-direction:column;gap:8px">
+      <button onClick="{{next}}" class="btn">Aceptar</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s3}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <h1 class="h1" style="font-size:38px">Fuerza 4 días</h1>
+      <span style="font-size:15px;color:#C9C9CC">6 semanas · 4 días por semana</span>
+      <span class="lab" style="margin-top:8px">ASIGNAR A…</span>
+      <button onClick="{{toggleJuan}}" class="card" style="flex-direction:row;align-items:center;gap:12px;border:0;text-align:left">
+        <span style="width:28px;height:28px;border-radius:8px;background:{{juanBg}};box-shadow:{{juanBorder}};display:flex;align-items:center;justify-content:center;color:#0B0B0C;font-weight:900">{{juanCheck}}</span>
+        <span class="av">JP</span><span style="flex:1;font-size:16px;font-weight:600">Juan Pérez</span><span style="font-size:13px;color:#9A9A9F">Sin programa</span>
+      </button>
+      <span class="lab" style="margin-top:8px">EMPIEZA EN LA SEMANA</span>
+      <div style="display:flex;gap:6px">
+        <span class="num" style="flex:1;height:44px;border-radius:10px;background:#F4F4F2;color:#0B0B0C;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800">S1</span>
+        <span class="num" style="flex:1;height:44px;border-radius:10px;background:#141416;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#C9C9CC">S2</span>
+        <span class="num" style="flex:1;height:44px;border-radius:10px;background:#141416;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#C9C9CC">S3</span>
+      </div>
+    </div>
+    <div style="position:absolute;left:16px;right:16px;bottom:40px"><button onClick="{{assign}}" class="btn" style="background:{{assignBg}};color:{{assignFg}}">{{assignLabel}}</button></div>
+  </sc-if>
+
+  <sc-if value="{{s4}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:14px">
+      <span class="lab">HOY TOCA</span>
+      <h1 class="h1" style="font-size:38px;margin-top:-8px">Piernas A</h1>
+      <div style="padding:16px;border-radius:18px;background:#141416;box-shadow:inset 0 0 0 1.5px #FF5B1F;display:flex;flex-direction:column;gap:10px">
+        <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">PROGRAMA NUEVO DE LUCÍA</span>
+        <span class="num" style="font-size:28px;font-weight:800;text-transform:uppercase">Fuerza 4 días</span>
+        <span style="font-size:14px;color:#C9C9CC">6 semanas · empieza hoy.</span>
+        <button onClick="{{next}}" class="btn" style="height:48px">Empezar a usarlo</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s5}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">ENTRENANDO · DE LUCÍA</span>
+      <h1 class="h1" style="font-size:38px">Piernas A</h1>
+      <div style="padding:14px;border-radius:16px;background:#141416;border:1px solid rgba(255,91,31,0.45);display:flex;flex-direction:column;gap:10px">
+        <span class="num" style="font-size:26px;font-weight:700;text-transform:uppercase">Sentadilla trasera</span>
+        <span style="font-size:13px;color:#9A9A9F">Lucía: 3 × 5 · 100 kg</span>
+        <sc-for list="{{sets}}" as="r" hint-placeholder-count="3">
+          <div style="height:52px;padding:0 10px;border-radius:10px;background:{{r.bg}};display:flex;align-items:center;gap:10px">
+            <span class="num" style="width:20px;font-size:20px;font-weight:700;color:{{r.nc}}">{{r.n}}</span>
+            <span class="num" style="flex:1;font-size:24px;font-weight:700">{{r.kg}} × 5</span>
+            <sc-if value="{{r.canBump}}" hint-placeholder-val="{{false}}"><button onClick="{{r.bump}}" style="height:36px;padding:0 10px;border-radius:9px;border:0;background:#2A2A2E;color:#F4F4F2;font-size:14px;font-weight:800">+2,5</button></sc-if>
+            <button onClick="{{r.check}}" style="width:44px;height:44px;border-radius:10px;border:{{r.okBorder}};background:{{r.okBg}};color:#0B0B0C;font-size:18px;font-weight:900">{{r.okText}}</button>
+          </div>
+        </sc-for>
+      </div>
+      <span style="font-size:12.5px;color:#7C7C82">Probá subir la última serie a 102,5 (+2,5) y tildá las tres.</span>
+      <sc-if value="{{allDone}}" hint-placeholder-val="{{false}}"><button onClick="{{next}}" class="btn">Finalizar</button></sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s6}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <h1 class="h1" style="font-size:38px">Alumnos</h1>
+      <button onClick="{{next}}" class="card" style="flex-direction:row;align-items:center;gap:12px;border:0;text-align:left">
+        <span class="av">JP</span>
+        <span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:16px;font-weight:600">Juan Pérez</span><span style="font-size:13px;color:#9A9A9F">Fuerza 4 días · Piernas A · hoy</span><span style="align-self:flex-start;height:22px;padding:0 8px;border-radius:11px;background:rgba(255,91,31,0.16);color:#FF5B1F;font-size:12px;font-weight:700;display:flex;align-items:center">{{changesLabel}}</span></span>
+        <span style="font-size:20px;color:#5E5E64">›</span>
+      </button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s7}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:10px">
+      <span class="lab">JUAN PÉREZ · HOY</span>
+      <h1 class="h1" style="font-size:38px;margin-top:-6px">Piernas A</h1>
+      <div class="card">
+        <span class="num" style="font-size:20px;font-weight:700;text-transform:uppercase">Sentadilla trasera</span>
+        <sc-for list="{{diff}}" as="d" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:10px;min-height:40px">
+            <span class="num" style="width:20px;font-size:17px;color:#7C7C82">{{d.n}}</span>
+            <span style="width:8px;height:8px;border-radius:4px;background:{{d.dot}}"></span>
+            <span style="display:flex;flex-direction:column;line-height:1.1"><span class="num" style="font-size:21px;font-weight:700">{{d.kg}} × 5</span><span class="num" style="font-size:14px;color:#7C7C82">{{d.plan}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{commented}}" hint-placeholder-val="{{false}}">
+        <div class="card" style="box-shadow:inset 0 0 0 1px #2A2A2E"><span style="font-size:12px;color:#9A9A9F">Vos · ahora</span><span style="font-size:15px">{{comment}}</span></div>
+      </sc-if>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:0;padding:10px 12px 34px;background:#141416;border-top:1px solid #2A2A2E;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;gap:6px">
+        <button onClick="{{quick1}}" style="height:34px;padding:0 12px;border-radius:17px;border:0;background:#2A2A2E;color:#F4F4F2;font-size:13px;font-weight:600">Bien esa última</button>
+        <button onClick="{{quick2}}" style="height:34px;padding:0 12px;border-radius:17px;border:0;background:#2A2A2E;color:#F4F4F2;font-size:13px;font-weight:600">Probá 102,5 en las tres</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-end">
+        <div style="flex:1;min-height:44px;padding:10px 12px;box-sizing:border-box;border-radius:18px;background:#0B0B0C;box-shadow:inset 0 0 0 2px #FF5B1F;font-size:15px;color:{{draftColor}}">{{draftShown}}</div>
+        <button onClick="{{send}}" style="width:44px;height:44px;border-radius:22px;border:0;background:{{sendBg}};color:#0B0B0C;font-size:20px;font-weight:900">↑</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s8}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <span class="lab">ÚLTIMOS ENTRENAMIENTOS</span>
+      <button onClick="{{next}}" class="card" style="flex-direction:row;align-items:center;gap:12px;border:0;text-align:left">
+        <span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:16px;font-weight:600">Piernas A</span><span style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#FF5B1F"><span style="width:8px;height:8px;border-radius:4px;background:#FF5B1F"></span>Lucía comentó</span></span>
+        <span style="font-size:20px;color:#5E5E64">›</span>
+      </button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{s9}}" hint-placeholder-val="{{false}}">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <span class="lab">HOY · 58 MIN</span>
+      <h1 class="h1" style="font-size:38px;margin-top:-6px">Piernas A</h1>
+      <span class="lab">COMENTARIO DE TU PROFE</span>
+      <div class="card" style="flex-direction:row;gap:12px;box-shadow:inset 0 0 0 1px rgba(255,91,31,0.5)">
+        <span class="av" style="width:36px;height:36px">LF</span>
+        <span style="display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:#9A9A9F"><b style="color:#F4F4F2">Lucía</b> · ahora · <span style="color:#FF5B1F;font-weight:700">Nuevo</span></span><span style="font-size:15px;line-height:1.45">{{comment}}</span></span>
+      </div>
+      <span style="font-size:13px;color:#3DDC84;margin-top:8px">Fin del recorrido. «Reiniciar» arriba para verlo de nuevo.</span>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+var ROLE = ['L', 'L', 'J', 'L', 'J', 'J', 'L', 'L', 'J', 'J'];
+var HINT = ['Lucía invita', 'Lucía comparte el código', 'Juan acepta', 'Lucía asigna un programa', 'A Juan le llega', 'Juan entrena', 'Lucía ve a Juan', 'Lucía comenta', 'Juan ve el comentario', 'Juan lee el comentario'];
+function init() { return { step: 0, juan: false, sets: [100, 100, 100], done: [false, false, false], draft: '', comment: '' }; }
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = init(); }
+  renderVals() {
+    var s = this.state, self = this, st = s.step;
+    var r = ROLE[st];
+    var changes = s.sets.filter(function (k) { return k !== 100; }).length;
+    var o = {
+      roleLabel: r === 'L' ? 'LUCÍA · PROFE' : 'JUAN · ALUMNO', roleBg: r === 'L' ? '#F4F4F2' : '#FF5B1F',
+      stepN: Math.min(st + 1, 9), hint: HINT[st],
+      next: function () { self.setState({ step: st + 1 }); },
+      reset: function () { self.setState(init()); },
+      juanBg: s.juan ? '#F4F4F2' : 'transparent', juanBorder: s.juan ? 'none' : 'inset 0 0 0 2px #3A3A3F', juanCheck: s.juan ? '✓' : '',
+      toggleJuan: function () { self.setState({ juan: !s.juan }); },
+      assignBg: s.juan ? '#FF5B1F' : '#1C1C1F', assignFg: s.juan ? '#0B0B0C' : '#5E5E64', assignLabel: s.juan ? 'Asignar a Juan' : 'Elegí un alumno',
+      assign: function () { if (s.juan) self.setState({ step: st + 1 }); },
+      sets: s.sets.map(function (kg, i) {
+        var d = s.done[i], focus = !d && s.done.indexOf(false) === i;
+        return {
+          n: i + 1, kg: String(kg).replace('.', ','), bg: d ? 'rgba(61,220,132,0.12)' : (focus ? '#1C1C1F' : 'transparent'),
+          nc: d ? '#3DDC84' : (focus ? '#FF5B1F' : '#7C7C82'), canBump: !d,
+          okBorder: d ? '0' : '1.5px solid ' + (focus ? '#FF5B1F' : '#3A3A3F'), okBg: d ? '#3DDC84' : 'transparent', okText: d ? '✓' : '',
+          bump: function () { var a = s.sets.slice(); a[i] = a[i] + 2.5; self.setState({ sets: a }); },
+          check: function () { var a = s.done.slice(); a[i] = !a[i]; self.setState({ done: a }); }
+        };
+      }),
+      allDone: s.done.every(function (x) { return x; }),
+      changesLabel: changes ? (changes + (changes === 1 ? ' cambio' : ' cambios')) : 'Igual al programa',
+      diff: s.sets.map(function (kg, i) { return { n: i + 1, kg: String(kg).replace('.', ','), dot: kg !== 100 ? '#FF5B1F' : 'transparent', plan: kg !== 100 ? 'plan 100 × 5' : '' }; }),
+      draftShown: s.draft || 'Comentar este entreno…', draftColor: s.draft ? '#F4F4F2' : '#7C7C82',
+      quick1: function () { self.setState({ draft: (s.draft ? s.draft + ' ' : '') + 'Bien esa última de sentadilla.' }); },
+      quick2: function () { self.setState({ draft: (s.draft ? s.draft + ' ' : '') + 'Probá 102,5 en las tres el jueves.' }); },
+      sendBg: s.draft ? '#FF5B1F' : '#2A2A2E',
+      send: function () { if (!s.draft) return; self.setState({ comment: s.draft, draft: '' }); setTimeout(function () { self.setState({ step: 8 }); }, 900); },
+      commented: !!s.comment, comment: s.comment || 'Bien esa última de sentadilla.'
+    };
+    for (var i = 0; i < 10; i++) o['s' + i] = st === i;
+    return o;
+  }
+}
+</script>
+</body>
+</html>
