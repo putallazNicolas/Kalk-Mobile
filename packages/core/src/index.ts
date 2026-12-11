@@ -17,6 +17,27 @@ export { groupKind, groupLabels, groupLetter, type GroupLabelInfo } from './grou
 export { executionOrder } from './executionOrder';
 export { computePlanDiff, type PlannedDayForDiff } from './planDiff';
 export * from './seed';
+export {
+  duplicateAsMine,
+  listNewPrograms,
+  listWorkoutComments,
+  workoutsWithUnreadComments,
+  type WorkoutCommentView,
+} from './coachLocal';
+export {
+  createCoachClient,
+  type CoachClient,
+  type CoachFailure,
+  type CoachResult,
+  type CoachTokenSource,
+  type WorkoutsPageOptions,
+} from './sync/coachClient';
+export {
+  createCoachCache,
+  type CoachCache,
+  type CoachCacheOptions,
+  type CoachView,
+} from './sync/coachCache';
 export * from './sync/engine';
 export {
   AuthRequestError,

@@ -490,6 +490,8 @@ function readSettings(raw: unknown): Settings {
       (raw as Row).accessoriesEnabled === undefined
         ? DEFAULT_SETTINGS.accessoriesEnabled
         : r.bool('accessoriesEnabled'),
+    coachMode:
+      (raw as Row).coachMode === undefined ? DEFAULT_SETTINGS.coachMode : r.bool('coachMode'),
     // Per-device: importAllData puts back the device's own value.
     hintsSeen: { ...DEFAULT_SETTINGS.hintsSeen },
   };

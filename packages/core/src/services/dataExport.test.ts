@@ -88,6 +88,25 @@ describe.each(BACKENDS)('export/import round-trip on %s', (_name, build) => {
     });
   });
 
+  it('carries coachMode, and files without it import as false', async () => {
+    const source = await build();
+    const { services } = await populate(source);
+    await source.settings.update({ coachMode: true });
+    const payload = viaJson(await services.exportAllData());
+    expect(payload.data.settings.coachMode).toBe(true);
+    const target = await build();
+    await createDomainServices(target, { now: clock }).importAllData(payload);
+    expect((await target.settings.get()).coachMode).toBe(true);
+
+    const oldSettings: Record<string, unknown> = { ...payload.data.settings };
+    delete oldSettings.coachMode;
+    const older = viaJson({ ...payload, data: { ...payload.data, settings: oldSettings } });
+    const other = await build();
+    await other.settings.update({ coachMode: true });
+    await createDomainServices(other, { now: clock }).importAllData(older);
+    expect((await other.settings.get()).coachMode).toBe(false);
+  });
+
   it('keeps the catalog available when the payload lacks seed rows', async () => {
     const source = await build();
     const { services } = await populate(source);
