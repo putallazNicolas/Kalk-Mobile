@@ -8,7 +8,7 @@ import {
   type PlannedSet,
   type TrackingType,
 } from './contracts';
-import { clampPlannedDuration, plannedRepsToNumber } from './plan';
+import { clampPlannedDuration, plannedRepsToNumber, plannedWeightOf } from './plan';
 
 /** A planned reps string -> a target duration: a plain number is rounded to 5 s, else 0:30. */
 export function plannedRepsToDuration(reps: string): number {
@@ -25,8 +25,15 @@ export function repsToSeconds(reps: number): number {
 export function convertPlannedSets(plannedSets: PlannedSet[], to: TrackingType): PlannedSet[] {
   return plannedSets.map((s) =>
     to === 'time'
-      ? { reps: '', durationSeconds: s.durationSeconds ?? plannedRepsToDuration(s.reps) }
-      : { reps: s.durationSeconds !== undefined ? String(s.durationSeconds) : s.reps },
+      ? {
+          reps: '',
+          durationSeconds: s.durationSeconds ?? plannedRepsToDuration(s.reps),
+          ...plannedWeightOf(s.weightKg),
+        }
+      : {
+          reps: s.durationSeconds !== undefined ? String(s.durationSeconds) : s.reps,
+          ...plannedWeightOf(s.weightKg),
+        },
   );
 }
 
