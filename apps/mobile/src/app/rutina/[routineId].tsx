@@ -120,16 +120,9 @@ export default function RoutineScreen() {
         showsVerticalScrollIndicator={false}
       >
         {locked ? (
-          <View style={styles.lockedTitle}>
-            <Text variant="displayM" numberOfLines={2}>
-              {routine.name}
-            </Text>
-            <Text variant="caption">
-              {routine.authorName
-                ? `Armado por ${routine.authorName}. No se puede editar.`
-                : 'Armado por tu profe. No se puede editar.'}
-            </Text>
-          </View>
+          <Text variant="displayM" numberOfLines={2}>
+            {routine.name}
+          </Text>
         ) : (
           <EditableTitle
             label="Nombre de la rutina"
@@ -259,7 +252,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   activeTexts: { flex: 1, gap: 2 },
-  lockedTitle: { gap: space.xs },
   inlineRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   sectionHead: {
     flexDirection: 'row',

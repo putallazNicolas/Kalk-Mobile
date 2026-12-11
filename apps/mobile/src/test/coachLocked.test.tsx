@@ -51,14 +51,14 @@ async function routineWithDays(byCoach: boolean) {
 }
 
 describe('an assigned program (read-only)', () => {
-  it('hides rename, reorder, delete and add-day, and says who built it', async () => {
+  it('hides rename, reorder, delete and add-day, with no new text', async () => {
     const { repos, routine } = await routineWithDays(true);
     routeParams.current = { routineId: routine.id };
     await renderScreen(repos, <RoutineScreen />);
     await screen.findByText('Día A', { exact: false });
 
     expect(screen.getByText('Fuerza')).toBeTruthy();
-    expect(screen.getByText('Armado por Lucía. No se puede editar.')).toBeTruthy();
+    expect(screen.queryByText(/Armado por/)).toBeNull();
     expect(screen.queryByLabelText('Nombre de la rutina')).toBeNull();
     expect(screen.queryByLabelText('Subir Día B')).toBeNull();
     expect(screen.queryByLabelText('Bajar Día A')).toBeNull();
