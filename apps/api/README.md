@@ -24,3 +24,18 @@ cp apps/api/.dev.vars.example apps/api/.dev.vars   # local secrets (never commit
 
 Versioned SQL in `migrations/NNNN_name.sql` (Wrangler format). Never edit one that was applied anywhere:
 add the next number.
+
+## Coaching (V3, migration `0003_coaching.sql`)
+
+Tables: `users.display_name`, `coach_invites` (only an HMAC of the code), `coach_links` (partial unique index: one
+active link per coach/student pair), `invite_responses`, `program_assignments` (filled by the next PR). All new
+tables have a nullable `org_id`. Code in `src/coach/`:
+
+- `PUT /me/profile`
+- `POST/GET /coach/invites`, `DELETE /coach/invites/:id`
+- `GET /invites/:code`, `POST /invites/:code/accept`, `POST /invites/:code/reject` (rate limited per account and IP)
+- `GET /links`, `DELETE /links/:id` (ending a link releases the coach's programs to the student: `release.ts`)
+- `canCoach(db, coachId, studentId)` (`permissions.ts`) is the only gate for every `/coach/*` endpoint.
+- `DELETE /account` ends the user's coach links (releasing programs) and removes their links, responses, invites and assignments.
+
+Invite links use the `SITE_URL` var.

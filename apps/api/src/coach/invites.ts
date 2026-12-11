@@ -17,7 +17,7 @@ import {
 } from '@gym/core';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { overLimit, readJson, requireAuth, type AppEnv, type Deps } from '../auth';
+import { overLimit, requireAuth, type AppEnv, type Deps } from '../auth';
 import { hmacHex } from '../crypto';
 import { NAME_SQL, linkSelect, toCoachLink } from './links';
 
