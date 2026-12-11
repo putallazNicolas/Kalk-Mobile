@@ -18,10 +18,6 @@ jest.mock(
   'expo-router',
   () => (jest.requireActual('./routerMock') as typeof import('./routerMock')).expoRouterMock,
 );
-jest.mock('../lib/coach/coachName', () => ({
-  readCoachName: jest.fn(async () => null),
-  saveCoachName: jest.fn(async () => undefined),
-}));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const clipboard = jest.requireMock<{ setStringAsync: jest.Mock<(s: string) => Promise<boolean>> }>(
@@ -206,6 +202,21 @@ describe('InviteScreen', () => {
     expect(await screen.findByText('KLK-4829')).toBeTruthy();
     expect(screen.getByText('kalk.test/i/KLK4829 · vence en 24 horas')).toBeTruthy();
     expect(screen.getByText('Código para Juan')).toBeTruthy();
+  });
+
+  it('does not ask for the name when the server already has one', async () => {
+    const client = fakeClient({ getProfile: jest.fn(async () => ok({ displayName: 'Lucía' })) });
+    await renderCoach(<InviteRoute />, { client });
+    await screen.findByLabelText('Nombre del alumno (opcional)');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Generar código' }).props.accessibilityState.disabled,
+      ).toBe(false),
+    );
+    expect(screen.queryByLabelText('Tu nombre')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar código' }));
+    await screen.findByText('KLK-4829');
+    expect(client.setProfile).not.toHaveBeenCalled();
   });
 
   it('shares the message and copies link and code with a «Copiado» toast', async () => {

@@ -128,6 +128,15 @@ describe('profile', () => {
     });
   });
 
+  it('reads the display name back, null until one is set', async () => {
+    const h = makeHarness();
+    const [ana] = await people(h, 'ana');
+    expect(await (await ana!.call('GET', '/me/profile')).json()).toEqual({ displayName: null });
+    await ana!.call('PUT', '/me/profile', { displayName: 'Lucía' });
+    expect(await (await ana!.call('GET', '/me/profile')).json()).toEqual({ displayName: 'Lucía' });
+    expect((await h.request('/me/profile')).status).toBe(401);
+  });
+
   it('rejects empty, blank, too long and non-string names, and needs a login', async () => {
     const h = makeHarness();
     const [ana] = await people(h, 'ana');

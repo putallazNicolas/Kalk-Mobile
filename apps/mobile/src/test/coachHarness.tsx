@@ -52,6 +52,7 @@ export function link(id: string, name: string, over: Partial<CoachLink> = {}): C
 /** A coach client whose every call is a jest mock (override what a test needs). */
 export function fakeClient(over: { [K in keyof CoachClient]?: unknown } = {}): CoachClient {
   const base = {
+    getProfile: jest.fn(async () => ok({ displayName: null as string | null })),
     setProfile: jest.fn(async (displayName: string) => ok({ displayName })),
     createInvite: jest.fn(async () =>
       ok(invite({ expiresAt: new Date(Date.now() + 24 * HOUR).toISOString() })),

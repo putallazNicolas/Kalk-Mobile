@@ -55,6 +55,13 @@ describe('createCoachClient', () => {
     });
   });
 
+  it('reads the profile name, null when none', async () => {
+    const { calls, t } = transport([{ status: 200, body: { displayName: null } }]);
+    const client = createCoachClient(t, async () => 'tok');
+    expect(await client.getProfile()).toEqual({ ok: true, value: { displayName: null } });
+    expect(calls[0]).toMatchObject({ url: 'https://api.test/me/profile', method: 'GET' });
+  });
+
   it('maps every endpoint to its verb, path and body', async () => {
     const { calls, t } = transport([{ status: 200, body: {} }]);
     const c = createCoachClient(t, async () => 'tok');
