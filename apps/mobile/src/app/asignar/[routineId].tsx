@@ -11,11 +11,10 @@ import {
   Icon,
   LoadingState,
   SelectCheck,
-  SheetHeader,
   Text,
 } from '../../components';
 import { Avatar } from '../../components/coach/Avatar';
-import { useRepositories } from '../../data/DataProvider';
+import { useRealRepositories } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
 import { assignDraft, type AssignStudent } from '../../lib/coach/assignDraft';
 import { useCoachClient } from '../../lib/coach/CoachClientProvider';
@@ -46,7 +45,7 @@ function normalize(text: string): string {
  */
 export default function AssignSheet() {
   const { routineId } = useLocalSearchParams<{ routineId: string }>();
-  const repos = useRepositories();
+  const repos = useRealRepositories();
   const client = useCoachClient();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -63,17 +62,23 @@ export default function AssignSheet() {
     const students: AssignStudent[] = [];
     for (let i = 0; i < people.length; i += BATCH) {
       const chunk = people.slice(i, i + BATCH);
-      const results = await Promise.all(chunk.map((p) => client.listAssignments(p.userId)));
+      const results = await Promise.all(
+        chunk.map((p) =>
+          Promise.all([client.routines(p.userId), client.listAssignments(p.userId)] as const),
+        ),
+      );
       for (const [k, person] of chunk.entries()) {
-        const res = results[k];
+        const [routines, assignments] = results[k] ?? [];
         // Not knowing a student's program is no reason to hide them: they still can be picked.
-        const list = res?.ok ? res.value.assignments : [];
-        const latest = [...list].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0];
+        const current = routines?.ok
+          ? routines.value.routines.find((r) => r.isActive && !r.archived)
+          : undefined;
+        const list = assignments?.ok ? assignments.value.assignments : [];
         students.push({
           userId: person.userId,
           displayName: person.displayName,
           email: person.email,
-          ...(latest ? { programName: latest.name } : {}),
+          ...(current ? { programName: current.program.name } : {}),
           hasThisProgram: list.some((a) => a.sourceRoutineId === routineId),
         });
       }
@@ -126,25 +131,23 @@ export default function AssignSheet() {
   else
     body = (
       <>
-        <View style={styles.search}>
-          <View style={styles.searchBox}>
-            <Icon name="search" size={18} color="textSecondary" />
-            <TextInput
-              accessibilityLabel="Buscar alumno"
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Buscar alumno"
-              placeholderTextColor={colors.textDisabled}
-              selectionColor={colors.accent}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-              style={styles.searchInput}
-            />
-          </View>
+        <View style={styles.searchBox}>
+          <Icon name="search" size={18} color="textTertiary" />
+          <TextInput
+            accessibilityLabel="Buscar alumno"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar alumno"
+            placeholderTextColor={colors.textTertiary}
+            selectionColor={colors.accent}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            style={styles.searchInput}
+          />
         </View>
         <ScrollView
-          contentContainerStyle={styles.list}
+          style={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -152,94 +155,133 @@ export default function AssignSheet() {
             <Text variant="bodyS" color="textSecondary" style={styles.none}>
               Ningún alumno coincide con «{query.trim()}».
             </Text>
-          ) : null}
-          {shown.map((s) => {
-            const on = selected.includes(s.userId);
-            return (
-              <Pressable
-                key={s.userId}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={`${s.displayName}, ${s.programName ? `programa ${s.programName}` : 'sin programa'}`}
-                onPress={() => toggle(s.userId)}
-                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              >
-                <SelectCheck selected={on} tone="bone" />
-                <Avatar name={s.displayName} />
-                <View style={styles.texts}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {s.displayName}
-                  </Text>
-                  <Text variant="caption" numberOfLines={1}>
-                    {s.programName ? `Programa: ${s.programName}` : 'Sin programa'}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
+          ) : (
+            <View style={styles.group}>
+              {shown.map((s, i) => {
+                const on = selected.includes(s.userId);
+                return (
+                  <Pressable
+                    key={s.userId}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={`${s.displayName}, ${s.programName ? `programa ${s.programName}` : 'sin programa'}`}
+                    onPress={() => toggle(s.userId)}
+                    style={({ pressed }) => [
+                      styles.row,
+                      i > 0 && styles.rowDivider,
+                      pressed && styles.rowPressed,
+                    ]}
+                  >
+                    <SelectCheck selected={on} tone="bone" />
+                    <Avatar name={s.displayName} size={34} />
+                    <View style={styles.texts}>
+                      <Text variant="bodyStrong" numberOfLines={1}>
+                        {s.displayName}
+                      </Text>
+                      <Text variant="caption" numberOfLines={1}>
+                        {`Hoy: ${s.programName ?? 'Sin programa'}`}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </ScrollView>
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
-          <Button
-            title={
-              selected.length === 0
-                ? 'Elegí alumnos'
-                : `Seguir · ${selected.length} ${selected.length === 1 ? 'alumno' : 'alumnos'}`
-            }
-            disabled={selected.length === 0}
-            onPress={next}
-          />
-        </View>
+        <Button
+          title={
+            selected.length === 0
+              ? 'Elegí alumnos'
+              : `Seguir · ${selected.length} ${selected.length === 1 ? 'alumno' : 'alumnos'}`
+          }
+          disabled={selected.length === 0}
+          onPress={next}
+        />
       </>
     );
 
+  // The sheet of design/P6 board 2: the routine dimmed behind, 120 pt from the top.
   return (
-    <View style={styles.sheet}>
-      <SheetHeader
-        eyebrow={state.status === 'ready' ? state.routineName : undefined}
-        title="Asignar a…"
-        subtitle={
-          selected.length === 0
-            ? undefined
-            : `${selected.length} ${selected.length === 1 ? 'elegido' : 'elegidos'}`
-        }
-        bordered
+    <View style={styles.root}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar"
+        onPress={() => router.back()}
+        style={styles.scrim}
       />
-      {body}
+      <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+        <View style={styles.grabber} />
+        <View style={styles.head}>
+          <Text variant="displayM" numberOfLines={1} style={styles.title}>
+            Asignar a…
+          </Text>
+          {selected.length > 0 ? (
+            <Text variant="numS" color="textBody">
+              {`${selected.length} ${selected.length === 1 ? 'elegido' : 'elegidos'}`}
+            </Text>
+          ) : null}
+        </View>
+        {body}
+      </View>
     </View>
   );
 }
 
+const SHEET_TOP = 120;
+
 const styles = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: colors.surfaceRaised },
-  search: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  root: { flex: 1 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: SHEET_TOP,
+    bottom: 0,
+    gap: space.md,
+    paddingTop: space.sm,
+    paddingHorizontal: space.lg,
+    borderTopLeftRadius: radii.sheet,
+    borderTopRightRadius: radii.sheet,
+    backgroundColor: colors.surfaceRaised,
+    borderTopWidth: stroke.hairline,
+    borderTopColor: colors.borderRaised,
+  },
+  grabber: {
+    alignSelf: 'center',
+    width: 36,
+    height: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.borderStrong,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  title: { flexShrink: 1 },
   searchBox: {
-    minHeight: hit.min + 4,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.md,
-    borderRadius: radii.lg,
-    backgroundColor: colors.background,
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    borderRadius: radii.lg - 2,
+    backgroundColor: colors.surface,
   },
   searchInput: { ...inputType.bodyInput, flex: 1, minHeight: hit.min, color: colors.textPrimary },
-  list: { paddingHorizontal: space.lg, paddingBottom: space.lg },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  group: { borderRadius: radii.lg, backgroundColor: colors.surface, overflow: 'hidden' },
   none: { paddingVertical: space.lg },
   row: {
-    minHeight: hit.row + 8,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    borderBottomWidth: stroke.hairline,
-    borderBottomColor: colors.border,
+    paddingHorizontal: space.md + 2,
   },
+  rowDivider: { borderTopWidth: stroke.hairline, borderTopColor: colors.border },
   rowPressed: { opacity: 0.7 },
-  texts: { flex: 1, minWidth: 0, gap: 2 },
-  footer: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    borderTopWidth: stroke.hairline,
-    borderTopColor: colors.border,
-  },
+  texts: { flex: 1, minWidth: 0 },
 });

@@ -188,14 +188,19 @@ function App({ data }: { data: AppData }) {
               name="rutina/grupo/[groupId]"
               options={{ title: 'Grupo', ...sheetOptions }}
             />
+            {/* P6 board 2: the chooser is a sheet drawn by the screen itself (dimmed routine behind). */}
             <Stack.Screen
               name="asignar/[routineId]"
-              options={{ title: 'Asignar a alumnos', ...sheetOptions }}
+              options={{
+                title: 'Asignar a alumnos',
+                presentation: 'transparentModal',
+                animation: 'slide_from_bottom',
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.transparent },
+              }}
             />
-            <Stack.Screen
-              name="asignar/revisar"
-              options={{ title: 'Revisar asignación', ...sheetOptions }}
-            />
+            {/* P6 board 3: a pushed screen. */}
+            <Stack.Screen name="asignar/revisar" options={{ title: 'Revisar asignación' }} />
             <Stack.Screen name="agrupar-con" options={{ title: 'Agrupar', ...sheetOptions }} />
             <Stack.Screen name="elegir-ejercicio" options={{ title: 'Elegir ejercicio' }} />
             <Stack.Screen

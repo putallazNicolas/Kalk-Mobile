@@ -7,6 +7,7 @@ import {
   type Exercise,
   type PlannedExercise,
   type RepsMode,
+  type WeightUnit,
 } from '@gym/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -47,6 +48,8 @@ import { AccessoriesRow } from '../../../components/accessories/AccessoriesRow';
 import { useRepositories } from '../../../data/DataProvider';
 import { useFocusAsync } from '../../../data/useFocusAsync';
 import { usePlannedSaver } from '../../../data/usePlannedSaver';
+import { useAdjustSession } from '../../../lib/coach/adjustStore';
+import { inputToKg, weightToInput } from '../../../lib/format';
 import { fiveThreeOne, restLabel, stairReps } from '../../../lib/planFormat';
 import { DEFAULT_REST_SECONDS } from '../../../lib/rest';
 import { colors, hit, inputHeight, inputType, motion, radii, space, stroke } from '../../../theme';
@@ -62,6 +65,7 @@ interface Loaded {
   exercise: Exercise | null;
   position: number;
   total: number;
+  unit: WeightUnit;
 }
 
 /** Edit sheet of a planned exercise (design/P07c, P07c2). Every change is saved right away. */
@@ -78,6 +82,7 @@ export default function EditPlannedExerciseSheet() {
       exercise: await repos.exercises.getById(planned.exerciseId),
       position: index + 1,
       total: day.exercises.length,
+      unit: (await repos.settings.get()).unit,
     };
   }, [dayId, plannedId]);
 
@@ -134,7 +139,7 @@ function planOf(planned: PlannedExercise, timed: boolean): Plan {
 }
 
 function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
-  const { planned, exercise, position, total } = data;
+  const { planned, exercise, position, total, unit } = data;
   const repos = useRepositories();
   const router = useRouter();
   const reduced = useReducedMotion();
@@ -167,14 +172,44 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
     });
   });
 
+  /**
+   * The planned load of each set (kg), kept while reps and series change: a coach's plan carries it
+   * (S12) and the sheet only edits it in «Ajustar para» (a new set copies the last load).
+   */
+  const weights = useRef<(number | undefined)[]>(planned.plannedSets.map((s) => s.weightKg));
+
   function setPlan(next: Plan) {
     showPlan(next);
+    const last = weights.current[weights.current.length - 1];
+    weights.current = next.reps.map((_, i) => weights.current[i] ?? last);
     saver.save({
       repsMode: next.mode,
-      plannedSets: next.reps.map((reps) =>
-        timed ? { reps: '', durationSeconds: Number(reps) } : { reps },
-      ),
+      plannedSets: next.reps.map((reps, i) => {
+        const base = timed ? { reps: '', durationSeconds: Number(reps) } : { reps };
+        const weightKg = weights.current[i];
+        return weightKg === undefined ? base : { ...base, weightKg };
+      }),
     });
+  }
+
+  const adjust = useAdjustSession();
+  const [loadText, setLoadText] = useState(() => {
+    const first = planned.plannedSets[0]?.weightKg;
+    const same = planned.plannedSets.every((s) => s.weightKg === first);
+    return same ? weightToInput(first, unit) : '';
+  });
+
+  /** «Peso para <alumno>»: the same load on every set; empty clears it. */
+  function saveLoad() {
+    const text = loadText.trim();
+    const kg = text === '' ? undefined : inputToKg(text, unit);
+    if (text !== '' && kg === undefined) {
+      setLoadText('');
+      return;
+    }
+    weights.current = planRef.current.reps.map(() => kg);
+    setLoadText(weightToInput(kg, unit));
+    setPlan(planRef.current);
   }
 
   /** Any edit of sets or reps drops the backup and the notice. */
@@ -487,6 +522,30 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
           )}
         </View>
 
+        {adjust ? (
+          <View style={styles.loadRow}>
+            <View style={styles.restText}>
+              <Text variant="label">{`Peso para ${adjust.displayName.trim().split(/\s+/)[0]}`}</Text>
+              <Text variant="caption">Igual en todas las series. Vacío = sin peso indicado.</Text>
+            </View>
+            <TextInput
+              value={loadText}
+              onChangeText={setLoadText}
+              onBlur={saveLoad}
+              onSubmitEditing={saveLoad}
+              keyboardType="decimal-pad"
+              placeholder="—"
+              placeholderTextColor={colors.textDisabled}
+              selectionColor={colors.accent}
+              accessibilityLabel={`Peso para ${adjust.displayName}, en ${unit}`}
+              style={styles.loadInput}
+            />
+            <Text variant="numS" color="textSecondary">
+              {unit}
+            </Text>
+          </View>
+        ) : null}
+
         {planned.groupId ? (
           <View style={styles.restRow}>
             <View style={styles.restText}>
@@ -524,7 +583,9 @@ function Editor({ data, dayId }: { data: Loaded; dayId: string }) {
           </PressableScale>
         )}
 
-        {exercise ? <AccessoriesRow exerciseId={exercise.id} exerciseName={exercise.name} /> : null}
+        {exercise && !adjust ? (
+          <AccessoriesRow exerciseId={exercise.id} exerciseName={exercise.name} />
+        ) : null}
 
         <View style={styles.notesBlock}>
           <Text variant="label">Nota fija del ejercicio</Text>
@@ -664,6 +725,25 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   restText: { flex: 1, gap: 1 },
+  loadRow: {
+    minHeight: hit.cta + space.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingLeft: space.md + 2,
+    paddingRight: space.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+  },
+  loadInput: {
+    ...inputType.numMInputSmall,
+    width: 84,
+    minHeight: hit.min,
+    textAlign: 'right',
+    color: colors.textPrimary,
+  },
   notesBlock: { gap: space.xs + 2 },
   notes: {
     minHeight: hit.row - 4,

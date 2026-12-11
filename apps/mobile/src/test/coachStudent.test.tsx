@@ -158,8 +158,9 @@ describe('Hoy: «Programa nuevo»', () => {
   it('shows a card per unstarted program, «Ver» opens it, «Empezar a usarlo» activates it', async () => {
     const { repos, lucia, martin } = await twoCoaches();
     await renderWith(repos, <HoyScreen />);
-    await screen.findAllByText('Programa nuevo');
-    expect(screen.getAllByText('Programa nuevo')).toHaveLength(2);
+    await screen.findAllByText(/^Programa nuevo de /);
+    expect(screen.getByText('Programa nuevo de Lucía')).toBeTruthy();
+    expect(screen.getByText('Programa nuevo de Martín')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Ver Fuerza 4 días'));
     expect(router.push).toHaveBeenCalledWith({
@@ -171,7 +172,8 @@ describe('Hoy: «Programa nuevo»', () => {
     await settle();
     expect((await repos.routines.getActive())?.id).toBe(lucia);
     // The one in use leaves the card; the other coach's program is still new.
-    expect(screen.getAllByText('Programa nuevo')).toHaveLength(1);
+    expect(screen.queryByText('Programa nuevo de Lucía')).toBeNull();
+    expect(screen.getByText('Programa nuevo de Martín')).toBeTruthy();
     expect(screen.getByLabelText('Ver Movilidad')).toBeTruthy();
     expect(martin).toBeTruthy();
   });
@@ -181,7 +183,7 @@ describe('Hoy: «Programa nuevo»', () => {
     await makeRoutine(repos, 'Mía');
     await renderWith(repos, <HoyScreen />);
     await settle();
-    expect(screen.queryByText('Programa nuevo')).toBeNull();
+    expect(screen.queryByText(/^Programa nuevo de /)).toBeNull();
   });
 });
 

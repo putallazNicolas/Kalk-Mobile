@@ -1,7 +1,7 @@
 import { groupLabels, MAX_GROUP_SIZE, MIN_GROUP_SIZE, type PlannedExercise } from '@gym/core';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import {
@@ -16,14 +16,18 @@ import {
   SavedIndicator,
   ScreenContainer,
   Text,
+  confirm,
   showUndoToast,
 } from '../../../components';
 import { useRepositories } from '../../../data/DataProvider';
 import { useFocusAsync } from '../../../data/useFocusAsync';
+import { adjustStore, useAdjustSession } from '../../../lib/coach/adjustStore';
+import { exercisesById, planSignature } from '../../../lib/coach/adjust';
+import { planLine } from '../../../lib/coach/planLine';
 import { attempt } from '../../../lib/errors';
 import { moveId } from '../../../lib/reorder';
 import { ungroupWithUndo } from '../../../lib/ungroup';
-import { colors, motion, space, stroke } from '../../../theme';
+import { colors, motion, radii, space, stroke } from '../../../theme';
 
 export default function DayScreen() {
   const { dayId, isNew } = useLocalSearchParams<{ dayId: string; isNew?: string }>();
@@ -33,17 +37,27 @@ export default function DayScreen() {
   const { data, loading, error, reload } = useFocusAsync(async () => {
     const day = await repos.routines.getDay(dayId);
     if (!day) return null;
-    const [exercises, routine] = await Promise.all([
+    const [exercises, routine, settings] = await Promise.all([
       repos.exercises.getByIds(day.exercises.map((e) => e.exerciseId)),
       repos.routines.getById(day.routineId),
+      repos.settings.get(),
     ]);
     return {
       day,
+      unit: settings.unit,
       names: new Map(exercises.map((e) => [e.id, e.name])),
       position: routine ? routine.days.findIndex((d) => d.id === day.id) + 1 : 0,
     };
   }, [dayId]);
+  const adjust = useAdjustSession();
   const [saved, setSaved] = useState(0);
+  // Leaving the screen (back or «Listo») goes back to the coach's own data.
+  useEffect(
+    () => () => {
+      adjustStore.end();
+    },
+    [],
+  );
   /** Group select mode: new group, or adding to an existing one. */
   const [selecting, setSelecting] = useState<{ addTo?: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -67,7 +81,13 @@ export default function DayScreen() {
       </Shell>
     );
 
-  const { day, names, position } = data;
+  const { day, names, position, unit } = data;
+  const baseExercises = adjust ? exercisesById(adjust.base) : null;
+  // The tabs are the days of the week this day belongs to.
+  const baseDays = adjust
+    ? (adjust.base.weeks.find((w) => w.days.some((d) => d.id === day.id))?.days ?? [])
+    : [];
+  const firstName = adjust ? adjust.displayName.trim().split(/\s+/)[0] : '';
   const ids = day.exercises.map((e) => e.id);
   const totalSets = day.exercises.reduce((sum, e) => sum + e.plannedSets.length, 0);
   const labels = groupLabels(day.exercises, day.groups);
@@ -177,6 +197,44 @@ export default function DayScreen() {
     });
   }
 
+  /** The row of «Ajustar para»: the line with the coach's load, and the program's plan when it differs. */
+  function adjustOf(p: PlannedExercise, base: ReturnType<typeof exercisesById>) {
+    const was = base.get(p.id);
+    const differs =
+      !was ||
+      planSignature(was) !==
+        planSignature({
+          id: p.id,
+          exerciseId: p.exerciseId,
+          repsMode: p.repsMode,
+          plannedSets: p.plannedSets,
+          ...(p.restSeconds === undefined ? {} : { restSeconds: p.restSeconds }),
+          ...(p.groupId ? { groupId: p.groupId } : {}),
+        });
+    return {
+      line: planLine(p, unit),
+      differs,
+      ...(differs && was ? { plan: planLine(was, unit) } : {}),
+    };
+  }
+
+  function finishAdjusting() {
+    router.back();
+  }
+
+  async function backToProgram() {
+    if (!adjust) return;
+    const ok = await confirm({
+      title: '¿Volver al programa?',
+      message: `Se deshacen los ajustes de ${firstName}.`,
+      confirmLabel: 'Volver al programa',
+      destructive: true,
+    });
+    if (!ok) return;
+    adjustStore.discard(adjust.userId);
+    router.back();
+  }
+
   function rowOf(p: PlannedExercise, i: number, extra: Partial<RowExtra>) {
     return (
       <PlannedExerciseRow
@@ -188,6 +246,7 @@ export default function DayScreen() {
         onOpen={() => open(p)}
         onMove={extra.onMove ?? (() => undefined)}
         groupLabel={extra.groupLabel}
+        adjust={baseExercises ? adjustOf(p, baseExercises) : undefined}
         select={
           selecting && !extra.groupLabel
             ? {
@@ -212,22 +271,24 @@ export default function DayScreen() {
       */}
       <Stack.Screen
         options={{
-          headerRight: !(canGroup || saved > 0)
-            ? undefined
-            : () => (
-                <View style={styles.headerRight}>
-                  {canGroup ? (
-                    <Button
-                      title="Agrupar"
-                      variant="ghost"
-                      size="sm"
-                      icon="link"
-                      onPress={() => setSelecting({})}
-                    />
-                  ) : null}
-                  <SavedIndicator stamp={saved} />
-                </View>
-              ),
+          headerRight: adjust
+            ? () => <Button title="Listo" variant="secondary" size="sm" onPress={finishAdjusting} />
+            : !(canGroup || saved > 0)
+              ? undefined
+              : () => (
+                  <View style={styles.headerRight}>
+                    {canGroup ? (
+                      <Button
+                        title="Agrupar"
+                        variant="ghost"
+                        size="sm"
+                        icon="link"
+                        onPress={() => setSelecting({})}
+                      />
+                    ) : null}
+                    <SavedIndicator stamp={saved} />
+                  </View>
+                ),
         }}
       />
       <ScrollView
@@ -237,14 +298,30 @@ export default function DayScreen() {
         keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
       >
-        <EditableTitle
-          label={position > 0 ? `Día ${position} · nombre` : 'Nombre del día'}
-          value={day.name}
-          onCommit={saveName}
-          placeholder="Nombre del día"
-          emptyHelper="Ej.: Piernas A, Torso B, Empuje"
-          autoFocus={isNew === '1'}
-        />
+        {adjust ? (
+          <View style={styles.adjustHead}>
+            <Text variant="label" color="textSecondary" numberOfLines={1}>
+              {`Ajustar para ${adjust.displayName}`}
+            </Text>
+            <Text variant="displayL" numberOfLines={2}>
+              {day.name}
+            </Text>
+            <DayTabs
+              days={baseDays.map((d) => ({ id: d.id, name: d.name }))}
+              current={day.id}
+              onPick={(id) => router.setParams({ dayId: id })}
+            />
+          </View>
+        ) : (
+          <EditableTitle
+            label={position > 0 ? `Día ${position} · nombre` : 'Nombre del día'}
+            value={day.name}
+            onCommit={saveName}
+            placeholder="Nombre del día"
+            emptyHelper="Ej.: Piernas A, Torso B, Empuje"
+            autoFocus={isNew === '1'}
+          />
+        )}
 
         <View style={styles.sectionHead}>
           <View style={styles.inlineRow}>
@@ -352,8 +429,13 @@ export default function DayScreen() {
         )}
         {day.exercises.length > 0 && !selecting ? (
           <Text variant="caption" color="textTertiary" style={styles.footHint}>
-            Para quitar un ejercicio, abrilo y tocá «Quitar del día».
+            {adjust
+              ? `Lo que difiere del programa lleva un punto. «Volver al programa» deshace los ajustes de ${firstName}.`
+              : 'Para quitar un ejercicio, abrilo y tocá «Quitar del día».'}
           </Text>
+        ) : null}
+        {adjust && !selecting ? (
+          <Button title="Volver al programa" variant="ghost" onPress={() => void backToProgram()} />
         ) : null}
       </ScrollView>
       {selecting ? (
@@ -380,6 +462,50 @@ export default function DayScreen() {
         </View>
       ) : null}
     </Shell>
+  );
+}
+
+/** The days of the program as a segmented control (design/P6 board 4): one tap switches day. */
+function DayTabs({
+  days,
+  current,
+  onPick,
+}: {
+  days: { id: string; name: string }[];
+  current: string;
+  onPick: (id: string) => void;
+}) {
+  const scrolls = days.length > 4;
+  const items = days.map((d) => {
+    const on = d.id === current;
+    return (
+      <Pressable
+        key={d.id}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        onPress={() => onPick(d.id)}
+        style={[styles.tab, scrolls ? styles.tabFixed : styles.tabFlex, on && styles.tabOn]}
+      >
+        <Text variant="buttonS" color={on ? 'onAccent' : 'textSecondary'} numberOfLines={1}>
+          {d.name}
+        </Text>
+      </Pressable>
+    );
+  });
+  return (
+    <View style={styles.tabs}>
+      {scrolls ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabsRow}
+        >
+          {items}
+        </ScrollView>
+      ) : (
+        <View style={styles.tabsRow}>{items}</View>
+      )}
+    </View>
   );
 }
 
@@ -414,6 +540,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: -space.sm,
   },
+  adjustHead: { gap: space.sm + 2 },
+  tabs: {
+    padding: 4,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+  },
+  tabsRow: { flexDirection: 'row', gap: 4 },
+  tab: {
+    height: 34,
+    borderRadius: radii.sm,
+    paddingHorizontal: space.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabFlex: { flex: 1, minWidth: 0 },
+  tabFixed: { minWidth: 92 },
+  tabOn: { backgroundColor: colors.textPrimary },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dim: { opacity: 0.45 },
   bar: {

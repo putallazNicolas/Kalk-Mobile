@@ -1,7 +1,7 @@
 import type { CoachClient, CoachLink, CoachResult, Repositories } from '@gym/core';
 
 /**
- * Web preview only: `?coachdemo=student|coach` fills an empty database with the data of the S12
+ * Web preview only: `?coachdemo=student|coach|coach6` fills an empty database with the data of the S12
  * artboards (P6, P7) and, for the coach, a fake coach client with 6 students, to compare those
  * screens against their artboards. Not shipped in native (see `preview.ts`).
  */
@@ -22,6 +22,9 @@ const STUDENTS: [string, string, string | undefined][] = [
   ['Ana Vega', 'ana@example.com', undefined],
 ];
 
+/** The coach's demo routine: the students who "already have it" point to it. */
+let demoRoutineId: string | undefined;
+
 function demoClient(): CoachClient {
   const never = Object.fromEntries(
     [
@@ -40,7 +43,6 @@ function demoClient(): CoachClient {
       'students',
       'workouts',
       'workout',
-      'routines',
       'exercises',
       'records',
       'progress',
@@ -68,6 +70,9 @@ function demoClient(): CoachClient {
                 id: `a${id}`,
                 studentId: id,
                 routineId: `a${id}`,
+                ...(program === 'Fuerza 4 días' && demoRoutineId
+                  ? { sourceRoutineId: demoRoutineId }
+                  : {}),
                 startWeek: 0,
                 name: program,
                 version: 1,
@@ -78,11 +83,30 @@ function demoClient(): CoachClient {
           : [],
       });
     },
+    routines: async (id: string) => {
+      const name = STUDENTS[Number(id.slice(1))]?.[2];
+      return ok({
+        routines: name
+          ? [
+              {
+                routineId: `r${id}`,
+                origin: 'mine' as const,
+                isActive: true,
+                archived: false,
+                editable: true,
+                program: { name, weeks: [], exercises: [] },
+              },
+            ]
+          : [],
+      });
+    },
     assign: offline,
   };
 }
 
-export const previewCoachClient: CoachClient | null = mode === 'coach' ? demoClient() : null;
+const coachDemo = mode === 'coach' || mode === 'coach6';
+
+export const previewCoachClient: CoachClient | null = coachDemo ? demoClient() : null;
 
 async function program(repos: Repositories, name: string, days: string[]): Promise<string> {
   const routine = await repos.routines.create({ name });
@@ -104,12 +128,36 @@ async function program(repos: Repositories, name: string, days: string[]): Promi
 }
 
 export async function seedPreviewCoachData(repos: Repositories): Promise<void> {
-  if (mode !== 'student' && mode !== 'coach') return;
+  if (mode !== 'student' && !coachDemo) return;
   if ((await repos.routines.list({ includeArchived: true })).length > 0) return;
   const days = ['Piernas A', 'Torso A', 'Piernas B', 'Torso B'];
-  if (mode === 'coach') {
+  if (coachDemo) {
     await repos.settings.update({ coachMode: true });
-    await program(repos, 'Fuerza 4 días', days);
+    // `coach6`: six weeks of the same four days, to see the start-week chips of P6.
+    const weeks = mode === 'coach6' ? 6 : 1;
+    const id = await program(
+      repos,
+      'Fuerza 4 días',
+      Array.from({ length: weeks }, () => days).flat(),
+    );
+    demoRoutineId = id;
+    if (weeks > 1) {
+      const snapshot = await repos.backup.snapshot();
+      const ordered = snapshot.routineDays.filter((d) => d.routineId === id);
+      const made = Array.from({ length: weeks }, (_, order) => ({
+        id: `demo-week-${order + 1}`,
+        routineId: id,
+        order,
+      }));
+      await repos.backup.restore({
+        ...snapshot,
+        routineWeeks: [...(snapshot.routineWeeks ?? []).filter((w) => w.routineId !== id), ...made],
+        routineDays: snapshot.routineDays.map((d) => {
+          const at = ordered.findIndex((o) => o.id === d.id);
+          return at < 0 ? d : { ...d, weekId: made[Math.floor(at / days.length)]?.id };
+        }),
+      });
+    }
     return;
   }
   const lucia = await program(repos, 'Fuerza 4 días', days);

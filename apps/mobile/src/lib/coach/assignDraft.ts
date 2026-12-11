@@ -3,7 +3,7 @@ export interface AssignStudent {
   userId: string;
   displayName: string;
   email: string;
-  /** What the coach already assigned them (the latest program's name), when anything. */
+  /** The program they use today («Hoy: X»), when they have one. */
   programName?: string;
   /** They already have a copy of THIS routine (a re-assignment). */
   hasThisProgram: boolean;

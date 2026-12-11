@@ -28,6 +28,15 @@ const link = (i: number, name = `Alumno ${i}`): CoachLink => ({
   other: { userId: `u${i}`, displayName: name, email: `a${i}@example.com` },
 });
 
+const activeRoutine = (name: string) => ({
+  routineId: `r-${name}`,
+  origin: 'mine' as const,
+  isActive: true,
+  archived: false,
+  editable: true,
+  program: { name, weeks: [], exercises: [] },
+});
+
 const assignment = (studentId: string, name: string, source?: string): ProgramAssignment => ({
   id: `as-${studentId}`,
   studentId,
@@ -70,14 +79,18 @@ describe('AssignSheet', () => {
           assignments: id === 'u1' ? [assignment('u1', 'Hipertrofia', routineId)] : [],
         },
       })),
+      routines: jest.fn(async (id: string) => ({
+        ok: true as const,
+        value: { routines: id === 'u1' ? [activeRoutine('Hipertrofia')] : [] },
+      })),
     });
     await renderWith(repos, <AssignSheet />, client);
     await screen.findByText('Asignar a…');
 
-    expect(client.listAssignments).toHaveBeenCalledTimes(30);
+    expect(client.routines).toHaveBeenCalledTimes(30);
     expect(screen.getAllByRole('checkbox')).toHaveLength(30);
-    expect(screen.getByText('Programa: Hipertrofia')).toBeTruthy();
-    expect(screen.getAllByText('Sin programa')).toHaveLength(29);
+    expect(screen.getByText('Hoy: Hipertrofia')).toBeTruthy();
+    expect(screen.getAllByText('Hoy: Sin programa')).toHaveLength(29);
     // The continue button is off until somebody is picked.
     expect(screen.getByRole('button', { name: 'Elegí alumnos' })).toBeDisabled();
 
@@ -149,7 +162,7 @@ describe('AssignReview', () => {
   it('sends the whole program to every student and confirms', async () => {
     const assign = jest.fn(async () => ({ ok: true as const, value: { assignments: [] } }));
     const { routineId } = await review(assign);
-    expect(screen.getByText(/Ya tenía este programa/)).toBeTruthy();
+    expect(screen.getByText(/Juan ya tenía este programa: se le manda de nuevo\./)).toBeTruthy();
     await fireEvent.press(screen.getByText('Asignar a 2 alumnos'));
     await settle();
     expect(assign).toHaveBeenCalledTimes(1);
@@ -170,7 +183,7 @@ describe('AssignReview', () => {
     });
     await screen.findByText('Asignado');
     expect(screen.getByText(/asignado a Juan y Tomás/)).toBeTruthy();
-    await fireEvent.press(screen.getAllByText('Listo')[1]!);
+    await fireEvent.press(screen.getByText('Listo'));
     expect(router.dismissTo).toHaveBeenCalledWith('/(tabs)/rutinas');
   });
 
@@ -179,7 +192,7 @@ describe('AssignReview', () => {
     await review(assign);
     await fireEvent.press(screen.getByText('Asignar a 2 alumnos'));
     await settle();
-    expect(screen.getByText(/Sin señal. No se asignó nada/)).toBeTruthy();
+    expect(screen.getByText(/Sin señal.*No se asignó nada/)).toBeTruthy();
     expect(screen.queryByText('Asignado')).toBeNull();
     expect(screen.getByText('Asignar a 2 alumnos')).toBeTruthy();
   });

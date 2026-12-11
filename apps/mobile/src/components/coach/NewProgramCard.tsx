@@ -1,11 +1,12 @@
 import type { RoutineListItem } from '@gym/core';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radii, space, stroke } from '../../theme';
+import { firstNameOf } from '../../lib/coach/names';
+import { colors, radii, space } from '../../theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
 
-import { CoachBadge } from './CoachBadge';
+import { Avatar } from './Avatar';
 
 interface NewProgramCardProps {
   routine: RoutineListItem;
@@ -24,35 +25,36 @@ export function NewProgramCard({ routine, replaces, onView, onStart }: NewProgra
   const coach = routine.authorName ?? 'tu profe';
   return (
     <View style={styles.card}>
-      <CoachBadge name={coach} />
-      <Text variant="label" color="accent">
-        Programa nuevo
-      </Text>
-      <Text variant="displayS" numberOfLines={2}>
+      <View style={styles.who}>
+        <Avatar name={coach} size={28} />
+        <Text variant="label" color="accent" numberOfLines={1} style={styles.label}>
+          {`Programa nuevo de ${firstNameOf(coach)}`}
+        </Text>
+      </View>
+      <Text variant="title" numberOfLines={2}>
         {routine.name}
       </Text>
-      <Text variant="caption">
-        {routine.dayCount} {routine.dayCount === 1 ? 'día' : 'días'}
-        {replaces ? ` · Reemplaza a «${replaces}»` : ''}
-      </Text>
+      {replaces ? (
+        <Text variant="bodyS" color="textBody">
+          {`Reemplaza a «${replaces}».`}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
-        <View style={styles.half}>
-          <Button
-            title="Ver"
-            variant="secondary"
-            size="sm"
-            accessibilityLabel={`Ver ${routine.name}`}
-            onPress={onView}
-          />
-        </View>
-        <View style={styles.half}>
-          <Button
-            title="Empezar a usarlo"
-            size="sm"
-            accessibilityLabel={`Empezar a usar ${routine.name}`}
-            onPress={onStart}
-          />
-        </View>
+        <Button
+          title="Ver"
+          variant="secondary"
+          size="sm"
+          accessibilityLabel={`Ver ${routine.name}`}
+          onPress={onView}
+          style={styles.view}
+        />
+        <Button
+          title="Empezar a usarlo"
+          size="sm"
+          accessibilityLabel={`Empezar a usar ${routine.name}`}
+          onPress={onStart}
+          style={styles.start}
+        />
       </View>
     </View>
   );
@@ -60,13 +62,16 @@ export function NewProgramCard({ routine, replaces, onView, onStart }: NewProgra
 
 const styles = StyleSheet.create({
   card: {
-    gap: space.sm,
+    gap: space.md - 2,
     padding: space.lg,
     borderRadius: radii.xl,
     backgroundColor: colors.surface,
-    borderWidth: stroke.hairline,
-    borderColor: colors.accentBorder,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
   },
+  who: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  label: { flexShrink: 1 },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
-  half: { flex: 1 },
+  view: { flex: 1 },
+  start: { flex: 1.4 },
 });
