@@ -165,6 +165,30 @@ export const type = {
   diffSet: { fontFamily: fonts.displayBold, fontSize: 21, lineHeight: 24, ...tnum },
   /** Pill text of the StatusPill (design/S12), 12 / 700. */
   pill: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 16 },
+  /** Panel web (design/S13, W1): brand headline, 92. */
+  panelHero: { fontFamily: fonts.display, fontSize: 92, lineHeight: 87.4, ...upper },
+  /** Same headline between 1024 and 1279 (design: 68), so it stays on two lines. */
+  panelHeroCompact: { fontFamily: fonts.display, fontSize: 68, lineHeight: 64.6, ...upper },
+  /** Panel login form title, 40. */
+  panelTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 38, ...upper },
+  /** Panel brand paragraph, 19. */
+  panelLead: { fontFamily: fonts.bodyRegular, fontSize: 19, lineHeight: 28.5 },
+  /** Small eyebrow of the panel: 12 Bold, 0.14 em. */
+  panelEyebrow: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 1.68,
+    ...upper,
+  },
+  /** «PROFES» next to the wordmark: 11 ExtraBold, 0.14 em. */
+  panelTag: { fontFamily: fonts.bodyHeavy, fontSize: 11, lineHeight: 14, letterSpacing: 1.54 },
+  /** Counters of the sidebar, 15. */
+  panelCount: { fontFamily: fonts.displayMedium, fontSize: 15, lineHeight: 18, ...tnum },
+  /** Name of the coach in the sidebar, 14 Bold. */
+  panelUser: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
+  /** Keyboard key hint («Enter»), 13 Bold. */
+  panelKey: { fontFamily: fonts.displayBold, fontSize: 13, lineHeight: 16 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.bodyBold, fontSize: 16, lineHeight: 22 },
   /** Rows of a checklist sheet (ExerciseAccessorySheet), 16 semibold. */

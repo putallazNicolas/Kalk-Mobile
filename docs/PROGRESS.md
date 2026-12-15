@@ -1,5 +1,23 @@
 # Progreso
 
+## V3 · etapa 3, PR1 (`feat/panel-base`): base del panel web (2026-12-15)
+
+Hecho: Worker `apps/panel` (assets del export web, CSP estricta, `no-store`, SPA), workflow manual `deploy-panel.yml`, CORS del API
+solo para `APP_ORIGIN`, `WebShell` (sidebar 248 / 72 solo íconos, «Conectado / Sin conexión»), rutas `/alumnos`, `/alumnos/:id`,
+`/programas`, `/programas/:id`, `/invitaciones` como placeholders y el login W1 (EmailField/CodeInput, pegar reparte, Enter manda).
+Verificación contra W1 en `docs/verificacion/panel-base/`. Decisiones en DECISIONS (2026-12-15, `feat/panel-base`).
+
+**Pasos del dueño (Cloudflare):**
+
+1. Desplegar el panel: Actions → Deploy panel → Run workflow (`production`; antes, si querés probar, `test`).
+2. En Cloudflare, agregar `app.kalk.com.ar` como dominio personalizado del Worker `kalk-panel` (y `app-test.kalk.com.ar` para
+   `kalk-panel-test`). El código no escribe el dominio: viene de `apps/panel/scripts/build.mjs` y `APP_ORIGIN` del API.
+3. Volver a desplegar el API (`kalk-api-test` y `kalk-api-production`) para que lleve la variable `APP_ORIGIN` y el CORS.
+
+Mirar en el navegador: pegar el código con Ctrl V / ⌘ V y la sidebar entre 1024 y 1279.
+
+Consumo: 0 subagentes.
+
 ## ✓ directo en series por tiempo (`feat/tiempo-tilde-directo`, 2026-12-15)
 
 - Junto a ▶ en `TimeSetRow` hay un ✓ que completa con el tiempo planificado (ExerciseBlock y panel de GroupTable); ver DECISIONS. Verificación en `docs/verificacion/tiempo-tilde-directo/`. Mirar en el iPhone: el toque del ✓ junto a ▶ y que el teclado de peso no tape la fila. Consumo: 0 subagentes.

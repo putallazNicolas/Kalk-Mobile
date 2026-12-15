@@ -20,6 +20,8 @@
     "TEST_EMAILS": "",
     // Public site: invite links are `${SITE_URL}/i/<code>`.
     "SITE_URL": "https://kalk.com.ar",
+    // The only origin allowed to call the API from a browser (CORS): the coach panel.
+    "APP_ORIGIN": "http://localhost:8081",
   },
   // Cloudflare Email Service binding, used only when EMAIL_MODE is "send".
   "send_email": [{ "name": "EMAIL" }],
@@ -42,6 +44,7 @@
         "EMAIL_FROM": "Kalk <login@example.invalid>",
         "TEST_EMAILS": "nfputallaz@gmail.com,nfputallaz+profe@gmail.com,nfputallaz+alumno@gmail.com",
         "SITE_URL": "https://kalk.com.ar",
+        "APP_ORIGIN": "https://app-test.kalk.com.ar",
       },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
@@ -62,6 +65,7 @@
         "EMAIL_FROM": "Kalk <codigo@kalk.com.ar>",
         "TEST_EMAILS": "",
         "SITE_URL": "https://kalk.com.ar",
+        "APP_ORIGIN": "https://app.kalk.com.ar",
       },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [

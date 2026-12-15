@@ -34,6 +34,7 @@ function testEnv(overrides: Record<string, unknown>): Env {
     EMAIL_FROM: env.EMAIL_FROM,
     TEST_EMAILS: env.TEST_EMAILS,
     SITE_URL: env.SITE_URL,
+    APP_ORIGIN: env.APP_ORIGIN,
     AUTH_SECRET: env.AUTH_SECRET,
   };
   return { ...base, ...overrides } as unknown as Env;

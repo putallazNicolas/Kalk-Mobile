@@ -29,6 +29,8 @@ import Animated, {
 import { BrandSplash, ConfirmHost, ErrorState, UndoToastHost } from '../components';
 import { PreviewInsets } from '../components/PreviewInsets';
 
+import { PanelGate } from '../components/panel/PanelGate';
+import { WebShell } from '../components/panel/WebShell';
 import { DataProvider } from '../data/DataProvider';
 import { createAppData, type AppData } from '../data/createAppData';
 import { installRestNotificationHandler } from '../lib/restNotifications';
@@ -155,6 +157,40 @@ function AppEnter({ children }: { children: ReactNode }) {
 }
 
 function App({ data }: { data: AppData }) {
+  return (
+    <PanelGate
+      panel={
+        <Providers data={data}>
+          <WebShell>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+              }}
+            />
+          </WebShell>
+          <ConfirmHost />
+          <UndoToastHost />
+        </Providers>
+      }
+      phone={<PhoneApp data={data} />}
+    />
+  );
+}
+
+function Providers({ data, children }: { data: AppData; children: ReactNode }) {
+  return (
+    <DataProvider repositories={data.repositories}>
+      <SyncProvider engine={data.engine}>
+        <CoachProvider engine={data.engine}>
+          <ThemeProvider value={navigationTheme}>{children}</ThemeProvider>
+        </CoachProvider>
+      </SyncProvider>
+    </DataProvider>
+  );
+}
+
+function PhoneApp({ data }: { data: AppData }) {
   return (
     <DataProvider repositories={data.repositories}>
       <SyncProvider engine={data.engine}>

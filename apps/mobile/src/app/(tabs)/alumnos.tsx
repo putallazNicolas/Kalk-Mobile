@@ -17,7 +17,9 @@ import { InviteList } from '../../components/coach/InviteList';
 import { SignalNotice } from '../../components/coach/SignalNotice';
 import { StudentRow } from '../../components/coach/StudentRow';
 import { WeekSummary } from '../../components/coach/WeekSummary';
+import { PanelSection } from '../../components/panel/PanelSection';
 import { useCoach } from '../../lib/coach/CoachProvider';
+import { usePanelMode } from '../../lib/panel/mode';
 import { useCoachLoad } from '../../lib/coach/useCoachLoad';
 import {
   filterStudents,
@@ -35,7 +37,7 @@ import { colors, inputType, radii, space } from '../../theme';
  * Alumnos (design/S12 P1 «vacío», P2 «invitaciones», P4 «Mis alumnos»): the week summary, the
  * students (fewest workouts this week first), a search past 10, and the pending invites below.
  */
-export default function AlumnosScreen() {
+function PhoneAlumnos() {
   const router = useRouter();
   const { client } = useCoach();
   const now = useNow(60_000);
@@ -284,3 +286,12 @@ const styles = StyleSheet.create({
   footnote: { marginTop: space.sm },
   cta: { marginTop: space.lg },
 });
+
+/** At 1024 or more on the web this is the panel's student list (placeholder until W2); else the phone tab. */
+export default function AlumnosScreen() {
+  return usePanelMode() === 'panel' ? (
+    <PanelSection eyebrow="Esta semana" title="Alumnos" fallback="/" />
+  ) : (
+    <PhoneAlumnos />
+  );
+}

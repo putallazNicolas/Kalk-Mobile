@@ -1,0 +1,65 @@
+name: Deploy panel
+
+# Publishes the coach panel Worker (apps/panel, `kalk-panel`) by hand: Actions → Deploy panel → Run workflow.
+# Off until the owner sets the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets: until then the
+# job ends green doing nothing. The custom domain is attached in the Cloudflare dashboard.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which panel to publish (production is app.kalk.com.ar, test its test twin)
+        type: choice
+        options: [production, test]
+        default: production
+
+concurrency:
+  group: deploy-panel
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: wrangler deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that Cloudflare is configured
+        id: ready
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Faltan los secretos de Cloudflare: no se despliega."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+        if: steps.ready.outputs.ok == 'true'
+
+      - name: Build the web export
+        if: steps.ready.outputs.ok == 'true'
+        working-directory: apps/panel
+        env:
+          PANEL_ENV: ${{ inputs.environment }}
+        run: npm run build
+
+      - name: Deploy
+        if: steps.ready.outputs.ok == 'true'
+        working-directory: apps/panel
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          sed -i "s/<CLOUDFLARE_ACCOUNT_ID>/$CLOUDFLARE_ACCOUNT_ID/" wrangler.jsonc
+          npx wrangler deploy --env "${{ inputs.environment }}"
