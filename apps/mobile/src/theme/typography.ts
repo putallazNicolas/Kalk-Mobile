@@ -169,6 +169,13 @@ export const type = {
   panelHero: { fontFamily: fonts.display, fontSize: 92, lineHeight: 87.4, ...upper },
   /** Same headline between 1024 and 1279 (design: 68), so it stays on two lines. */
   panelHeroCompact: { fontFamily: fonts.display, fontSize: 68, lineHeight: 64.6, ...upper },
+  /** Title of an empty state of the panel (design/W5), 36; 30 inside a card. */
+  panelEmptyTitle: { fontFamily: fonts.display, fontSize: 36, lineHeight: 34, ...upper },
+  panelEmptyTitleSmall: { fontFamily: fonts.display, fontSize: 30, lineHeight: 28.5, ...upper },
+  /** Window title of the panel («Tu sesión venció»), 32. */
+  panelDialogTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 30.4, ...upper },
+  /** Panel student screen headline (W-1a), 44. */
+  panelStudentTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 42, ...upper },
   /** Panel login form title, 40. */
   panelTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 38, ...upper },
   /** Panel brand paragraph, 19. */

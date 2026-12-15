@@ -1,4 +1,5 @@
 import { Redirect, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { usePanelMode } from '../../lib/panel/mode';
@@ -13,20 +14,26 @@ export function PanelSection({
   eyebrow,
   title,
   fallback,
+  empty,
 }: {
   eyebrow: string;
   title: string;
   fallback: Href;
+  /** When set, the page is empty: it replaces the body under the title with this empty state (W5). */
+  empty?: ReactNode;
 }) {
   if (usePanelMode() !== 'panel') return <Redirect href={fallback} />;
   return (
     <View style={styles.root} accessibilityLabel={title}>
-      <Text variant="panelEyebrow" color="textSecondary">
-        {eyebrow}
-      </Text>
+      {empty ? null : (
+        <Text variant="panelEyebrow" color="textSecondary">
+          {eyebrow}
+        </Text>
+      )}
       <Text variant="displayXL" accessibilityRole="header">
         {title}
       </Text>
+      {empty ? <View style={styles.empty}>{empty}</View> : null}
     </View>
   );
 }
@@ -39,4 +46,5 @@ const styles = StyleSheet.create({
     gap: space.sm - 2,
     backgroundColor: colors.background,
   },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

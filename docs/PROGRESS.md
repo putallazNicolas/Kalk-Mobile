@@ -1,5 +1,14 @@
 # Progreso
 
+## V3 · etapa 3, PR3 (`feat/panel-estados`): estados del panel y pantalla del alumno (2026-12-15)
+
+W5: cartel «Sin conexión» arriba de todo el panel (con «Reintentar»), ventana «Tu sesión venció» sobre lo que se estaba haciendo (mandar código y seguir en el mismo lugar), estados vacíos (alumnos, programas, invitaciones y «Todavía no entrenó» para la ficha) y W-1a: el alumno que entra al panel ve «Tu Kalk está en el teléfono» con un QR (de `EXPO_PUBLIC_SITE_URL`, con `uqr` + `react-native-svg`), «Soy profe» y «Salir». La barra lateral usa el mail o «P» si el profe no tiene nombre; el profe demo ya tiene nombre. Verificación contra W5 en `docs/verificacion/panel-estados/` (1440 contra el diseño, 1024 solo la app: el diseño no tiene tablero a 1024). Decisiones en DECISIONS (`feat/panel-estados`).
+
+- **Cambio de sesión web:** la sesión del panel ahora vive en `sessionStorage` (por pestaña, como el `deviceId`), no en `localStorage`: iniciar sesión en otra pestaña no pisa esta, y al cerrar la pestaña hay que volver a entrar con el código.
+- Mirar en el navegador: cortar el wifi con el panel abierto (aparece el cartel y se va al volver), y con la sesión revocada («Cerrar sesión en todos los dispositivos» desde el teléfono) tocar algo del panel: sale «Tu sesión venció».
+- Los botones que escriben (invitar, comentar, armador) tienen que usar `useOnline()` (`lib/panel/online.ts`) para deshabilitarse sin conexión: hoy esas pantallas son placeholders; lo hacen los PR de W2/W3/W4. Pasos para el dueño: ninguno.
+- Consumo: 0 subagentes.
+
 ## V3 · etapa 3, PR1 (`feat/panel-base`): base del panel web (2026-12-15)
 
 Hecho: Worker `apps/panel` (assets del export web, CSP estricta, `no-store`, SPA), workflow manual `deploy-panel.yml`, CORS del API

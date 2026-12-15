@@ -2,14 +2,19 @@ import * as SecureStore from 'expo-secure-store';
 
 /**
  * Small key-value store for the account: the Keychain / Keystore through expo-secure-store. The web
- * preview has no secure store: there it falls back to localStorage, and to memory if that is not
+ * has no secure store: there it falls back to sessionStorage (per tab), and to memory if that is not
  * there either (tests, private windows). Never used for anything but the session and the device id.
  */
 const memory = new Map<string, string>();
 
+/**
+ * On the web the session lives per tab (sessionStorage), like the device id: each tab is its own device,
+ * so logging in in another tab never swaps this tab's tokens, and two tabs never rotate the same refresh
+ * token (a refresh token used twice revokes the whole family). Reloading the tab keeps the session.
+ */
 function webStorage(): Storage | null {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
   } catch {
     return null;
   }
