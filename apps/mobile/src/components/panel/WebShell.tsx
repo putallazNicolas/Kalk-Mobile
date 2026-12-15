@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useRepositories } from '../../data/DataProvider';
@@ -8,6 +8,7 @@ import { useCoach } from '../../lib/coach/CoachProvider';
 import { useCoachLoad } from '../../lib/coach/useCoachLoad';
 import { weekStartIso } from '../../lib/coach/students';
 import { useInvites } from '../../lib/coach/useInvites';
+import { useOnCountersChanged } from '../../lib/panel/countersBus';
 import { sidebarCompact } from '../../lib/panel/mode';
 import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { colors, radii, space } from '../../theme';
@@ -84,6 +85,14 @@ function Sidebar({ active }: { active: SectionKey }) {
   const students = useCoachLoad(`students:${weekStart}`, () => client.students(weekStart));
   const profile = useCoachLoad('profile', () => client.getProfile());
   const invites = useInvites();
+  const reloadStudents = students.reload;
+  const reloadInvites = invites.reload;
+  useOnCountersChanged(
+    useCallback(() => {
+      reloadStudents();
+      reloadInvites();
+    }, [reloadStudents, reloadInvites]),
+  );
   const routines = useAsync(() => repos.routines.list(), [repos]);
 
   const counts: Record<SectionKey, number | null> = {

@@ -1,6 +1,9 @@
-import { PanelSection } from '../components/panel/PanelSection';
+import { Redirect } from 'expo-router';
 
-/** Panel · Invitaciones (design/S13): the page comes in a later PR. */
+import { InvitesPage } from '../components/panel/InvitesPage';
+import { usePanelMode } from '../lib/panel/mode';
+
+/** Panel · Invitaciones: P2's list as a page. Outside the panel this route does not exist. */
 export default function InvitacionesRoute() {
-  return <PanelSection eyebrow="Tus alumnos" title="Invitaciones" fallback="/alumnos" />;
+  return usePanelMode() === 'panel' ? <InvitesPage /> : <Redirect href="/alumnos" />;
 }
