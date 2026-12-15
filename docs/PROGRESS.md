@@ -1,5 +1,9 @@
 # Progreso
 
+## ✓ directo en series por tiempo (`feat/tiempo-tilde-directo`, 2026-12-15)
+
+- Junto a ▶ en `TimeSetRow` hay un ✓ que completa con el tiempo planificado (ExerciseBlock y panel de GroupTable); ver DECISIONS. Verificación en `docs/verificacion/tiempo-tilde-directo/`. Mirar en el iPhone: el toque del ✓ junto a ▶ y que el teclado de peso no tape la fila. Consumo: 0 subagentes.
+
 ## V3 sin semanas a la vista (`fix/v3-sin-semanas`, 2026-12-15)
 
 Para el dueño: en la V3 las rutinas siguen siendo una semana que se repite. Al asignar ya no aparece «Empieza en la semana», la ficha del alumno no dice «Semana 1 de 1» y la intro del modo profe no habla de semanas; «Esta semana» (quién entrenó estos 7 días) y el «SEMANA» de Hoy quedan. Datos y servidor sin cambios. Consumo: 0 subagentes (orquestador).

@@ -170,6 +170,24 @@ describe('group in Entrenando', () => {
     expect(screen.getByText(/CORRIGIENDO · A1 · Press banca · V1/)).toBeTruthy();
   });
 
+  it('a timed member of a superset completes with ✓ at its planned time and rests', async () => {
+    const ctx = await setup([
+      { name: 'Press banca', sets: 2 },
+      { name: 'Plancha', sets: 2, timed: true },
+    ]);
+    await open(ctx);
+    await fireEvent.press(check('A1', 1));
+    await wait(0);
+    // A2 is up: the time row offers ▶ and ✓ side by side.
+    expect(screen.getByLabelText('Empezar serie 1')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Completar serie 1'));
+    await wait(0);
+    expect(screen.getByLabelText('A2, vuelta 1, hecha, 0:30')).toBeTruthy();
+    expect(screen.getByTestId('rest').props.children).toMatch(/^round\|/);
+    const stored = (await ctx.repos.workouts.getById(ctx.workout.id))!.exercises[1]!.sets[0]!;
+    expect(stored).toMatchObject({ completed: true, durationSeconds: 30 });
+  });
+
   it('skips a member with fewer sets in the late rounds of an uneven circuit', async () => {
     const ctx = await setup([
       { name: 'Press banca', sets: 3 },

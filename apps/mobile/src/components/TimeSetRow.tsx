@@ -20,6 +20,11 @@ import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 import { TimeInput } from './TimeInput';
 
+/** ▶ + ✓ (44 each, 4 apart): also the width of the done ✓ column. */
+export const TIME_ACTIONS_WIDTH = 92;
+/** With a load (KG + TIEMPO) the row is tight at 360 pt: both boxes and the gaps shrink. */
+export const TIME_BOX_WIDTH = 72;
+export const TIME_BOX_WIDTH_LOAD = 64;
 const SHAKE_DX = 6;
 const SHAKE_MS = 240;
 const BAR_H = 6;
@@ -230,6 +235,11 @@ export function TimeSetRow({
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
   const shown = seconds ?? plannedSeconds;
+  /** ✓ without the stopwatch: the set is done with the planned time (typed by hand if there is none). */
+  function checkNow() {
+    if (shown === undefined) setEditing(true);
+    else onCommitTime(shown);
+  }
   const showAdded = added && !completed;
 
   if (running) {
@@ -260,7 +270,13 @@ export function TimeSetRow({
         footer ? styles.rowWithFooter : null,
       ]}
     >
-      <View style={[styles.rowFlat, { minHeight: focused && !completed ? hit.rowFocus : hit.row }]}>
+      <View
+        style={[
+          styles.rowFlat,
+          usesLoad && styles.rowFlatLoad,
+          { minHeight: focused && !completed ? hit.rowFocus : hit.row },
+        ]}
+      >
         <View
           accessible
           accessibilityLabel={`Serie ${index}${showAdded ? ', agregada' : ''}`}
@@ -299,6 +315,7 @@ export function TimeSetRow({
               ref={kgInputRef}
               style={[
                 styles.input,
+                usesLoad && styles.inputLoad,
                 completed ? null : kgFocus ? styles.inputFocused : styles.inputPending,
               ]}
               value={kg}
@@ -335,7 +352,12 @@ export function TimeSetRow({
             accessibilityHint="Tocá para escribir el tiempo"
             onPress={() => setEditing(true)}
             scaleTo={1}
-            style={[styles.input, styles.timeCell, !completed && styles.inputPending]}
+            style={[
+              styles.input,
+              usesLoad && styles.inputLoad,
+              styles.timeCell,
+              !completed && styles.inputPending,
+            ]}
           >
             <Text
               variant="numM"
@@ -345,25 +367,43 @@ export function TimeSetRow({
             </Text>
           </PressableScale>
         )}
-        <PressableScale
-          accessibilityRole={completed ? 'checkbox' : 'button'}
-          accessibilityLabel={completed ? `Serie ${index} completada` : `Empezar serie ${index}`}
-          accessibilityState={completed ? { checked: true } : undefined}
-          onPress={completed ? onUndo : onStart}
-          scaleTo={1}
-          style={[
-            styles.play,
-            focused && !completed && styles.playFocus,
-            completed && styles.playDone,
-          ]}
-        >
-          <Icon
-            name={completed ? 'check' : 'play'}
-            size={completed ? 22 : 20}
-            color={completed ? 'onAccent' : focused ? 'accent' : 'textDisabled'}
-            strokeWidth={completed ? 3.2 : undefined}
-          />
-        </PressableScale>
+        <View style={styles.actions}>
+          {completed ? (
+            <PressableScale
+              accessibilityRole="checkbox"
+              accessibilityLabel={`Serie ${index} completada`}
+              accessibilityState={{ checked: true }}
+              onPress={onUndo}
+              scaleTo={1}
+              style={[styles.play, styles.playDone]}
+            >
+              <Icon name="check" size={22} color="onAccent" strokeWidth={3.2} />
+            </PressableScale>
+          ) : (
+            <>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Empezar serie ${index}`}
+                onPress={onStart}
+                scaleTo={1}
+                style={[styles.play, styles.playSmall, focused && styles.playFocus]}
+              >
+                <Icon name="play" size={20} color={focused ? 'accent' : 'textDisabled'} />
+              </PressableScale>
+              <PressableScale
+                accessibilityRole="checkbox"
+                accessibilityLabel={`Completar serie ${index}`}
+                accessibilityHint="Con el tiempo planificado"
+                accessibilityState={{ checked: false }}
+                onPress={checkNow}
+                scaleTo={1}
+                style={[styles.play, styles.playSmall, focused && styles.playFocus]}
+              >
+                <Icon name="check" size={22} color={focused ? 'accent' : 'textDisabled'} />
+              </PressableScale>
+            </>
+          )}
+        </View>
       </View>
       {footer}
     </View>
@@ -384,6 +424,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.sm,
   },
+  rowFlatLoad: { gap: space.xs },
   rowFocus: { backgroundColor: colors.surfaceRaised, borderColor: colors.accent },
   rowWithFooter: { paddingBottom: space.sm },
   rowDone: { backgroundColor: colors.successRow },
@@ -401,13 +442,14 @@ const styles = StyleSheet.create({
   previousWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 2 },
   input: {
     ...inputType.numMInput,
-    width: 72,
+    width: TIME_BOX_WIDTH,
     height: 42,
     padding: 0,
     textAlign: 'center',
     color: colors.textPrimary,
     borderRadius: radii.sm,
   },
+  inputLoad: { width: TIME_BOX_WIDTH_LOAD },
   timeCell: { alignItems: 'center', justifyContent: 'center' },
   inputPending: { borderWidth: stroke.hairline, borderColor: colors.border },
   inputActive: {
@@ -425,6 +467,14 @@ const styles = StyleSheet.create({
     borderWidth: stroke.regular,
     borderColor: colors.borderStrong,
   },
+  /** ▶ + ✓ (or the done ✓ alone, at the right): the same width pending and done, so no column moves. */
+  actions: {
+    width: TIME_ACTIONS_WIDTH,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: space.xs,
+  },
+  playSmall: { width: 44 },
   playFocus: { borderColor: colors.accent, backgroundColor: colors.accentFaint },
   playDone: { backgroundColor: colors.success, borderColor: colors.success },
   done: {
