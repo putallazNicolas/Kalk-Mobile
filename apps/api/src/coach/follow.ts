@@ -13,6 +13,7 @@ import {
   type CoachStudentRoutine,
   type CoachStudentRoutinesResponse,
   type CoachStudentsResponse,
+  type MarkWorkoutSeenResponse,
   type CoachWorkoutDetailResponse,
   type CoachWorkoutItem,
   type CoachWorkoutsResponse,
@@ -362,7 +363,7 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
     if (since === null) return fail(c, 400, 'invalid_request');
     const { results } = await db
       .prepare(
-        `SELECT l.id AS link_id, l.created_at, u.id AS user_id, ${NAME_SQL('u')} AS name, u.email,
+        `SELECT l.id AS link_id, l.created_at, l.last_seen_workout_at AS last_seen, u.id AS user_id, ${NAME_SQL('u')} AS name, u.email,
            (SELECT MAX(json_extract(w.payload, '$.startedAt')) FROM sync_rows w
              WHERE w.owner_id = u.id AND w.entity = 'workout' AND w.deleted_at IS NULL) AS last_at,
            (SELECT json_extract(w.payload, '$.name') FROM sync_rows w
@@ -370,7 +371,11 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
              ORDER BY json_extract(w.payload, '$.startedAt') DESC LIMIT 1) AS last_name,
            (SELECT COUNT(*) FROM sync_rows w
              WHERE w.owner_id = u.id AND w.entity = 'workout' AND w.deleted_at IS NULL
-               AND json_extract(w.payload, '$.startedAt') >= ?2) AS since_count
+               AND json_extract(w.payload, '$.startedAt') >= ?2) AS since_count,
+           (SELECT COUNT(*) FROM sync_rows w
+             WHERE w.owner_id = u.id AND w.entity = 'workout' AND w.deleted_at IS NULL
+               AND (l.last_seen_workout_at IS NULL
+                    OR json_extract(w.payload, '$.startedAt') > l.last_seen_workout_at)) AS unseen_count
          FROM coach_links l JOIN users u ON u.id = l.student_id
          WHERE l.coach_id = ?1 AND l.status = 'active' ORDER BY name COLLATE NOCASE, l.created_at`,
       )
@@ -384,6 +389,8 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
         last_at: string | null;
         last_name: string | null;
         since_count: number;
+        last_seen: string | null;
+        unseen_count: number;
       }>();
     const programs = await programsOf(db, me);
     const students = results.map((r): CoachStudent => ({
@@ -395,9 +402,36 @@ export function followRoutes(deps: Deps): Hono<AppEnv> {
       ...(r.last_at === null ? {} : { lastWorkoutAt: r.last_at }),
       workoutsSince: r.since_count,
       ...(r.last_name === null ? {} : { lastWorkoutName: r.last_name }),
+      ...(r.last_seen === null ? {} : { lastSeenWorkoutAt: r.last_seen }),
+      unseenWorkouts: r.unseen_count,
       ...programs.get(r.user_id),
     }));
     return c.json({ students } satisfies CoachStudentsResponse);
+  });
+
+  // POST /coach/students/:id/seen — the coach opened a workout; only moves forward.
+  routes.post('/coach/students/:id/seen', async (c) => {
+    const studentId = await gate(c);
+    if (studentId === null) return fail(c, 404, 'not_found');
+    const raw = (await readJson(c))?.workoutStartedAt;
+    if (typeof raw !== 'string' || Number.isNaN(Date.parse(raw)))
+      return fail(c, 400, 'invalid_request');
+    const startedAt = new Date(raw).toISOString();
+    const me = c.var.user.id;
+    await c.env.DB.prepare(
+      `UPDATE coach_links SET last_seen_workout_at = ?1
+       WHERE coach_id = ?2 AND student_id = ?3 AND status = 'active'
+         AND (last_seen_workout_at IS NULL OR last_seen_workout_at < ?1)`,
+    )
+      .bind(startedAt, me, studentId)
+      .run();
+    const row = await c.env.DB.prepare(
+      `SELECT last_seen_workout_at AS seen FROM coach_links
+       WHERE coach_id = ?1 AND student_id = ?2 AND status = 'active'`,
+    )
+      .bind(me, studentId)
+      .first<{ seen: string }>();
+    return c.json({ lastSeenWorkoutAt: row?.seen ?? startedAt } satisfies MarkWorkoutSeenResponse);
   });
 
   // GET /coach/students/:id/workouts?cursor=&limit=

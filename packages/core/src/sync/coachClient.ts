@@ -13,6 +13,7 @@ import type {
   CoachWorkoutDetailResponse,
   CoachWorkoutsResponse,
   CommentResponse,
+  MarkWorkoutSeenResponse,
   CreateInviteResponse,
   ID,
   InvitePreview,
@@ -83,6 +84,11 @@ export interface CoachClient {
   exercises(studentId: ID): Promise<CoachResult<CoachStudentExercisesResponse>>;
   records(studentId: ID): Promise<CoachResult<CoachStudentRecordsResponse>>;
   progress(studentId: ID, exerciseId: ID): Promise<CoachResult<CoachStudentProgressResponse>>;
+  /** Panel W2: the coach opened a workout of this student (only moves forward on the server). */
+  markWorkoutSeen(
+    studentId: ID,
+    workoutStartedAt: ISODateString,
+  ): Promise<CoachResult<MarkWorkoutSeenResponse>>;
   // Comments
   createComment(workoutId: ID, text: string): Promise<CoachResult<CommentResponse>>;
   editComment(commentId: ID, text: string): Promise<CoachResult<CommentResponse>>;
@@ -201,6 +207,9 @@ export function createCoachClient(
     records: (studentId) => call('GET', `${student(studentId)}/records`),
     progress: (studentId, exerciseId) =>
       call('GET', `${student(studentId)}/progress?exerciseId=${enc(exerciseId)}`),
+
+    markWorkoutSeen: (studentId, workoutStartedAt) =>
+      call('POST', `${student(studentId)}/seen`, { workoutStartedAt }),
 
     createComment: (workoutId, text) =>
       call('POST', `/coach/workouts/${enc(workoutId)}/comments`, { text }),

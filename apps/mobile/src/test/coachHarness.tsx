@@ -88,6 +88,7 @@ export function fakeClient(over: { [K in keyof CoachClient]?: unknown } = {}): C
       ok({ asCoach: [] as CoachLink[], asStudent: [] as CoachLink[] }),
     ),
     cutLink: jest.fn(async () => ok(undefined)),
+    markWorkoutSeen: jest.fn(async (_id: string, at: string) => ok({ lastSeenWorkoutAt: at })),
     students: jest.fn(async () => ok({ students: [] as CoachStudent[] })),
     routines: jest.fn(async () => ok({ routines: [] as CoachStudentRoutine[] })),
     exercises: jest.fn(async () => ok({ exercises: [] as CoachStudentExercise[] })),

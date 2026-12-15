@@ -55,6 +55,7 @@ function demoClient(): CoachClient {
       'createComment',
       'editComment',
       'deleteComment',
+      'markWorkoutSeen',
     ].map((n) => [n, offline]),
   ) as unknown as CoachClient;
   const links: CoachLink[] = STUDENTS.map(([displayName, email], i) => ({
