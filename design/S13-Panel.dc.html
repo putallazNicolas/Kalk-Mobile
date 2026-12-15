@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Notas del panel web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;color:#F4F4F2;font-size:12.5px}
+.t{border-radius:14px;border:1px solid #2A2A2E;overflow:hidden;font-size:13.5px;line-height:1.45}
+.h{display:grid;gap:16px;padding:10px 16px;background:#1C1C1F;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#9A9A9F}
+.r{display:grid;gap:16px;padding:11px 16px;border-top:1px solid #1F1F22;background:#141416}
+.c{color:#C9C9CC}
+.lab{font-size:12px;font-weight:700;letter-spacing:0.14em;color:#9A9A9F}
+.box{padding:14px 16px;border-radius:12px;background:#141416;border:1px solid #2A2A2E}
+.box b{color:#F4F4F2}
+</style>
+</helmet>
+<div style="width:1100px;height:5200px;box-sizing:border-box;padding:48px;background:#0B0B0C;color:#F4F4F2;font-family:'Barlow',sans-serif;display:flex;flex-direction:column;gap:32px">
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F">S13 · PANEL WEB PARA PROFES (V3, PILOTO) · PARA EL DESARROLLADOR · APROBADO 15 DIC</span>
+    <h1 class="num" style="margin:0;font-size:56px;line-height:0.92;font-weight:800;text-transform:uppercase">Notas del panel</h1>
+    <span style="font-size:15px;color:#9A9A9F">Pantallas en W1 a W5, prototipo del armado en W6. <b style="color:#F4F4F2">Semanas: V4.</b> En la V3 las rutinas son fijas: una semana que se repite. Se apoya en S1 a S12 y en lo que ya está construido (PRs #128–#137, <code>docs/verificacion/profe-*</code>). Plan técnico: <code>docs/V3-PLAN.md</code> §9.</span>
+  </header>
+
+  <div style="padding:16px 18px;border-radius:14px;background:#141416;box-shadow:inset 0 0 0 1.5px #F4F4F2;font-size:14px;line-height:1.5;color:#C9C9CC"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:0.14em;color:#FF5B1F;margin-bottom:6px">APROBADO POR NICOLÁS · 15 DIC 2026</span><b style="color:#F4F4F2">W-1a · W-2a · W-3a · W-4a</b>, con rutinas fijas (semanas: V4). Es lo que se implementa: la misma app de Expo exportada para web en <code>app.kalk.com.ar</code> (dominio desde la configuración), mismo login, solo para profes, siempre con señal, reglas de S12, sin cobro.</div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">1 · DECISIONES (ELEGIDAS EL 15 DIC)</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:60px 200px minmax(0,1fr) 240px"><span>ID</span><span>DECISIÓN</span><span>OPCIONES</span><span>ELEGIDO</span></div>
+      <div class="r" style="grid-template-columns:60px 200px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">W-1</b><b>Alumno en el panel</b><span class="c">(a) mensaje amable + QR a la app + «Soy profe» · (b) su historial y progreso, solo lectura · (c) «solo para profes»</span><span><b style="color:#FF5B1F">(a)</b> El entreno es en el teléfono.</span></div>
+      <div class="r" style="grid-template-columns:60px 200px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">W-2</b><b>Armador web</b><span class="c">(a) misma rutina fija + extras de compu (días en columnas, teclado, copiar/pegar entre días, duplicar día, duplicar rutina, ajuste en tabla); la app no cambia · (b) igual a la app · (c) extras también en la app</span><span><b style="color:#FF5B1F">(a)</b> Es lo que justifica el panel.</span></div>
+      <div class="r" style="grid-template-columns:60px 200px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">W-3</b><b>Navegación</b><span class="c">(a) barra lateral fija (íconos en tablet) · (b) pestañas arriba</span><span><b style="color:#FF5B1F">(a)</b> Todo el ancho para trabajar.</span></div>
+      <div class="r" style="grid-template-columns:60px 200px minmax(0,1fr) 240px"><b class="num" style="font-size:16px">W-4</b><b>Editar un ejercicio</b><span class="c">(a) en el lugar, celdas con Tab/Enter, el resto en un panel lateral · (b) panel lateral para todo</span><span><b style="color:#FF5B1F">(a)</b> Sin soltar el teclado.</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">2 · TAMAÑOS Y DISTRIBUCIÓN</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:200px minmax(0,1fr)"><span>ANCHO</span><span>QUÉ CAMBIA</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>≥ 1280 (diseño a 1440)</b><span class="c">Barra lateral de 248 con el wordmark y «PROFES», Alumnos / Programas / Invitaciones con contador, y abajo el profe con «Conectado / Sin conexión». Contenido con padding 28 × 36. Ficha en tres columnas (320 · flexible · 300). Armador con los 4 días de la rutina visibles.</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>1024 – 1279 (tablet)</b><span class="c">Barra lateral de íconos (72). Alumnos sin los tres números y sin Estado. Ficha en dos columnas, con Rutinas, Progreso y Récords como pestañas (las de la app). Armador con 3 días a la vista y scroll horizontal; sin la barra de atajos.</span></div>
+      <div class="r" style="grid-template-columns:200px minmax(0,1fr)"><b>&lt; 1024</b><span class="c">No se diseña: se muestra la pantalla de W5 «Tu Kalk está en el teléfono» con el texto adaptado al profe («El panel está pensado para la compu; en el teléfono usá la app»).</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <span class="lab">3 · COMPONENTES (REUSO DE S1–S12 Y NUEVOS)</span>
+    <div class="t">
+      <div class="h" style="grid-template-columns:200px 100px minmax(0,1fr)"><span>COMPONENTE</span><span>ORIGEN</span><span>QUÉ HACE EN EL PANEL</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>WebShell</b><span style="color:#3DDC84">Nuevo</span><span class="c">Barra lateral + contenido. Rutas: <code>/alumnos</code>, <code>/alumnos/:id</code>, <code>/programas</code>, <code>/programas/:id</code>, <code>/invitaciones</code>. Activo: fondo <code>raised</code> y barra naranja de 3 a la izquierda.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>Login (W1)</b><span style="color:#FFC83D">A2 / A3</span><span class="c">Mismo <code>EmailField</code> y <code>CodeInput</code>, en un panel derecho de 520 con la marca a la izquierda («Tus alumnos, en grande»). Pegar con el teclado reparte el código en las 6 casillas. Sin el margen de 3 entrenos ni A4.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>StudentTable (W2)</b><span style="color:#FFC83D">P4</span><span class="c">Columnas: avatar, alumno, programa, <code>WeekDots</code> de esta semana + «3/4», último entreno, estado (<code>StatusPill</code> «N días sin entrenar», «Nueva», «Sin programa»; «Le comentaste»), ⋯. Filas de 60, la fila entera abre la ficha. Orden de P4. Arriba, <code>WeekStats</code>: entrenaron, sin entrenar 7+ días y entrenos sin mirar. Filtros rápidos como chips (hueso = activo), «Programa: …» y buscador (atajo <code>/</code>). ↑ ↓ y Enter.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>InviteDialog</b><span style="color:#FFC83D">P2</span><span class="c">Ventana de 520 con el mismo código y reglas (una persona, 24 horas). En la compu no hay hoja de compartir: «Copiar mensaje para WhatsApp» (texto con el link) y «Copiar link». Invitaciones: la <code>InviteList</code> de P2 como página.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>StudentProfile (W3)</b><span style="color:#FFC83D">P5</span><span class="c">Encabezado con avatar 56, nombre 40 pt, «Cambiar programa» y ⋯ (Quitar alumno, P9). Tira con programa y tres números. Columna izquierda: lista de entrenos (todos, también «Fuera del programa»), el elegido con borde naranja a la izquierda. Centro: <code>WorkoutDiff</code> en dos columnas de ejercicios, nota del alumno, comentarios y <code>CommentComposer</code> (Ctrl/⌘ + Enter envía). Derecha: progreso del ejercicio principal (P09), récords y sus rutinas con origen.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>ProgramList</b><span style="color:#3DDC84">Nuevo</span><span class="c">Tabla de las rutinas del profe: nombre, días · ejercicios, a cuántos alumnos está asignada y última edición. «Programa nuevo»; ⋯ con Abrir, <b style="color:#F4F4F2">Duplicar rutina</b> (copia para armar la de otro alumno, «Fuerza 4 días · Lautaro»), Asignar y Archivar.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>RoutineGrid (W4)</b><span style="color:#3DDC84">Nuevo</span><span class="c">Una rutina fija que se repite cada semana (una sola <code>RoutineWeek</code>, como hoy): días en columnas, ejercicios como filas de tres celdas (series × reps · kg) de 34 de alto en Barlow Condensed 17. Celda activa con borde naranja de 2. «+ Ejercicio» abre el buscador de P08 en un desplegable. Lo demás del ejercicio (descanso, por tiempo, nota fija, grupos de S8) va en un panel lateral de 360 al tocar el nombre. Guardado automático: «GUARDADO» en la etiqueta del encabezado. Sin pestañas de semanas ni vista de progresión (V4).</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>Copiar / pegar</b><span style="color:#3DDC84">Nuevo</span><span class="c">Entre días de la misma rutina (o de otra): copiar un ejercicio o un día entero (⋯ o ⌘/Ctrl + C) y pegarlo en otro día (⌘/Ctrl + V). «Duplicar día» crea una copia al lado. Lo copiado queda marcado («COPIADO», borde hueso) y lo pegado se ilumina en naranja unos segundos. Toda acción muestra un aviso con «Deshacer» (y ⌘/Ctrl + Z).</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>Atajos</b><span style="color:#3DDC84">Nuevo</span><span class="c">Tab / Shift+Tab: celda siguiente / anterior. Enter: abajo. N: ejercicio nuevo en el día elegido. ⌘/Ctrl + D: duplicar. F2: renombrar. ⌫: borrar (con Deshacer). <code>/</code>: buscar. Barra de atajos abajo del armador (se oculta en tablet).</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>AssignDialog</b><span style="color:#FFC83D">P6</span><span class="c">Ventana de 1040 con los pasos de P6: alumnos (lista con casilleros y buscador) y ajuste por alumno. Sin semana de inicio a la vista (la API manda <code>startWeek: 0</code>). Ajuste: tabla con un alumno por columna y el peso de cada ejercicio (igual en todas sus series, como en la app); punto naranja en lo que difiere; en el encabezado de un alumno se puede escribir «-10%».</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>OfflineBanner</b><span style="color:#3DDC84">Nuevo</span><span class="c">Franja de 44 en <code>record</code> al 12 % arriba de todo, sin botón de cerrar, con «Reintentar». Asignar, comentar y guardar quedan apagados; lo editado espera y se guarda al volver. En la barra lateral, punto amarillo «Sin conexión».</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>SessionExpired</b><span style="color:#3DDC84">Nuevo</span><span class="c">Ventana de 460 sobre la pantalla actual, con el email puesto y «Mandar código». Al entrar, vuelve al mismo lugar sin perder lo editado.</span></div>
+      <div class="r" style="grid-template-columns:200px 100px minmax(0,1fr)"><b>AthleteOnWeb</b><span style="color:#3DDC84">Nuevo</span><span class="c">Para una cuenta sin rol de profe (W-1a): «Hola, Juan. Tu Kalk está en el teléfono», QR a la app y «Soy profe: quiero invitar alumnos» (activa el rol y abre la intro de P1 en web). «¿No sos Juan? Salir».</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span class="lab">4 · TEXTOS</span>
+      <div class="box"><b>W1:</b> «Tus alumnos, en grande» · «Armá los programas de la semana en la compu y mirá cómo entrena cada uno. Lo mismo que en la app, con pantalla y teclado.»<br><b>W2:</b> «ESTA SEMANA · LUNES 14 AL DOMINGO 20» · «Entrenaron» · «Sin entrenar hace 7+ días» · «Entrenos sin mirar».<br><b>W4:</b> «RUTINA · N DÍAS · SE REPITE CADA SEMANA · GUARDADO» · «Duplicar rutina» · «Duplicar día» · «Copiado: Torso A» · «Pegado: Press banca y Remo con barra en Torso B».<br><b>W5:</b> «Sin conexión. Mostramos lo último que cargó. Para asignar, comentar o guardar cambios hace falta internet.» · «Tu sesión venció» · «Todavía no tenés alumnos» · «Todavía no entrenó».</div>
+      <span class="lab" style="margin-top:8px">5 · DATOS QUE NECESITA EL DISEÑO</span>
+      <div class="box">• Semanas: V4. El panel usa la única <code>RoutineWeek</code> de cada rutina, como la app.<br>• «Entrenos sin mirar»: el último entreno visto por el profe por alumno (<code>lastSeenWorkoutAt</code>), o se saca ese número.<br>• Nombre del último entreno por alumno (hoy el servidor no lo manda; W2 muestra solo «hace 2 días», como la app).</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5;color:#C9C9CC">
+      <span class="lab">6 · QUÉ NO ENTRA</span>
+      <div class="box">• Cobro, planes y precios.<br>• Chat: solo comentarios.<br>• Editar lo que el alumno armó: se mira y nada más.<br>• Funcionar sin conexión: el panel muestra lo último que cargó y avisa.<br>• Una versión para teléfono del panel.</div>
+      <span class="lab" style="margin-top:8px">7 · CÓMO VERIFICARLO</span>
+      <div class="box">Capturas lado a lado como en <code>docs/verificacion/profe-*</code>, a 1440 × 900 y 1024 × 768, en Chrome y Safari. El armado se prueba con el recorrido de W6: rutina de 4 días (duplicando días), asignada a 3 alumnos.</div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":5200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

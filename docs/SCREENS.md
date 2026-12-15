@@ -386,6 +386,28 @@ Lo que manda por encima de las artboards (decisiones del dueño, en `DECISIONS.m
 **PRs:** `feat/profe-vinculo` (Soy profe, Alumnos, invitar, aceptar, Mis profes) → `feat/profe-asignar` →
 `feat/profe-seguimiento` → `feat/profe-comentarios` → `feat/profe-cortar`.
 
+## 4.12 Panel web para profes (`design/S13`, `W1`–`W6`; V3 etapa 3)
+
+La misma app de Expo exportada para web en `app.kalk.com.ar` (dominio desde la configuración), solo para profes, siempre
+con señal. `S13` manda en tamaños, textos, estados y nombres de componentes; reglas de S12 (el profe ve todo del alumno
+solo para mirar y edita solo lo que asignó; solo comentarios; sin cobro).
+
+- **Anchos:** ≥ 1280 (diseño a 1440): barra lateral de 248 (`WebShell`), ficha en tres columnas, armador con 4 días.
+  1024–1279: barra de íconos (72), ficha en dos columnas con pestañas, armador con 3 días y scroll. < 1024: la pantalla
+  de W5 «Tu Kalk está en el teléfono» con el texto del profe. El teléfono no cambia: lo del panel va detrás de un chequeo
+  de plataforma web + ancho.
+- **W-1a · Alumno en el panel:** «Tu Kalk está en el teléfono», QR a la app (`kalk.com.ar` hasta que haya tiendas; la
+  URL sale de la configuración) y «Soy profe: quiero invitar alumnos».
+- **W-2a · Armador:** la misma rutina fija que la app (una sola `RoutineWeek`; semanas: V4) con extras de compu: días en
+  columnas, teclado, copiar/pegar ejercicios y días, duplicar día y rutina, ajuste por alumno en tabla.
+- **W-3a · Navegación:** barra lateral fija con Alumnos, Programas e Invitaciones (íconos en tablet). Rutas
+  `/alumnos`, `/alumnos/:id`, `/programas`, `/programas/:id`, `/invitaciones`.
+- **W-4a · Editar:** series, reps y kg en la celda, con Tab / Shift+Tab y Enter; descanso, por tiempo, nota fija y grupos
+  en un panel lateral de 360.
+- **Entrar (W1):** el login por código de A2/A3, sin el margen de 3 entrenos ni A4; pegar reparte el código.
+- **Sin conexión (W5):** `OfflineBanner` arriba, asignar/comentar/guardar apagados; `SessionExpired` vuelve al mismo
+  lugar sin perder lo editado.
+
 ## Carga de la app
 
 - Mientras cargan las fuentes y SQLite: `BrandSplash`, réplica exacta del splash nativo (fondo `brand.ink`, la K de
