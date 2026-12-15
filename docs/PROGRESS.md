@@ -1,5 +1,9 @@
 # Progreso
 
+## V3 sin semanas a la vista (`fix/v3-sin-semanas`, 2026-12-15)
+
+Para el dueño: en la V3 las rutinas siguen siendo una semana que se repite. Al asignar ya no aparece «Empieza en la semana», la ficha del alumno no dice «Semana 1 de 1» y la intro del modo profe no habla de semanas; «Esta semana» (quién entrenó estos 7 días) y el «SEMANA» de Hoy quedan. Datos y servidor sin cambios. Consumo: 0 subagentes (orquestador).
+
 ## Fix: superserie agrupada (`fix/superseries-agrupado`, 2026-12-15)
 
 Entrenando podía dibujar un ejercicio fuera de su grupo (Desagrupar lo mostraba junto de nuevo): comparaba el `initial`
