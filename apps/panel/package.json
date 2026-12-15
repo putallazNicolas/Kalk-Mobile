@@ -1,0 +1,19 @@
+{
+  "name": "@gym/panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kalk coach panel: Cloudflare Worker serving the web export of apps/mobile.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/ensure-dist.mjs && wrangler types && tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/ensure-dist.mjs && wrangler types && vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

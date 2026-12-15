@@ -52,3 +52,17 @@ export function phoneLocale(
 ): AuthLocale {
   return tag?.toLowerCase().startsWith('en') ? 'en' : 'es';
 }
+
+/**
+ * The coach panel (design/S13): the web export of this app, served by `apps/panel` at its own origin.
+ * `EXPO_PUBLIC_PANEL_URL` is set only when building that export; without it a web build is the dev
+ * preview of the phone app. The domain comes from here and from the Worker's `APP_ORIGIN`, never from code.
+ */
+export function resolvePanelUrl(
+  value: string | undefined = process.env.EXPO_PUBLIC_PANEL_URL,
+): string | null {
+  const trimmed = value?.trim().replace(/\/+$/, '');
+  return trimmed ? trimmed : null;
+}
+
+export const PANEL_URL = resolvePanelUrl();

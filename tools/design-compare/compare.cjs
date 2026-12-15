@@ -6,6 +6,9 @@
  *       Lists the 393 × 852 phones inside an artboard, with the nearest label above each.
  *   node tools/design-compare/compare.cjs board <artboard.dc.html> <index> <out.png>
  *       Screenshots phone <index> (from `list`) at 393 × 852.
+ *   node tools/design-compare/compare.cjs shot <url> <w> <h> <out.png>
+ *       Panel (desktop): the app at w × h. `deskside <design.png> <app.png> <out.png> <w> <h> [skip=40]`
+ *       composes design (without its 40 px fake browser bar) above the app.
  *   node tools/design-compare/compare.cjs side <design.png> <app.png> <out.png> [title]
  *       Composes design | app side by side. The app capture gets an iOS overlay (status bar with
  *       the Dynamic Island and the home indicator), so anything drawn under them is visible.
@@ -124,8 +127,39 @@ async function side(design, app, out, title = '') {
   console.log(out);
 }
 
+/** Panel (desktop) screens: the app at <w> × <h> from a URL, e.g. the web preview. */
+async function shot(url, w, h, out) {
+  await withPage({ width: Number(w), height: Number(h) }, async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: out });
+  });
+  console.log(out);
+}
+
+/** Desktop artboards draw a 40 px fake browser bar on top: `skip` crops it so both are the page. */
+async function deskside(design, app, out, w, h, skip = '40', title = '') {
+  const img = (p) => 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+  const W = Number(w);
+  const H = Number(h);
+  const html = `<!doctype html><html><body style="margin:0;background:#2a2a2e;font:14px Helvetica,sans-serif;color:#ddd">
+    <div style="padding:12px 16px">${title}</div>
+    <div style="display:flex;flex-direction:column;gap:16px;padding:0 16px 16px">
+      <figure style="margin:0"><figcaption style="padding-bottom:6px">Diseño</figcaption>
+        <div style="width:${W}px;height:${H}px;overflow:hidden"><img src="${img(design)}"
+          style="display:block;margin-top:-${Number(skip)}px"></div></figure>
+      <figure style="margin:0"><figcaption style="padding-bottom:6px">App (web)</figcaption>
+        <img src="${img(app)}" style="width:${W}px;height:${H}px;display:block"></figure>
+    </div></body></html>`;
+  await withPage({ width: W + 32, height: H * 2 + 120 }, async (page) => {
+    await page.setContent(html);
+    await page.screenshot({ path: out, fullPage: true });
+  });
+  console.log(out);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
-const run = { list, board, side }[cmd];
+const run = { list, board, side, shot, deskside }[cmd];
 if (!run) {
   console.error('Usage: compare.cjs list|board|side … (see the header of this file)');
   process.exit(1);

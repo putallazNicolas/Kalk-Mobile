@@ -4,9 +4,13 @@ import { useEffect, type ReactNode } from 'react';
 /** Route params the mocked `useLocalSearchParams` returns. Set before rendering a route. */
 export const routeParams: { current: Record<string, string> } = { current: {} };
 
+/** The path the mocked `usePathname` returns (panel tests). */
+export const pathname: { current: string } = { current: '/' };
+
 export const router = {
   back: jest.fn(),
   push: jest.fn(),
+  navigate: jest.fn(),
   replace: jest.fn(),
   dismissTo: jest.fn(),
   dismissAll: jest.fn(),
@@ -24,6 +28,8 @@ export const stackOptions: { current: { headerRight?: () => ReactNode } | undefi
 export const expoRouterMock = {
   useLocalSearchParams: () => routeParams.current,
   useRouter: () => router,
+  usePathname: () => pathname.current,
+  Redirect: () => null,
   // Renders only the right side of the native header, so tests can reach its buttons.
   Stack: {
     Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => {
