@@ -31,7 +31,7 @@ import { PinnedNote } from '../PinnedNote';
 import { SetRow } from '../SetRow';
 import { SwipeHint } from '../SwipeHint';
 import { SwipeToDelete } from '../SwipeToDelete';
-import { TimeSetRow } from '../TimeSetRow';
+import { TIME_ACTIONS_WIDTH, TIME_BOX_WIDTH, TIME_BOX_WIDTH_LOAD, TimeSetRow } from '../TimeSetRow';
 import { Text } from '../Text';
 import { AddSetButton } from './AddSetButton';
 import { CardFooter } from './CardFooter';
@@ -325,7 +325,7 @@ export function ExerciseBlock({
           <View style={styles.captionGap} />
         )}
         {previous?.note ? <LastTimeNote note={previous.note} /> : null}
-        <View style={styles.colHeader}>
+        <View style={[styles.colHeader, timed?.usesLoad && styles.colHeaderLoad]}>
           <Text variant="label" color="textTertiary" style={styles.colIndex}>
             #
           </Text>
@@ -333,11 +333,22 @@ export function ExerciseBlock({
             Anterior
           </Text>
           {!timed || timed.usesLoad ? (
-            <Text variant="label" color="textTertiary" style={styles.colKg}>
+            <Text
+              variant="label"
+              color="textTertiary"
+              style={[styles.colKg, timed && styles.colTimeBoxLoad]}
+            >
               {unit === 'kg' ? 'Kg' : 'Lb'}
             </Text>
           ) : null}
-          <Text variant="label" color="textTertiary" style={timed ? styles.colKg : styles.colReps}>
+          <Text
+            variant="label"
+            color="textTertiary"
+            style={[
+              timed ? styles.colKg : styles.colReps,
+              timed?.usesLoad && styles.colTimeBoxLoad,
+            ]}
+          >
             {timed ? 'Tiempo' : 'Reps'}
           </Text>
           <Text
@@ -643,12 +654,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
     paddingBottom: space.xs + 2,
   },
+  colHeaderLoad: { gap: space.xs },
   colIndex: { width: 24, textAlign: 'center' },
   colPrev: { flex: 1 },
-  colKg: { width: 72, textAlign: 'center' },
+  colKg: { width: TIME_BOX_WIDTH, textAlign: 'center' },
+  colTimeBoxLoad: { width: TIME_BOX_WIDTH_LOAD },
   colReps: { width: 60, textAlign: 'center' },
   colCheck: { width: hit.min, textAlign: 'center' },
-  colPlay: { width: 56, textAlign: 'center' },
+  /** «OK» over the ✓ (the right button of the ▶ ✓ pair). */
+  colPlay: { width: hit.min, marginLeft: TIME_ACTIONS_WIDTH - hit.min, textAlign: 'center' },
   locked: { opacity: LOCKED_OPACITY },
   sets: { gap: space.xs },
   nextRow: {

@@ -1,5 +1,9 @@
 # Progreso
 
+## ✓ directo en series por tiempo (`feat/tiempo-tilde-directo`, 2026-12-15)
+
+- Junto a ▶ en `TimeSetRow` hay un ✓ que completa con el tiempo planificado (ExerciseBlock y panel de GroupTable); ver DECISIONS. Verificación en `docs/verificacion/tiempo-tilde-directo/`. Mirar en el iPhone: el toque del ✓ junto a ▶ y que el teclado de peso no tape la fila. Consumo: 0 subagentes.
+
 ## V3 · etapa 2, PR5 (`feat/profe-cortar`): dejar y quitar, y el modo profe de punta a punta (2026-12-11)
 
 - Alumno: Perfil → Mis profes → «Dejar» (confirmación) → `DELETE /links/:id`. Profe: ficha → ⋯ → «Quitar alumno»
