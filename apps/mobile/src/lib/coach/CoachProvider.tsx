@@ -14,13 +14,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 
 import { useRepositories } from '../../data/DataProvider';
 import { transportFetch } from '../account/authClient';
 import { API_URL } from '../account/config';
 import { PREVIEW_COACH } from '../account/previewParams';
+import { markSessionExpired } from '../panel/sessionExpired';
 import type { SyncEngineLike } from '../sync/SyncProvider';
 import { clearCoachMemory } from './cutNotice';
+import { guardUnauthorized } from './guardUnauthorized';
 import { createPreviewCoachClient } from './previewClient';
 
 interface CoachContextValue {
@@ -64,13 +67,26 @@ export function CoachProvider({
 
   const value = useMemo(() => {
     const realCache = cache ?? createCoachCache();
-    const realClient =
+    const base =
       client ??
       (PREVIEW_COACH === null
         ? createCoachClient({ baseUrl: API_URL, fetch: transportFetch }, (force) =>
             engine.getAccessToken(force),
           )
         : createPreviewCoachClient(PREVIEW_COACH));
+    // The web panel shows «Tu sesión venció» when a call is refused for good. Asked again first: another
+    // refresh may have worked in the meantime, and only a dead session (no token) counts.
+    const realClient =
+      Platform.OS === 'web'
+        ? guardUnauthorized(base, () => {
+            void engine.getAccessToken().then(
+              (token) => {
+                if (token === null) markSessionExpired();
+              },
+              () => undefined,
+            );
+          })
+        : base;
     return { client: realClient, cache: realCache };
   }, [engine, client, cache]);
 

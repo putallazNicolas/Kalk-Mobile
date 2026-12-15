@@ -16,6 +16,7 @@ import { LOCKED_SECONDS, RESEND_SECONDS } from '../../lib/account/constants';
 import { getDeviceId } from '../../lib/account/deviceId';
 import { isPlausibleEmail, normalizeEmail } from '../../lib/account/email';
 import { sidebarCompact } from '../../lib/panel/mode';
+import { clearSessionExpired } from '../../lib/panel/sessionExpired';
 import { useSyncEngine } from '../../lib/sync/SyncProvider';
 import { colors, radii, space } from '../../theme';
 import { AuthButton } from '../account/AuthButton';
@@ -92,6 +93,7 @@ export function PanelLogin() {
         // Each browser tab is its own device (getDeviceId keeps it per tab on the web).
         const result = await authClient.verify(email, value, await getDeviceId());
         if (result.ok) {
+          clearSessionExpired();
           engine.login(result.session).catch((error: unknown) => {
             console.error('Login sync failed', error);
           });

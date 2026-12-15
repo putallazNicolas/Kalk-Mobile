@@ -107,10 +107,11 @@ describe('PanelGate', () => {
   });
 });
 
-async function renderShell(account: boolean, width: number, path = '/alumnos') {
+async function renderShell(account: boolean, width: number, path = '/alumnos', coachMode = true) {
   pathname.current = path;
   setScreen('web', width);
   const repos = createInMemoryRepositories({ seed: false });
+  await repos.settings.update({ coachMode });
   const client = fakeClient({
     getProfile: jest.fn(async () => ({
       ok: true as const,
@@ -143,7 +144,7 @@ describe('WebShell', () => {
     await renderShell(true, 1440);
     for (const label of ['Alumnos', 'Programas', 'Invitaciones'])
       expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.getByText('PROFES')).toBeTruthy();
+    expect(await screen.findByText('PROFES')).toBeTruthy();
     expect(await screen.findByText('Lucía Fernández')).toBeTruthy();
     expect(screen.getByText('Conectado')).toBeTruthy();
     expect(screen.getByText('contenido')).toBeTruthy();
@@ -151,6 +152,7 @@ describe('WebShell', () => {
 
   it('is icons only (labels only for accessibility) between 1024 and 1279', async () => {
     await renderShell(true, 1100);
+    expect(await screen.findByLabelText('Programas')).toBeTruthy();
     expect(screen.queryByText('PROFES')).toBeNull();
     expect(screen.queryByText('Programas')).toBeNull();
     expect(screen.getByLabelText('Programas')).toBeTruthy();

@@ -20,6 +20,7 @@ import {
 import { useTableKeys } from '../../lib/panel/useTableKeys';
 import { useNow } from '../../lib/useNow';
 import { colors, radii, space, stroke, type } from '../../theme';
+import { PanelEmpty } from './PanelEmpty';
 import { Button } from '../Button';
 import { ErrorState } from '../ErrorState';
 import { Icon } from '../icons';
@@ -109,32 +110,42 @@ export function StudentsPage() {
             Alumnos
           </Text>
         </View>
-        <View style={styles.actions}>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon="routines"
-            title="Asignar programa"
-            fullWidth={false}
-            onPress={() => router.push('/programas')}
-          />
-          <Button
-            size="sm"
-            icon="add"
-            title="Invitar alumno"
-            fullWidth={false}
-            onPress={() => setInviting(true)}
-          />
-        </View>
+        {empty ? null : (
+          <View style={styles.actions}>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="routines"
+              title="Asignar programa"
+              fullWidth={false}
+              onPress={() => router.push('/programas')}
+            />
+            <Button
+              size="sm"
+              icon="add"
+              title="Invitar alumno"
+              fullWidth={false}
+              onPress={() => setInviting(true)}
+            />
+          </View>
+        )}
       </View>
 
       {empty ? (
-        <View style={styles.empty}>
-          <Text variant="title">Todavía no tenés alumnos</Text>
-          <Text variant="bodyM" color="textBody">
-            Invitá al primero con un código o un link. Cuando acepte, aparece acá.
-          </Text>
-        </View>
+        <PanelEmpty
+          icon="students"
+          title="Todavía no tenés alumnos"
+          text="Invitá al primero con un código o un link. Mientras tanto, podés ir armando tus programas."
+          actions={[
+            { title: 'Invitar alumno', icon: 'add', onPress: () => setInviting(true) },
+            {
+              title: 'Armar un programa',
+              icon: 'routines',
+              variant: 'secondary',
+              onPress: () => router.push('/programas'),
+            },
+          ]}
+        />
       ) : (
         <>
           {compact ? null : <WeekStats stats={stats} />}
@@ -318,5 +329,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   none: { textAlign: 'center', paddingVertical: space.xxl },
-  empty: { alignItems: 'center', gap: space.md, paddingTop: 72 },
 });

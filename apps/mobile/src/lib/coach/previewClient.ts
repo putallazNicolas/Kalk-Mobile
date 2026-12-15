@@ -431,6 +431,7 @@ export function createPreviewCoachClient(kind: string): CoachClient {
     deleteComment: () => ok(undefined),
     markWorkoutSeen: (_studentId: string, workoutStartedAt: string) =>
       ok({ lastSeenWorkoutAt: workoutStartedAt }),
+    getProfile: () => ok({ displayName: kind === 'alumno' ? 'Juan Pérez' : 'Lucía Fernández' }),
     setProfile: (displayName: string) => ok({ displayName }),
     createInvite: (label?: string) =>
       down

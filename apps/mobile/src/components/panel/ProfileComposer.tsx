@@ -9,6 +9,7 @@ import {
   type TextInputKeyPressEvent,
 } from 'react-native';
 
+import { OFFLINE_WRITE_TEXT, useOnline } from '../../lib/panel/online';
 import { isSendShortcut } from '../../lib/panel/profile';
 import { colors, inputType, radii, space } from '../../theme';
 import { AuthNotice } from '../account/AuthNotice';
@@ -34,7 +35,8 @@ export function ProfileComposer({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<CoachFailure | null>(null);
   const text = draft.trim();
-  const canSend = text.length > 0 && !busy;
+  const online = useOnline();
+  const canSend = text.length > 0 && !busy && online;
   const scrolls = lines > COMPOSER_MAX_LINES;
 
   async function send() {
@@ -62,6 +64,11 @@ export function ProfileComposer({
   return (
     <View style={styles.root}>
       {failure ? <AuthNotice text={sendFailureText(failure)} /> : null}
+      {online ? null : (
+        <Text variant="authNote" color="record" accessibilityLiveRegion="polite">
+          {OFFLINE_WRITE_TEXT}
+        </Text>
+      )}
       <View style={styles.row}>
         <View style={styles.box}>
           <TextInput

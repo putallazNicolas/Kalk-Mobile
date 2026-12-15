@@ -8,6 +8,7 @@ import { useInviteFlow } from '../../lib/coach/useInviteFlow';
 import { notifyCountersChanged } from '../../lib/panel/countersBus';
 import { useNow } from '../../lib/useNow';
 import { colors, inputType, radii, space, stroke } from '../../theme';
+import { OFFLINE_WRITE_TEXT, useOnline } from '../../lib/panel/online';
 import { Button } from '../Button';
 import { Icon } from '../icons';
 import { Text } from '../Text';
@@ -27,6 +28,7 @@ const PROBLEM_TEXT: Partial<Record<CoachFailure, string>> = {
  */
 export function InviteDialog({ onClose }: { onClose: () => void }) {
   const flow = useInviteFlow();
+  const online = useOnline();
   const now = useNow(60_000);
   const [copied, setCopied] = useState<'message' | 'link' | null>(null);
   const { invite } = flow;
@@ -156,9 +158,14 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
               size="sm"
               title="Generar código"
               loading={flow.busy}
-              disabled={flow.missingName || !flow.ready}
+              disabled={flow.missingName || !flow.ready || !online}
               onPress={() => void flow.generate()}
             />
+          )}
+          {invite || online ? null : (
+            <Text variant="authNote" color="record" accessibilityLiveRegion="polite">
+              {OFFLINE_WRITE_TEXT}
+            </Text>
           )}
         </View>
       </View>

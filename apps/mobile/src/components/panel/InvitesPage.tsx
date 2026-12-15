@@ -5,7 +5,8 @@ import { sidebarCompact } from '../../lib/panel/mode';
 import { useInvites } from '../../lib/coach/useInvites';
 import { notifyCountersChanged } from '../../lib/panel/countersBus';
 import { useNow } from '../../lib/useNow';
-import { colors, space } from '../../theme';
+import { colors } from '../../theme';
+import { PanelEmpty } from './PanelEmpty';
 import { Button } from '../Button';
 import { InviteList } from '../coach/InviteList';
 import { ErrorState } from '../ErrorState';
@@ -75,9 +76,12 @@ export function InvitesPage() {
           </Text>
         </>
       ) : (
-        <Text variant="bodyM" color="textBody" style={styles.none}>
-          No hay invitaciones. Las que hagas aparecen acá.
-        </Text>
+        <PanelEmpty
+          icon="link"
+          title="No hay invitaciones"
+          text="Generá un código o un link y mandáselo a tu alumno. Las que hagas aparecen acá."
+          actions={[{ title: 'Invitar alumno', icon: 'add', onPress: () => setInviting(true) }]}
+        />
       )}
       {invites.actionFailure ? (
         <Text variant="authNote" color="danger">
@@ -109,5 +113,4 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   titles: { gap: 6, flexShrink: 1 },
-  none: { paddingVertical: space.xxl },
 });
