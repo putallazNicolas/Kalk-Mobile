@@ -120,8 +120,9 @@ export default function StudentProfileRoute() {
   const assignment = program?.routine.assignmentId
     ? assignments.view?.data.assignments.find((a) => a.id === program.routine.assignmentId)
     : undefined;
+  // V3 routines are one week that repeats: «Semana N de M» only for a program with several weeks.
   const week =
-    program && assignment
+    program && assignment && program.weekCount > 1
       ? programWeek(assignment.startWeek, assignment.createdAt, program.weekCount, now)
       : null;
   const others = Array.from(

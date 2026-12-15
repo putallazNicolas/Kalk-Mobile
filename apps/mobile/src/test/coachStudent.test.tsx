@@ -161,6 +161,8 @@ describe('Hoy: «Programa nuevo»', () => {
     await screen.findAllByText(/^Programa nuevo de /);
     expect(screen.getByText('Programa nuevo de Lucía')).toBeTruthy();
     expect(screen.getByText('Programa nuevo de Martín')).toBeTruthy();
+    // V3: the card never talks about program weeks («SEMANA N/M» of the calendar is the header's).
+    expect(screen.queryByText(/semana \d+ de|\d+ semanas|empieza en la semana/i)).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Ver Fuerza 4 días'));
     expect(router.push).toHaveBeenCalledWith({

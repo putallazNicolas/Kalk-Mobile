@@ -9,7 +9,7 @@ import { colors, radii, space } from '../../theme';
 
 const STEPS = [
   ['Invitás', 'Con un código o un link por WhatsApp.'],
-  ['Armás y asignás', 'Con el mismo armador de rutinas, con semanas.'],
+  ['Armás y asignás', 'Con el mismo armador de rutinas.'],
   ['Seguís', 'Ves sus entrenos, récords y notas, y les comentás.'],
 ] as const;
 

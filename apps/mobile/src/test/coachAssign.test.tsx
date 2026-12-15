@@ -163,6 +163,9 @@ describe('AssignReview', () => {
     const assign = jest.fn(async () => ({ ok: true as const, value: { assignments: [] } }));
     const { routineId } = await review(assign);
     expect(screen.getByText(/Juan ya tenía este programa: se le manda de nuevo\./)).toBeTruthy();
+    // V3 routines are one week that repeats: no start week to pick, no program weeks anywhere.
+    expect(screen.queryByText('Empieza en la semana')).toBeNull();
+    expect(screen.queryByText(/semana/i)).toBeNull();
     await fireEvent.press(screen.getByText('Asignar a 2 alumnos'));
     await settle();
     expect(assign).toHaveBeenCalledTimes(1);
