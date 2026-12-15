@@ -18,6 +18,10 @@ Mirar en el navegador: pegar el código con Ctrl V / ⌘ V y la sidebar entre 10
 
 Consumo: 0 subagentes.
 
+## Panel · ficha del alumno (`feat/panel-ficha`, 2026-12-15)
+
+- `apps/mobile/src/app/alumnos/[studentId].tsx` + `components/panel/Profile*.tsx` + `lib/panel/profile.ts`: W3 en tres columnas (≥ 1280) o dos con pestañas (1024–1279), solo lectura salvo comentarios. Verificación en `docs/verificacion/panel-ficha/`. Mirar en el navegador real: ↑ ↓ entre entrenos, Ctrl/⌘ + Enter, menú ⋯. Consumo: 0 subagentes.
+
 ## Panel · armador web, lógica (`feat/panel-armador-logica`, 2026-12-15)
 
 - `apps/mobile/src/lib/panel/` (`builder.ts`, `cells.ts`, `clipboard.ts`, con tests): copiar/pegar ejercicio o día, duplicar día y rutina, celdas con Tab/Enter, deshacer (50 pasos) y los avisos de S13. Sin UI todavía; reglas en DECISIONS. Consumo: 0 subagentes.
