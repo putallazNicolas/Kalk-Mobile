@@ -4,6 +4,14 @@
 
 Para el dueño: en la V3 las rutinas siguen siendo una semana que se repite. Al asignar ya no aparece «Empieza en la semana», la ficha del alumno no dice «Semana 1 de 1» y la intro del modo profe no habla de semanas; «Esta semana» (quién entrenó estos 7 días) y el «SEMANA» de Hoy quedan. Datos y servidor sin cambios. Consumo: 0 subagentes (orquestador).
 
+## Fix: superserie agrupada (`fix/superseries-agrupado`, 2026-12-15)
+
+Entrenando podía dibujar un ejercicio fuera de su grupo (Desagrupar lo mostraba junto de nuevo): comparaba el `initial`
+nuevo solo con el anterior, no con lo que se veía. Ahora compara con la pantalla; «Mover» mueve el grupo entero.
+Tests: `groupConsistency.test.tsx` (15, con el caso que fallaba), `lib/reorder.test.ts`. Capturas:
+`docs/verificacion/superseries-agrupado/`. **Mirar en el iPhone:** armar una superserie de a poco («Agrupar con…», después
+«Agregar al grupo»), sacar uno y volver a agregarlo, y mover un ejercicio suelto al lado de un grupo. Consumo: 0 subagentes.
+
 ## V3 · etapa 2, PR5 (`feat/profe-cortar`): dejar y quitar, y el modo profe de punta a punta (2026-12-11)
 
 - Alumno: Perfil → Mis profes → «Dejar» (confirmación) → `DELETE /links/:id`. Profe: ficha → ⋯ → «Quitar alumno»
