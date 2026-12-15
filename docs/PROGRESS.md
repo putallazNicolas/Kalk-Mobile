@@ -1,5 +1,9 @@
 # Progreso
 
+## Panel · armador web, lógica (`feat/panel-armador-logica`, 2026-12-15)
+
+- `apps/mobile/src/lib/panel/` (`builder.ts`, `cells.ts`, `clipboard.ts`, con tests): copiar/pegar ejercicio o día, duplicar día y rutina, celdas con Tab/Enter, deshacer (50 pasos) y los avisos de S13. Sin UI todavía; reglas en DECISIONS. Consumo: 0 subagentes.
+
 ## Panel · «Entrenos sin mirar», parte del servidor (`feat/panel-visto`, 2026-12-15)
 
 - Migración `apps/api/migrations/0005_workout_seen.sql` (columna `coach_links.last_seen_workout_at`): **la aplica el workflow de deploy**, no hace falta correrla a mano. `POST /coach/students/:id/seen`, `lastSeenWorkoutAt` y `unseenWorkouts` en `GET /coach/students`, `markWorkoutSeen` en el cliente y la llamada al abrir el entreno del alumno (sin otro cambio de UI en el teléfono). Consumo: 0 subagentes.
