@@ -1,13 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { useCoach } from '../../lib/coach/CoachProvider';
 import { weekStartIso } from '../../lib/coach/students';

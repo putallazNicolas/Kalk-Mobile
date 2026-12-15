@@ -148,7 +148,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
                   ? 'Mensaje copiado: pegalo en WhatsApp Web.'
                   : copied === 'link'
                     ? 'Link copiado.'
-                    : '«Copiar mensaje» deja listo el texto con el link para pegar en WhatsApp Web.'}
+                    : 'En la compu no hay hoja de compartir: «Copiar mensaje» deja listo el texto con el link para pegar en WhatsApp Web.'}
               </Text>
             </>
           ) : (
