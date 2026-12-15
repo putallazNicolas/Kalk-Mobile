@@ -8,6 +8,10 @@ function browserOnline(): boolean {
   return nav?.onLine !== false;
 }
 
+/** Why a write button is off without a connection (design/W5). */
+export const OFFLINE_WRITE_TEXT =
+  'Sin conexión: para guardar hace falta internet. Lo que escribiste queda.';
+
 /**
  * Whether the panel has a connection: the browser says so (`online` / `offline` events) and the sync
  * engine does not report «sinSeñal». The panel is always online, so when this is false the page says so

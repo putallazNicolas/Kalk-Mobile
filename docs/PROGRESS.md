@@ -27,6 +27,22 @@ Mirar en el navegador: pegar el código con Ctrl V / ⌘ V y la sidebar entre 10
 
 Consumo: 0 subagentes.
 
+## V3 · etapa 3, PR2 (`feat/panel-alumnos`): lista de alumnos del panel (2026-12-15)
+
+Hecho: `/alumnos` del panel (W2): `WeekStats` (Entrenaron, Sin entrenar 7+ días, Entrenos sin mirar con `unseenWorkouts`), `StudentTable`
+(filas de 60, orden P4, toda la fila abre `/alumnos/:id`), chips de filtro, filtro «Programa», buscador con `/`, ↑ ↓ Enter y Esc;
+de 1024 a 1279 sin los tres números ni «Estado». `InviteDialog` (520, mismas reglas que P2) con «Copiar mensaje para WhatsApp» y
+«Copiar link»; `/invitaciones` es la lista de P2 como página (con botón «Cancelar», sin deslizar). Los contadores de la barra se
+actualizan al invitar, renovar o cancelar. Verificación contra W2 en `docs/verificacion/panel-alumnos/`.
+
+Mirar en el navegador: atajos de teclado (`/`, ↑ ↓, Enter, Esc) y el menú «Programa». Sin pasos nuevos para el dueño.
+
+Consumo: 0 subagentes.
+
+## Panel · ficha del alumno (`feat/panel-ficha`, 2026-12-15)
+
+- `apps/mobile/src/app/alumnos/[studentId].tsx` + `components/panel/Profile*.tsx` + `lib/panel/profile.ts`: W3 en tres columnas (≥ 1280) o dos con pestañas (1024–1279), solo lectura salvo comentarios. Verificación en `docs/verificacion/panel-ficha/`. Mirar en el navegador real: ↑ ↓ entre entrenos, Ctrl/⌘ + Enter, menú ⋯. Consumo: 0 subagentes.
+
 ## Panel · armador web, lógica (`feat/panel-armador-logica`, 2026-12-15)
 
 - `apps/mobile/src/lib/panel/` (`builder.ts`, `cells.ts`, `clipboard.ts`, con tests): copiar/pegar ejercicio o día, duplicar día y rutina, celdas con Tab/Enter, deshacer (50 pasos) y los avisos de S13. Sin UI todavía; reglas en DECISIONS. Consumo: 0 subagentes.

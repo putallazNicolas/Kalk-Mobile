@@ -12,9 +12,7 @@ export function OfflineBanner({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={styles.root} accessibilityRole="alert">
       <Icon name="cloudOff" size={20} color="record" />
-      <Text variant="authRowTitle">
-        Sin conexión.
-      </Text>
+      <Text variant="authRowTitle">Sin conexión.</Text>
       <Text variant="authNote" color="textBody" style={styles.text} numberOfLines={2}>
         Mostramos lo último que cargó. Para asignar, comentar o guardar cambios hace falta internet.
       </Text>

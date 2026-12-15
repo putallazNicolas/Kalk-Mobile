@@ -17,8 +17,7 @@ import { InviteList } from '../../components/coach/InviteList';
 import { SignalNotice } from '../../components/coach/SignalNotice';
 import { StudentRow } from '../../components/coach/StudentRow';
 import { WeekSummary } from '../../components/coach/WeekSummary';
-import { PanelEmpty } from '../../components/panel/PanelEmpty';
-import { PanelSection } from '../../components/panel/PanelSection';
+import { StudentsPage } from '../../components/panel/StudentsPage';
 import { useCoach } from '../../lib/coach/CoachProvider';
 import { usePanelMode } from '../../lib/panel/mode';
 import { useCoachLoad } from '../../lib/coach/useCoachLoad';
@@ -288,45 +287,7 @@ const styles = StyleSheet.create({
   cta: { marginTop: space.lg },
 });
 
-/** At 1024 or more on the web this is the panel's student list (placeholder until W2); else the phone tab. */
+/** At 1024 or more on the web this is the panel's student table (design/W2); else the phone tab. */
 export default function AlumnosScreen() {
-  return usePanelMode() === 'panel' ? <PanelAlumnos /> : <PhoneAlumnos />;
-}
-
-/** The panel's student list: the empty state of design/W5 when the coach has no students yet. */
-function PanelAlumnos() {
-  const { client } = useCoach();
-  const router = useRouter();
-  const weekStart = useMemo(() => weekStartIso(new Date()), []);
-  const students = useCoachLoad(`students:${weekStart}`, () => client.students(weekStart));
-  const none = students.view !== null && students.view.data.students.length === 0;
-  return (
-    <PanelSection
-      eyebrow="Esta semana"
-      title="Alumnos"
-      fallback="/"
-      empty={
-        none ? (
-          <PanelEmpty
-            icon="students"
-            title="Todavía no tenés alumnos"
-            text="Invitá al primero con un código o un link. Mientras tanto, podés ir armando tus programas."
-            actions={[
-              {
-                title: 'Invitar alumno',
-                icon: 'add',
-                onPress: () => router.navigate('/invitaciones'),
-              },
-              {
-                title: 'Armar un programa',
-                icon: 'routines',
-                variant: 'secondary',
-                onPress: () => router.navigate('/programas'),
-              },
-            ]}
-          />
-        ) : undefined
-      }
-    />
-  );
+  return usePanelMode() === 'panel' ? <StudentsPage /> : <PhoneAlumnos />;
 }

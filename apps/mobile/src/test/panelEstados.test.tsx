@@ -9,6 +9,8 @@ import AlumnosScreen from '../app/(tabs)/alumnos';
 import { PanelGate } from '../components/panel/PanelGate';
 import { NoWorkoutsEmpty } from '../components/panel/PanelEmpty';
 import { QrCode, qrPath } from '../components/panel/QrCode';
+import { InviteDialog } from '../components/panel/InviteDialog';
+import { ProfileComposer } from '../components/panel/ProfileComposer';
 import { WebShell } from '../components/panel/WebShell';
 import { DataProvider } from '../data/DataProvider';
 import { SITE_URL } from '../lib/account/config';
@@ -196,6 +198,25 @@ describe('SessionExpired', () => {
     expect(await client.listInvites()).toEqual({ ok: false, reason: 'unauthorized' });
     await act(async () => undefined);
     expect(seen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Writes without a connection', () => {
+  it('the comment composer keeps the draft, disables send and says why', async () => {
+    const onSend = jest.fn(async () => null);
+    await renderPanel({ status: 'sinSeñal', page: <ProfileComposer onSend={onSend} /> });
+    await fireEvent.changeText(screen.getByTestId('comment-field'), 'Buen entreno');
+    expect(screen.getByTestId('comment-field').props.value).toBe('Buen entreno');
+    await fireEvent.press(screen.getByLabelText('Enviar comentario'));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText(/Sin conexión: para guardar hace falta internet/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('the invite dialog cannot generate a code', async () => {
+    await renderPanel({ status: 'sinSeñal', page: <InviteDialog onClose={() => undefined} /> });
+    expect(screen.getByLabelText('Generar código').props.accessibilityState.disabled).toBe(true);
   });
 });
 
