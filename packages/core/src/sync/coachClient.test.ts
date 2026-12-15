@@ -90,6 +90,7 @@ describe('createCoachClient', () => {
     await c.exercises('u1');
     await c.records('u1');
     await c.progress('u1', 'seed-squat');
+    await c.markWorkoutSeen('u1', '2026-12-10T10:00:00.000Z');
     await c.createComment('w1', 'Bien');
     await c.editComment('c1', 'Mejor');
     await c.deleteComment('c1');
@@ -118,6 +119,7 @@ describe('createCoachClient', () => {
       'GET /coach/students/u1/exercises',
       'GET /coach/students/u1/records',
       'GET /coach/students/u1/progress?exerciseId=seed-squat',
+      'POST /coach/students/u1/seen',
       'POST /coach/workouts/w1/comments',
       'PATCH /coach/comments/c1',
       'DELETE /coach/comments/c1',
@@ -126,6 +128,9 @@ describe('createCoachClient', () => {
     expect(calls[1]!.body).toBe('{}');
     expect(calls[6]!.body).toBe('{"consent":true}');
     expect(calls[3]!.body).toBeUndefined();
+    expect(calls.find((x) => x.url.endsWith('/seen'))!.body).toBe(
+      '{"workoutStartedAt":"2026-12-10T10:00:00.000Z"}',
+    );
   });
 
   it('succeeds on a 204 with no body', async () => {

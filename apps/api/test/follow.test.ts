@@ -642,3 +642,115 @@ describe('comments', () => {
     expect((await coach!.call('GET', `/coach/students/${student!.id}/workouts`)).status).toBe(404);
   });
 });
+
+describe('seen workouts (panel W2)', () => {
+  const seen = (coach: Account, studentId: string, at: unknown) =>
+    coach.call('POST', `/coach/students/${studentId}/seen`, { workoutStartedAt: at });
+  const row = async (coach: Account, studentId: string) =>
+    (await coach.json<CoachStudentsResponse>('GET', '/coach/students')).students.find(
+      (s) => s.userId === studentId,
+    )!;
+
+  it('counts every live workout while none was opened, then only the newer ones', async () => {
+    const h = makeHarness();
+    const [coach, ana, bea] = await people(h, 'coach', 'ana', 'bea');
+    await link(coach!, ana!);
+    await link(coach!, bea!);
+    await seed([
+      ...workoutSeed(ana!.id, 'a1', 1),
+      ...workoutSeed(ana!.id, 'a2', 5),
+      ...workoutSeed(ana!.id, 'a3', 9),
+    ]);
+    expect(await row(coach!, ana!.id)).toMatchObject({ unseenWorkouts: 3 });
+    expect((await row(coach!, ana!.id)).lastSeenWorkoutAt).toBeUndefined();
+    expect(await row(coach!, bea!.id)).toMatchObject({ unseenWorkouts: 0 });
+
+    const res = await seen(coach!, ana!.id, hoursAfterStart(5));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ lastSeenWorkoutAt: hoursAfterStart(5) });
+    expect(await row(coach!, ana!.id)).toMatchObject({
+      lastSeenWorkoutAt: hoursAfterStart(5),
+      unseenWorkouts: 1,
+    });
+    // Opening the newest one clears the count.
+    await seen(coach!, ana!.id, hoursAfterStart(9));
+    expect(await row(coach!, ana!.id)).toMatchObject({ unseenWorkouts: 0 });
+  });
+
+  it('only moves forward and answers with the stored value', async () => {
+    const h = makeHarness();
+    const [coach, ana] = await people(h, 'coach', 'ana');
+    await link(coach!, ana!);
+    await seen(coach!, ana!.id, hoursAfterStart(8));
+    const older = await seen(coach!, ana!.id, hoursAfterStart(2));
+    expect(older.status).toBe(200);
+    expect(await older.json()).toEqual({ lastSeenWorkoutAt: hoursAfterStart(8) });
+    // A different spelling of the same instant is normalized.
+    const same = await seen(coach!, ana!.id, new Date(START + 8 * HOUR).toUTCString());
+    expect(await same.json()).toEqual({ lastSeenWorkoutAt: hoursAfterStart(8) });
+  });
+
+  it('does not count deleted workouts, and a workout deleted later leaves the count', async () => {
+    const h = makeHarness();
+    const [coach, ana] = await people(h, 'coach', 'ana');
+    await link(coach!, ana!);
+    await seed([...workoutSeed(ana!.id, 'a1', 1), ...workoutSeed(ana!.id, 'a2', 2)]);
+    expect((await row(coach!, ana!.id)).unseenWorkouts).toBe(2);
+    await env.DB.prepare(
+      `UPDATE sync_rows SET deleted_at = '2026-12-02T00:00:00.000Z' WHERE entity = 'workout' AND id = 'a2'`,
+    ).run();
+    expect((await row(coach!, ana!.id)).unseenWorkouts).toBe(1);
+  });
+
+  it('is per coach: another coach of the same student keeps their own mark', async () => {
+    const h = makeHarness();
+    const [coach, other, ana] = await people(h, 'coach', 'other', 'ana');
+    await link(coach!, ana!);
+    await link(other!, ana!);
+    await seed(workoutSeed(ana!.id, 'a1', 1));
+    await seen(coach!, ana!.id, hoursAfterStart(1));
+    expect((await row(coach!, ana!.id)).unseenWorkouts).toBe(0);
+    expect((await row(other!, ana!.id)).unseenWorkouts).toBe(1);
+  });
+
+  it('needs an active link: 404 for strangers, other coaches students and a cut link; 400 for a bad date', async () => {
+    const h = makeHarness();
+    const [coach, stranger, ana, bea] = await people(h, 'coach', 'stranger', 'ana', 'bea');
+    const anaLink = await link(coach!, ana!);
+    await link(stranger!, bea!);
+    expect((await seen(stranger!, ana!.id, hoursAfterStart(1))).status).toBe(404);
+    expect((await seen(coach!, bea!.id, hoursAfterStart(1))).status).toBe(404);
+    expect((await seen(coach!, 'nobody', hoursAfterStart(1))).status).toBe(404);
+    // The student is not a coach of themselves.
+    expect((await seen(ana!, ana!.id, hoursAfterStart(1))).status).toBe(404);
+    expect((await seen(coach!, ana!.id, 'nope')).status).toBe(400);
+    expect((await seen(coach!, ana!.id, 12)).status).toBe(400);
+    expect((await seen(coach!, ana!.id, undefined)).status).toBe(400);
+    expect((await h.request(`/coach/students/${ana!.id}/seen`, { method: 'POST' })).status).toBe(
+      401,
+    );
+
+    await seen(coach!, ana!.id, hoursAfterStart(3));
+    expect((await ana!.call('DELETE', `/links/${anaLink}`)).status).toBe(204);
+    expect((await seen(coach!, ana!.id, hoursAfterStart(4))).status).toBe(404);
+  });
+
+  it('drops the mark when the link is cut: a new link starts from nothing', async () => {
+    const h = makeHarness();
+    const [coach, ana] = await people(h, 'coach', 'ana');
+    const first = await link(coach!, ana!);
+    await seed(workoutSeed(ana!.id, 'a1', 1));
+    await seen(coach!, ana!.id, hoursAfterStart(1));
+    await ana!.call('DELETE', `/links/${first}`);
+    const kept = await env.DB.prepare(
+      'SELECT last_seen_workout_at AS seen FROM coach_links WHERE id = ?',
+    )
+      .bind(first)
+      .first<{ seen: string | null }>();
+    expect(kept?.seen).toBeNull();
+    await link(coach!, ana!);
+    const again = await row(coach!, ana!.id);
+    expect(again.lastSeenWorkoutAt).toBeUndefined();
+    expect(again.unseenWorkouts).toBe(1);
+  });
+});

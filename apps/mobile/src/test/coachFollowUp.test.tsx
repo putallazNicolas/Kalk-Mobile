@@ -470,6 +470,28 @@ describe('WorkoutDiff', () => {
     expect(createComment).toHaveBeenCalledWith('w3', 'Subí 2,5 kg.');
   });
 
+  it('opening a workout marks it seen (fire and forget: offline changes nothing on screen)', async () => {
+    routeParams.current = { studentId: 'a', workoutId: 'w5' };
+    const startedAt = ago(1);
+    const detail = {
+      changes: [change('workout', 'w5', { name: 'Piernas A', startedAt })],
+      planDiff: null,
+      outsideProgram: false,
+      comments: [],
+    };
+    const markWorkoutSeen = jest.fn(async (_id: string, _at: string) => fail('offline'));
+    const client = fakeClient({
+      workout: jest.fn(async () => ok(detail)),
+      exercises: jest.fn(async () => ok({ exercises: [] })),
+      students: jest.fn(async () => ok({ students: [student('a', 'Juan Pérez')] })),
+      markWorkoutSeen,
+    });
+    await renderCoach(<StudentWorkoutRoute />, { client });
+    expect(await screen.findByText('Piernas A')).toBeTruthy();
+    expect(markWorkoutSeen).toHaveBeenCalledTimes(1);
+    expect(markWorkoutSeen).toHaveBeenCalledWith('a', new Date(startedAt).toISOString());
+  });
+
   it('an outside-program workout says so instead of counting changes', async () => {
     routeParams.current = { studentId: 'a', workoutId: 'w2' };
     const client = fakeClient({

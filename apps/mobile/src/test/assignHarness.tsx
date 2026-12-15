@@ -51,6 +51,7 @@ export function fakeCoachClient(overrides: Partial<CoachClient> = {}): CoachClie
     'createComment',
     'editComment',
     'deleteComment',
+    'markWorkoutSeen',
   ] as const;
   const base = Object.fromEntries(names.map((n) => [n, jest.fn(fail)])) as unknown as CoachClient;
   return { ...base, ...overrides };
