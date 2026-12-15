@@ -1,5 +1,9 @@
 # Progreso
 
+## Panel · «Entrenos sin mirar», parte del servidor (`feat/panel-visto`, 2026-12-15)
+
+- Migración `apps/api/migrations/0005_workout_seen.sql` (columna `coach_links.last_seen_workout_at`): **la aplica el workflow de deploy**, no hace falta correrla a mano. `POST /coach/students/:id/seen`, `lastSeenWorkoutAt` y `unseenWorkouts` en `GET /coach/students`, `markWorkoutSeen` en el cliente y la llamada al abrir el entreno del alumno (sin otro cambio de UI en el teléfono). Consumo: 0 subagentes.
+
 ## ✓ directo en series por tiempo (`feat/tiempo-tilde-directo`, 2026-12-15)
 
 - Junto a ▶ en `TimeSetRow` hay un ✓ que completa con el tiempo planificado (ExerciseBlock y panel de GroupTable); ver DECISIONS. Verificación en `docs/verificacion/tiempo-tilde-directo/`. Mirar en el iPhone: el toque del ✓ junto a ▶ y que el teclado de peso no tape la fila. Consumo: 0 subagentes.

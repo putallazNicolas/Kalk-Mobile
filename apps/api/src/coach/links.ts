@@ -112,7 +112,7 @@ export function linkRoutes(deps: Deps): Hono<AppEnv> {
     const nowMs = clock();
     const end = db
       .prepare(
-        `UPDATE coach_links SET status = 'ended', ended_at = ?, ended_by = ?
+        `UPDATE coach_links SET status = 'ended', ended_at = ?, ended_by = ?, last_seen_workout_at = NULL
          WHERE id = ? AND status = 'active'`,
       )
       .bind(new Date(nowMs).toISOString(), me, c.req.param('id'));

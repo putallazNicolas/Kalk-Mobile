@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -51,6 +51,13 @@ export default function StudentWorkoutRoute() {
         : null,
     [detail.view, exercises.view, unit],
   );
+  // Panel W2: opening a workout marks it seen. Fire and forget: offline or failing, nothing changes
+  // here (the next open sends it again), and the server only moves the mark forward.
+  const startedAt = view?.startedAt;
+  useEffect(() => {
+    if (startedAt === undefined) return;
+    void Promise.resolve(client.markWorkoutSeen(studentId, startedAt)).catch(() => undefined);
+  }, [client, studentId, startedAt]);
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/alumno/${studentId}`));
   const retry = () => {
     detail.reload();

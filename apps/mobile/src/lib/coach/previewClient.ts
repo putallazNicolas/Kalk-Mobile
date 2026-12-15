@@ -82,6 +82,8 @@ function students(kind: string): CoachStudent[] {
     linkedAt: ago(since),
     workoutsSince: done,
     ...(last === null ? {} : { lastWorkoutAt: ago(last), lastWorkoutName: 'Piernas A' }),
+    // Optional on the wire (an older API omits them): the demo has one unseen workout per student.
+    ...(last === null ? { unseenWorkouts: 0 } : { unseenWorkouts: 1 }),
     programName: 'Fuerza 4 días',
     weeklyTarget: 4,
   });
@@ -406,6 +408,8 @@ export function createPreviewCoachClient(kind: string): CoachClient {
     createComment: (workoutId: string, text: string) =>
       down ? fail() : ok({ comment: { ...demoComment('demo-new', text), workoutId } }),
     deleteComment: () => ok(undefined),
+    markWorkoutSeen: (_studentId: string, workoutStartedAt: string) =>
+      ok({ lastSeenWorkoutAt: workoutStartedAt }),
     setProfile: (displayName: string) => ok({ displayName }),
     createInvite: (label?: string) =>
       down
