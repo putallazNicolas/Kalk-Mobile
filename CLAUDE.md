@@ -84,3 +84,21 @@ El dueño tiene el plan Pro: el costo es un requisito más, como los tests o los
 7. **Máximo 2 rondas de feedback por PR.** Si no converge, partirlo o arreglarlo el orquestador.
 8. **Reportes breves:** en `PROGRESS.md`, lo necesario para retomar, no un relato.
 9. **Al final de cada tarea**, una línea en `PROGRESS.md` con cuántos subagentes se lanzaron y con qué modelo.
+
+### Lista de tareas en vivo
+
+El dueño sigue el avance desde la lista de tareas al lado del chat: va siempre.
+
+1. **Primero la lista:** al empezar cualquier pedido de más de un paso (prompt, arreglo o pregunta), lo primero es armar
+   la lista con la herramienta de tareas, antes de leer código o lanzar subagentes.
+2. **Una tarea por PR o por paso que el dueño entienda**, en castellano simple: «Arreglar superseries que se desarman»,
+   no `fix/superseries-agrupado`.
+3. **Siempre al final:** «Verificar contra el diseño» (si hay UI), «Mergear y desplegar» y «Actualizar PROGRESS.md con
+   los pasos para el dueño».
+4. **En vivo:** `in_progress` al empezar cada tarea, de a una por vez; `completed` apenas termina, no todas juntas al
+   final.
+5. **Si el plan cambia** (aparece un bug, algo se traba, el dueño pide otra cosa), se agregan o ajustan tareas en el
+   momento.
+6. **Trabado esperando al dueño** (una cuenta, un paso en Cloudflare): tarea «Esperando al dueño: …», abierta.
+7. **Nunca hecha con tests fallando o a medias.**
+8. **Varios prompts juntos:** una sola lista con todo, en el orden en que se van a hacer.
