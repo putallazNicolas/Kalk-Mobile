@@ -18,6 +18,10 @@ Mirar en el navegador: pegar el código con Ctrl V / ⌘ V y la sidebar entre 10
 
 Consumo: 0 subagentes.
 
+## Panel · ficha del alumno (`feat/panel-ficha`, 2026-12-15)
+
+- `apps/mobile/src/app/alumnos/[studentId].tsx` + `components/panel/Profile*.tsx` + `lib/panel/profile.ts`: W3 en tres columnas (≥ 1280) o dos con pestañas (1024–1279), solo lectura salvo comentarios. Verificación en `docs/verificacion/panel-ficha/`. Mirar en el navegador real: ↑ ↓ entre entrenos, Ctrl/⌘ + Enter, menú ⋯. Consumo: 0 subagentes.
+
 ## Panel · «Entrenos sin mirar», parte del servidor (`feat/panel-visto`, 2026-12-15)
 
 - Migración `apps/api/migrations/0005_workout_seen.sql` (columna `coach_links.last_seen_workout_at`): **la aplica el workflow de deploy**, no hace falta correrla a mano. `POST /coach/students/:id/seen`, `lastSeenWorkoutAt` y `unseenWorkouts` en `GET /coach/students`, `markWorkoutSeen` en el cliente y la llamada al abrir el entreno del alumno (sin otro cambio de UI en el teléfono). Consumo: 0 subagentes.
