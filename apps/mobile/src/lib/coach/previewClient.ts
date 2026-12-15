@@ -105,11 +105,32 @@ function students(kind: string): CoachStudent[] {
       'Rocío Paz',
       'Facundo Díaz',
     ];
-    return Array.from({ length: 30 }, (_, i) =>
-      i < names.length
-        ? mk(names[i] ?? '', 60, [3, 2, 2, 1, 1, 3][i] ?? 0, [0, 1, 2, 4, 3, 1][i] ?? 0)
-        : mk(`Alumno número ${i + 1}`, 50, i % 4, i % 5),
-    );
+    // Varied on purpose (panel table): other programs, a few without one, new and idle students.
+    const programs = [
+      ['Fuerza 4 días', 4],
+      ['Hipertrofia', 3],
+      ['Full body', 3],
+      ['Programa de fuerza y acondicionamiento de invierno', 5],
+    ] as const;
+    return Array.from({ length: 30 }, (_, i) => {
+      const base =
+        i < names.length
+          ? mk(names[i] ?? '', 60, [3, 2, 2, 1, 1, 3][i] ?? 0, [0, 1, 2, 4, 3, 1][i] ?? 0)
+          : mk(`Alumno número ${i + 1}`, 50, i % 4, i % 7 === 3 ? 9 + i : i % 5);
+      const [name, target] = programs[i % programs.length] ?? programs[0];
+      const withProgram = { ...base, programName: name, weeklyTarget: target };
+      if (i % 11 === 4) {
+        const { programName: _p, weeklyTarget: _w, ...rest } = withProgram;
+        return rest;
+      }
+      return i % 13 === 12
+        ? (({ lastWorkoutAt: _l, lastWorkoutName: _n, ...rest }) => ({
+            ...rest,
+            workoutsSince: 0,
+            unseenWorkouts: 0,
+          }))(withProgram)
+        : { ...withProgram, unseenWorkouts: i % 3 };
+    });
   }
   if (kind === 'lista') return [mk('Camila Rojas', 60, 1, 2)];
   return [];

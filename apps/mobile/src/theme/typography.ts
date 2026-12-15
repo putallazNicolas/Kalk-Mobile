@@ -187,6 +187,22 @@ export const type = {
   panelCount: { fontFamily: fonts.displayMedium, fontSize: 15, lineHeight: 18, ...tnum },
   /** Name of the coach in the sidebar, 14 Bold. */
   panelUser: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
+  /** Page title of the panel (design/W2), 44. */
+  panelPageTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 42, ...upper },
+  /** Column headers and stat labels of the panel tables, 11 Bold, 0.12 em. */
+  panelColumn: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 1.32,
+    ...upper,
+  },
+  /** Filter chips of the panel, 14 Bold. */
+  panelChip: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
+  /** Cells of the panel tables, 14. */
+  panelCell: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 18 },
+  /** Name in a table row, 15 SemiBold. */
+  panelName: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20 },
   /** Keyboard key hint («Enter»), 13 Bold. */
   panelKey: { fontFamily: fonts.displayBold, fontSize: 13, lineHeight: 16 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
