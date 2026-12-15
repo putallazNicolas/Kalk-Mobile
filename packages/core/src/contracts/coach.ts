@@ -354,10 +354,29 @@ export interface CoachStudent extends PersonSummary {
   programName?: string;
   /** Days per week that program asks for (the busiest week); with `programName`. */
   weeklyTarget?: number;
+  /**
+   * Panel W2 «Entrenos sin mirar»: start of the newest workout of this student the caller has
+   * opened (`POST /coach/students/:id/seen`). Per coach and student; absent = never opened one.
+   */
+  lastSeenWorkoutAt?: ISODateString;
+  /** Live workouts started after `lastSeenWorkoutAt` (all of them when it is absent). */
+  unseenWorkouts?: number;
 }
 
 export interface CoachStudentsResponse {
   students: CoachStudent[];
+}
+
+/**
+ * POST /coach/students/:studentId/seen — the coach opened a workout of that student. Only moves
+ * forward: an older `workoutStartedAt` leaves the stored value as it is. Gated by `canCoach`.
+ */
+export interface MarkWorkoutSeenRequest {
+  workoutStartedAt: ISODateString;
+}
+
+export interface MarkWorkoutSeenResponse {
+  lastSeenWorkoutAt: ISODateString;
 }
 
 export const COACH_WORKOUTS_PAGE_MAX = 50;

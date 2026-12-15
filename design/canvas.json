@@ -611,6 +611,162 @@
       "h": 5200,
       "page": "cuenta",
       "title": "S11 · Notas de cuenta (aprobado 6 dic)"
+    },
+    "P1-Modo-profe.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2300,
+      "h": 1400,
+      "page": "profe",
+      "title": "P1 · Modo profe (decisión P-1) · aprobado 11 dic"
+    },
+    "P2-Invitar.dc.html": {
+      "x": 0,
+      "y": 1520,
+      "w": 2300,
+      "h": 1400,
+      "page": "profe",
+      "title": "P2 · Invitar (decisión P-2) · aprobado 11 dic"
+    },
+    "P3-Aceptar.dc.html": {
+      "x": 0,
+      "y": 3040,
+      "w": 2700,
+      "h": 1250,
+      "page": "profe",
+      "title": "P3 · Aceptar invitación · aprobado 11 dic"
+    },
+    "P4-Mis-alumnos.dc.html": {
+      "x": 0,
+      "y": 4410,
+      "w": 2300,
+      "h": 1400,
+      "page": "profe",
+      "title": "P4 · Mis alumnos (decisión P-4) · aprobado 11 dic"
+    },
+    "P5-Ficha-alumno.dc.html": {
+      "x": 0,
+      "y": 5930,
+      "w": 2700,
+      "h": 1400,
+      "page": "profe",
+      "title": "P5 · Ficha del alumno y qué cambió (decisión P-3) · aprobado 11 dic"
+    },
+    "P6-Asignar.dc.html": {
+      "x": 0,
+      "y": 7450,
+      "w": 2300,
+      "h": 1250,
+      "page": "profe",
+      "title": "P6 · Asignar programa · aprobado 11 dic"
+    },
+    "P7-Programa-alumno.dc.html": {
+      "x": 0,
+      "y": 8820,
+      "w": 2300,
+      "h": 1400,
+      "page": "profe",
+      "title": "P7 · El programa del lado del alumno (decisión P-5) · aprobado 11 dic"
+    },
+    "P8-Comentarios.dc.html": {
+      "x": 0,
+      "y": 10340,
+      "w": 2300,
+      "h": 1250,
+      "page": "profe",
+      "title": "P8 · Comentarios · aprobado 11 dic"
+    },
+    "P9-Cortar-vinculo.dc.html": {
+      "x": 0,
+      "y": 11710,
+      "w": 2700,
+      "h": 1250,
+      "page": "profe",
+      "title": "P9 · Cortar el vínculo · aprobado 11 dic"
+    },
+    "P10-Avisos.dc.html": {
+      "x": 0,
+      "y": 13080,
+      "w": 2300,
+      "h": 1250,
+      "page": "profe",
+      "title": "P10 · Avisos · aprobado 11 dic"
+    },
+    "P11-Prototipo-Profe.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 393,
+      "h": 852,
+      "is_interactive": true,
+      "radius": 44,
+      "page": "profe",
+      "title": "P11 · Prototipo: invitar → aceptar → asignar → entrenar → comentar"
+    },
+    "S12-Profe.dc.html": {
+      "x": 2820,
+      "y": 972,
+      "w": 1100,
+      "h": 5600,
+      "page": "profe",
+      "title": "S12 · Notas de profe (aprobado 11 dic)"
+    },
+    "W1-Entrar.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2700,
+      "h": 1250,
+      "page": "panel-web",
+      "title": "W1 · Entrar · aprobado 15 dic"
+    },
+    "W2-Mis-alumnos.dc.html": {
+      "x": 0,
+      "y": 1370,
+      "w": 4600,
+      "h": 1400,
+      "page": "panel-web",
+      "title": "W2 · Mis alumnos (decisión W-3) · aprobado 15 dic"
+    },
+    "W3-Ficha.dc.html": {
+      "x": 0,
+      "y": 2890,
+      "w": 2700,
+      "h": 1250,
+      "page": "panel-web",
+      "title": "W3 · Ficha del alumno · aprobado 15 dic"
+    },
+    "W4-Armador.dc.html": {
+      "x": 0,
+      "y": 4260,
+      "w": 3100,
+      "h": 3700,
+      "page": "panel-web",
+      "title": "W4 · El armador, rutina fija (decisiones W-2 y W-4) · aprobado 15 dic"
+    },
+    "W5-Estados.dc.html": {
+      "x": 0,
+      "y": 8080,
+      "w": 3100,
+      "h": 3500,
+      "page": "panel-web",
+      "title": "W5 · Estados (decisión W-1) · aprobado 15 dic"
+    },
+    "W6-Prototipo-Armador.dc.html": {
+      "x": 4720,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "is_interactive": true,
+      "radius": 14,
+      "page": "panel-web",
+      "title": "W6 · Prototipo: armar una rutina de 4 días y asignarla a 3 alumnos"
+    },
+    "S13-Panel.dc.html": {
+      "x": 4720,
+      "y": 1020,
+      "w": 1100,
+      "h": 5200,
+      "page": "panel-web",
+      "title": "S13 · Notas del panel (aprobado 15 dic)"
     }
   },
   "createdOnFiles": {
@@ -784,7 +940,26 @@
     "A8-Descanso-afuera.dc.html",
     "A9-Privacidad.dc.html",
     "A10-Prototipo-Cuenta.dc.html",
-    "S11-Cuenta.dc.html"
+    "S11-Cuenta.dc.html",
+    "P1-Modo-profe.dc.html",
+    "P2-Invitar.dc.html",
+    "P3-Aceptar.dc.html",
+    "P4-Mis-alumnos.dc.html",
+    "P5-Ficha-alumno.dc.html",
+    "P6-Asignar.dc.html",
+    "P7-Programa-alumno.dc.html",
+    "P8-Comentarios.dc.html",
+    "P9-Cortar-vinculo.dc.html",
+    "P10-Avisos.dc.html",
+    "P11-Prototipo-Profe.dc.html",
+    "S12-Profe.dc.html",
+    "W1-Entrar.dc.html",
+    "W2-Mis-alumnos.dc.html",
+    "W3-Ficha.dc.html",
+    "W4-Armador.dc.html",
+    "W5-Estados.dc.html",
+    "W6-Prototipo-Armador.dc.html",
+    "S13-Panel.dc.html"
   ],
   "pages": [
     {
@@ -830,6 +1005,14 @@
     {
       "id": "cuenta",
       "name": "Cuenta"
+    },
+    {
+      "id": "profe",
+      "name": "Profe"
+    },
+    {
+      "id": "panel-web",
+      "name": "Panel web"
     }
   ],
   "title": "Gym App Rediseño"
