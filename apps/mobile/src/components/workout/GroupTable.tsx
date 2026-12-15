@@ -216,6 +216,8 @@ export function GroupTable({
     const value = set.completed
       ? doneCell(set, inputs[set.id], unit, timed)
       : (previousCell(m.previous, set.setIndex, unit, timed) ?? '');
+    // A loaded value is white, kg and reps alike; only the «anterior» of a pending cell is gray.
+    const cellColor = set.completed ? 'textPrimary' : 'textDisabled';
     // The slot has no border, so every column gets the same share whatever its cell's border.
     return (
       <View key={set.id} style={[styles.cellSlot, colStyle]}>
@@ -233,7 +235,7 @@ export function GroupTable({
         >
           <Text
             variant="numS"
-            color={set.completed ? 'textPrimary' : 'textDisabled'}
+            color={cellColor}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
@@ -242,7 +244,7 @@ export function GroupTable({
             {parts?.weight != null ? (
               <>
                 {parts.weight}
-                <Text variant="cellUnit" color="textTertiary">
+                <Text variant="cellUnit" color={cellColor}>
                   {parts.unit}
                 </Text>
                 {`×${parts.value}`}
