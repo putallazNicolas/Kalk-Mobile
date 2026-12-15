@@ -18,6 +18,22 @@ Mirar en el navegador: pegar el código con Ctrl V / ⌘ V y la sidebar entre 10
 
 Consumo: 0 subagentes.
 
+## V3 · etapa 3, PR2 (`feat/panel-alumnos`): lista de alumnos del panel (2026-12-15)
+
+Hecho: `/alumnos` del panel (W2): `WeekStats` (Entrenaron, Sin entrenar 7+ días, Entrenos sin mirar con `unseenWorkouts`), `StudentTable`
+(filas de 60, orden P4, toda la fila abre `/alumnos/:id`), chips de filtro, filtro «Programa», buscador con `/`, ↑ ↓ Enter y Esc;
+de 1024 a 1279 sin los tres números ni «Estado». `InviteDialog` (520, mismas reglas que P2) con «Copiar mensaje para WhatsApp» y
+«Copiar link»; `/invitaciones` es la lista de P2 como página (con botón «Cancelar», sin deslizar). Los contadores de la barra se
+actualizan al invitar, renovar o cancelar. Verificación contra W2 en `docs/verificacion/panel-alumnos/`.
+
+Mirar en el navegador: atajos de teclado (`/`, ↑ ↓, Enter, Esc) y el menú «Programa». Sin pasos nuevos para el dueño.
+
+Consumo: 0 subagentes.
+
+## Panel · armador web, lógica (`feat/panel-armador-logica`, 2026-12-15)
+
+- `apps/mobile/src/lib/panel/` (`builder.ts`, `cells.ts`, `clipboard.ts`, con tests): copiar/pegar ejercicio o día, duplicar día y rutina, celdas con Tab/Enter, deshacer (50 pasos) y los avisos de S13. Sin UI todavía; reglas en DECISIONS. Consumo: 0 subagentes.
+
 ## Panel · «Entrenos sin mirar», parte del servidor (`feat/panel-visto`, 2026-12-15)
 
 - Migración `apps/api/migrations/0005_workout_seen.sql` (columna `coach_links.last_seen_workout_at`): **la aplica el workflow de deploy**, no hace falta correrla a mano. `POST /coach/students/:id/seen`, `lastSeenWorkoutAt` y `unseenWorkouts` en `GET /coach/students`, `markWorkoutSeen` en el cliente y la llamada al abrir el entreno del alumno (sin otro cambio de UI en el teléfono). Consumo: 0 subagentes.
