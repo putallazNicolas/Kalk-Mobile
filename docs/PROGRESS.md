@@ -1,5 +1,13 @@
 # Progreso
 
+## Fix: superserie agrupada (`fix/superseries-agrupado`, 2026-12-15)
+
+Entrenando podía dibujar un ejercicio fuera de su grupo (Desagrupar lo mostraba junto de nuevo): comparaba el `initial`
+nuevo solo con el anterior, no con lo que se veía. Ahora compara con la pantalla; «Mover» mueve el grupo entero.
+Tests: `groupConsistency.test.tsx` (15, con el caso que fallaba), `lib/reorder.test.ts`. Capturas:
+`docs/verificacion/superseries-agrupado/`. **Mirar en el iPhone:** armar una superserie de a poco («Agrupar con…», después
+«Agregar al grupo»), sacar uno y volver a agregarlo, y mover un ejercicio suelto al lado de un grupo. Consumo: 0 subagentes.
+
 ## V3 · etapa 2, PR5 (`feat/profe-cortar`): dejar y quitar, y el modo profe de punta a punta (2026-12-11)
 
 - Alumno: Perfil → Mis profes → «Dejar» (confirmación) → `DELETE /links/:id`. Profe: ficha → ⋯ → «Quitar alumno»
