@@ -238,12 +238,14 @@ describe('Ficha del alumno', () => {
     return client;
   }
 
-  it('shows the header, program with week, and the three numbers', async () => {
+  it('shows the header, program without weeks, and the three numbers', async () => {
     await renderProfile();
     expect(await screen.findByText('Juan Pérez')).toBeTruthy();
     expect(await screen.findByText(/también entrena con Martín/)).toBeTruthy();
     expect(screen.getByText('Fuerza 4 días')).toBeTruthy();
-    expect(await screen.findByText('Semana 1 de 1')).toBeTruthy();
+    // V3: a one-week program never talks about program weeks.
+    expect(await screen.findByText('PROGRAMA')).toBeTruthy();
+    expect(screen.queryByText(/Semana \d+ de \d+/)).toBeNull();
     expect(screen.getByLabelText('SEMANA: 3/4')).toBeTruthy();
   });
 

@@ -138,7 +138,7 @@ function routinesOf(kind: string): CoachStudentRoutine[] {
     assignmentId: 'as1',
     isActive: true,
     editable: true,
-    program: program(kind === 'seguimiento' ? 'Fuerza 4 días' : 'Hipertrofia', 4, 6),
+    program: program(kind === 'seguimiento' ? 'Fuerza 4 días' : 'Hipertrofia', 4, 1),
   };
   return [
     first,
@@ -148,7 +148,7 @@ function routinesOf(kind: string): CoachStudentRoutine[] {
       origin: 'otherCoach',
       authorName: 'Martín',
       isActive: false,
-      program: program('Hipertrofia', 3, 4),
+      program: program('Hipertrofia', 3, 1),
     },
     {
       ...base,
@@ -393,7 +393,7 @@ export function createPreviewCoachClient(kind: string): CoachClient {
             id: 'as1',
             studentId: 's',
             routineId: 'r1',
-            startWeek: 1,
+            startWeek: 0,
             name: 'Fuerza 4 días',
             version: 1,
             createdAt: ago(15),

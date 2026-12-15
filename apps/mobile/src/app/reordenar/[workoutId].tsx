@@ -16,7 +16,7 @@ import {
 import { useRepositories } from '../../data/DataProvider';
 import { useFocusAsync } from '../../data/useFocusAsync';
 import { attempt } from '../../lib/errors';
-import { isFinishedExercise, moveId } from '../../lib/reorder';
+import { reorderedIds, splitUnits } from '../../lib/reorder';
 import { colors, motion, radii, space, stroke } from '../../theme';
 
 interface Loaded {
@@ -47,15 +47,14 @@ export default function ReorderSheet() {
   else if (!data) body = <EmptyState title="Entrenamiento no encontrado" />;
   else {
     const { workout, names } = data;
-    const finished = workout.exercises.filter(isFinishedExercise);
-    const pending = workout.exercises.filter((e) => !isFinishedExercise(e));
-    const pendingIds = pending.map((e) => e.id);
+    // A group moves as one block (its members are listed together), never member by member.
+    const units = splitUnits(workout.exercises);
+    const finished = units.finished.flat();
+    const pending = units.pending.flat();
 
-    const move = async (index: number, delta: -1 | 1) => {
-      const next = moveId(pendingIds, index, delta);
-      await attempt(() =>
-        repos.workouts.reorderWorkoutExercises(workout.id, [...finished.map((e) => e.id), ...next]),
-      );
+    const move = async (id: string, delta: -1 | 1) => {
+      const ids = reorderedIds(workout.exercises, id, delta);
+      if (ids) await attempt(() => repos.workouts.reorderWorkoutExercises(workout.id, ids));
       reload();
     };
 
@@ -105,9 +104,11 @@ export default function ReorderSheet() {
                 </View>
                 <MoveArrows
                   name={name}
-                  canMoveUp={i > 0}
-                  canMoveDown={i < pending.length - 1}
-                  onMove={(delta) => move(i, delta)}
+                  canMoveUp={units.pending.findIndex((u) => u.includes(e)) > 0}
+                  canMoveDown={
+                    units.pending.findIndex((u) => u.includes(e)) < units.pending.length - 1
+                  }
+                  onMove={(delta) => move(e.id, delta)}
                 />
               </Animated.View>
             );

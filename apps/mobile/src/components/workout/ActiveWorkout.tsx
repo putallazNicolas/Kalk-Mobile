@@ -34,7 +34,7 @@ import { firstNameOf } from '../../lib/coach/names';
 import { attempt } from '../../lib/errors';
 import { inputToKg, inputToReps, weightToInput } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
-import { isFinishedExercise, moveId } from '../../lib/reorder';
+import { isFinishedExercise, reorderedIds, splitUnits } from '../../lib/reorder';
 import {
   isUnitDone,
   panelScrollTarget,
@@ -319,7 +319,6 @@ export function ActiveWorkout({
         .map((g) => `${g.id}:${g.restBetweenExercisesSeconds}:${g.restBetweenRoundsSeconds}`)
         .join(','),
     ].join('|');
-  const incomingStructure = structureOf(initial);
   function mergeStructure(initial: WorkoutDetail) {
     const local = workoutRef.current;
     if (structureOf(local) === structureOf(initial)) return;
@@ -368,9 +367,12 @@ export function ActiveWorkout({
       setExpanded(added[0]?.id ?? firstPendingId({ ...initial, exercises: incoming }));
   }
 
-  // Only a different structure should merge; the other values are read at that moment.
+  // Every reload of `initial` is compared with what the screen shows NOW, not with the previous
+  // `initial`: the screen changes the structure by itself too («Sacar del grupo», «Desagrupar»,
+  // mover), so a reload that equals the old `initial` can still differ from the screen. The data
+  // is the one source of truth for groups; `mergeStructure` returns at once when they agree.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => mergeStructure(initial), [incomingStructure]);
+  useEffect(() => mergeStructure(initial), [initial]);
 
   function registerRef(key: string, el: TextInputInstance | null) {
     if (!el) {
@@ -794,26 +796,30 @@ export function ActiveWorkout({
     );
   }
 
-  /** Moves a pending exercise one place; finished ones stay on top like in the reorder sheet. */
+  /**
+   * Moves a pending exercise (or its whole group) one place; finished ones stay on top like in the
+   * reorder sheet. The data refuses an order that splits a group, so units move, never members.
+   */
   function moveExercise(ex: WorkoutExerciseDetail, delta: -1 | 1) {
     const list = workoutRef.current.exercises;
-    const pending = list.filter((e) => !isFinishedExercise(e));
-    const from = pending.findIndex((e) => e.id === ex.id);
-    if (from < 0) return;
-    const ordered = [
-      ...list.filter(isFinishedExercise),
-      ...moveId(
-        pending.map((e) => e.id),
-        from,
-        delta,
-      ).map((id) => pending.find((e) => e.id === id)!),
-    ];
-    mutateWorkout((w) => ({ ...w, exercises: ordered.map((e, i) => ({ ...e, order: i })) }));
-    const ids = ordered.map((e) => e.id);
+    const ids = reorderedIds(list, ex.id, delta);
+    if (!ids) return;
+    const byId = new Map(list.map((e) => [e.id, e]));
+    mutateWorkout((w) => ({
+      ...w,
+      exercises: ids.map((id, order) => ({ ...byId.get(id)!, order })),
+    }));
     // An exercise waiting for its "Deshacer" is still in the database: keep it where it was.
     const waiting = pendingRemoval.current?.kind === 'exercise' ? pendingRemoval.current : null;
     if (waiting) ids.splice(Math.min(waiting.index, ids.length), 0, waiting.exercise.id);
-    void enqueue(() => attempt(() => repos.workouts.reorderWorkoutExercises(workout.id, ids)));
+    void enqueue(async () => {
+      const ok = await attempt(async () => {
+        await repos.workouts.reorderWorkoutExercises(workout.id, ids);
+        return true;
+      });
+      // Refused or failed: the screen goes back to what is stored.
+      if (!ok) await reloadGroups();
+    });
   }
 
   /** Opens the picker in single-select mode; the new exercise takes the place of this one. */
@@ -1024,8 +1030,8 @@ export function ActiveWorkout({
   const elapsed = (now - Date.parse(workout.startedAt)) / 1000;
   const menuExercise = workout.exercises.find((e) => e.id === menuId);
   // Finished exercises stay on top: only the others move, among themselves.
-  const movable = workout.exercises.filter((e) => !isFinishedExercise(e));
-  const menuPosition = movable.findIndex((e) => e.id === menuId);
+  const movable = splitUnits(workout.exercises).pending;
+  const menuPosition = movable.findIndex((u) => u.some((e) => e.id === menuId));
   const totals = workoutTotals(workout);
 
   // Mode of every exercise: the open one, finished ones, the next pending one and the rest.
