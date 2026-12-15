@@ -169,6 +169,8 @@ export const type = {
   panelHero: { fontFamily: fonts.display, fontSize: 92, lineHeight: 87.4, ...upper },
   /** Same headline between 1024 and 1279 (design: 68), so it stays on two lines. */
   panelHeroCompact: { fontFamily: fonts.display, fontSize: 68, lineHeight: 64.6, ...upper },
+  /** Exercise name in the panel's workout detail (design/W3), 18. */
+  panelExercise: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 22, ...upper },
   /** Panel login form title, 40. */
   panelTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 38, ...upper },
   /** Panel brand paragraph, 19. */
