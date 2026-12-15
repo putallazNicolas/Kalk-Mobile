@@ -5,7 +5,7 @@ import { sidebarCompact } from '../../lib/panel/mode';
 import { useInvites } from '../../lib/coach/useInvites';
 import { notifyCountersChanged } from '../../lib/panel/countersBus';
 import { useNow } from '../../lib/useNow';
-import { colors, space } from '../../theme';
+import { colors } from '../../theme';
 import { PanelEmpty } from './PanelEmpty';
 import { Button } from '../Button';
 import { InviteList } from '../coach/InviteList';
