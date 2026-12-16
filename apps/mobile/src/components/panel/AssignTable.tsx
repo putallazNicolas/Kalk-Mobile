@@ -35,6 +35,9 @@ export interface AssignStudentColumn {
 
 const NAME_WIDTH = 220;
 const CELL_WIDTH = 60;
+const HEAD_HEIGHT = 92;
+const DAY_HEIGHT = 30;
+const ROW_HEIGHT = 44;
 
 /**
  * The adjustment table of the assign window (design/S13 «AssignDialog»): a row per exercise and, for
@@ -80,60 +83,71 @@ export function AssignTable({
 
   return (
     <View style={styles.root}>
-      <ScrollView horizontal showsHorizontalScrollIndicator>
-        <View>
-          <View style={styles.headRow}>
-            <View style={styles.nameCell} />
-            {students.map((s) => (
-              <StudentHead
-                key={s.userId}
-                student={s}
-                changes={changesOf(overrides, s.userId)}
-                disabled={disabled}
-                onPercent={(p) => onChange(applyPercent(overrides, s.userId, days, p))}
-              />
-            ))}
-          </View>
+      <View style={styles.layout}>
+        <View style={styles.nameColumn}>
+          <View style={[styles.headSpacer, styles.nameCell]} />
           {days.map((day) => (
             <View key={day.id}>
               <View style={styles.dayRow}>
-                <Text variant="panelEyebrow" color="textSecondary">
+                <Text variant="panelEyebrow" color="textSecondary" numberOfLines={1}>
                   {day.name}
                 </Text>
               </View>
               {day.exercises.map((e) => (
-                <View key={e.id} style={styles.row}>
-                  <View style={styles.nameCell}>
-                    <Text variant="authRowTitleSemi" numberOfLines={1}>
-                      {names.get(e.exerciseId) ?? 'Ejercicio'}
-                    </Text>
-                  </View>
-                  {students.map((s) => (
-                    <View key={s.userId} style={styles.group}>
-                      {COLUMNS.map((column) => (
-                        <CellInput
-                          key={column}
-                          label={`${s.displayName}, ${names.get(e.exerciseId) ?? 'Ejercicio'}, ${COLUMN_LABEL[column]}`}
-                          cell={{ studentId: s.userId, plannedId: e.id, column }}
-                          base={e}
-                          override={overrides[s.userId]?.[e.id]}
-                          disabled={disabled}
-                          register={(c, ref) => {
-                            if (ref) refs.current.set(cellId(c), ref);
-                            else refs.current.delete(cellId(c));
-                          }}
-                          onCommit={commit}
-                          onMove={go}
-                        />
-                      ))}
-                    </View>
-                  ))}
+                <View key={e.id} style={[styles.row, styles.nameCell]}>
+                  <Text variant="authRowTitleSemi" numberOfLines={1}>
+                    {names.get(e.exerciseId) ?? 'Ejercicio'}
+                  </Text>
                 </View>
               ))}
             </View>
           ))}
         </View>
-      </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator style={styles.scroll}>
+          <View>
+            <View style={styles.headRow}>
+              {students.map((s) => (
+                <StudentHead
+                  key={s.userId}
+                  student={s}
+                  changes={changesOf(overrides, s.userId)}
+                  disabled={disabled}
+                  onPercent={(p) => onChange(applyPercent(overrides, s.userId, days, p))}
+                />
+              ))}
+            </View>
+            {days.map((day) => (
+              <View key={day.id}>
+                <View style={styles.dayRow} />
+                {day.exercises.map((e) => (
+                  <View key={e.id} style={styles.row}>
+                    {students.map((s) => (
+                      <View key={s.userId} style={styles.group}>
+                        {COLUMNS.map((column) => (
+                          <CellInput
+                            key={column}
+                            label={`${s.displayName}, ${names.get(e.exerciseId) ?? 'Ejercicio'}, ${COLUMN_LABEL[column]}`}
+                            cell={{ studentId: s.userId, plannedId: e.id, column }}
+                            base={e}
+                            override={overrides[s.userId]?.[e.id]}
+                            disabled={disabled}
+                            register={(c, ref) => {
+                              if (ref) refs.current.set(cellId(c), ref);
+                              else refs.current.delete(cellId(c));
+                            }}
+                            onCommit={commit}
+                            onMove={go}
+                          />
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
       {error ? (
         <Text variant="authNote" color="danger" accessibilityLiveRegion="polite">
           {error}
@@ -262,13 +276,17 @@ function CellInput({
 
 const styles = StyleSheet.create({
   root: { gap: space.sm },
-  headRow: { flexDirection: 'row', alignItems: 'flex-end', paddingBottom: space.sm },
-  nameCell: { width: NAME_WIDTH, paddingRight: space.md, justifyContent: 'center' },
-  dayRow: { paddingTop: space.md, paddingBottom: space.xs },
+  layout: { flexDirection: 'row' },
+  scroll: { flex: 1 },
+  nameColumn: { width: NAME_WIDTH },
+  headSpacer: { height: HEAD_HEIGHT },
+  headRow: { flexDirection: 'row', height: HEAD_HEIGHT },
+  nameCell: { paddingRight: space.md },
+  dayRow: { height: DAY_HEIGHT, justifyContent: 'flex-end' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    height: ROW_HEIGHT,
     borderTopWidth: stroke.hairline,
     borderTopColor: colors.divider,
   },
