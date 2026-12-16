@@ -3,6 +3,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { AssignDialog } from '../../components/panel/AssignDialog';
 import { Icon } from '../../components/icons';
 import { LoadingState } from '../../components/LoadingState';
 import { PanelEmpty } from '../../components/panel/PanelEmpty';
@@ -29,6 +30,7 @@ function Programas() {
   const [version, setVersion] = useState(0);
   const [query, setQuery] = useState('');
   const [menuId, setMenuId] = useState<ID | null>(null);
+  const [assignId, setAssignId] = useState<ID | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const search = useRef<{ focus: () => void } | null>(null);
   useSlashFocus(() => search.current?.focus());
@@ -131,6 +133,7 @@ function Programas() {
           </Text>
         </Pressable>
       </View>
+      {assignId ? <AssignDialog routineId={assignId} onClose={() => setAssignId(null)} /> : null}
       {failure ? (
         <Text variant="caption" color="danger" accessibilityRole="alert">
           {failure}
@@ -206,6 +209,13 @@ function Programas() {
                       }}
                     />
                     <MenuItem label="Duplicar rutina" onPress={() => void duplicate(r.id)} />
+                    <MenuItem
+                      label="Asignar a alumnos"
+                      onPress={() => {
+                        setMenuId(null);
+                        setAssignId(r.id);
+                      }}
+                    />
                     <MenuItem label="Archivar" danger onPress={() => void archive(r.id)} />
                   </View>
                 ) : null}

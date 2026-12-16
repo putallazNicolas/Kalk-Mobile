@@ -11,11 +11,12 @@ Artboards W4 (`design/W4*.dc.html`, a 1440 y 1024) contra la vista web de la app
 - Al abrir un ejercicio nuevo se abría el panel lateral y apretaba las columnas: ahora solo se abre al tocar el nombre.
 
 - Ronda 1: celdas de 34 px de alto con anchos 36 / 58 / 52, filas con padding 8 y columnas con padding 10 (separación entre ejercicios 76 px, como la artboard); antes eran de 44 px y 90 px.
+- Ronda 1: botón naranja «Asignar a alumnos» junto a «Duplicar rutina» (y en el ⋯ de la lista), con `AssignDialog`.
 - Ronda 1: el contador «Programas» del menú lateral ahora cuenta las rutinas propias y se actualiza al crear, duplicar y archivar (`countersBus`).
 
 ## Diferencias justificadas (en `docs/DECISIONS.md`)
 
-- Sin «N alumnos» ni «Asignar a alumnos» (siguiente PR); badge de Programas del menú lateral viene de la base del panel.
+- Sin columna «N alumnos» (no hay un endpoint de alumnos por rutina).
 - Columna «+ Día» al final y título editable (mayúsculas al leer).
 - Título de la lista: usa el token `panelTitle` compartido con las otras pantallas del panel (el artboard lo dibuja un poco más grande); filas de 63 px contra 61.
 - Datos de la lista: «4 días · 13 ejercicios»; la artboard trae además copias nombradas y «Sin asignar».

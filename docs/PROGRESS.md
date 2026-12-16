@@ -1,5 +1,12 @@
 # Progreso
 
+## V3 · etapa 3, PR4 (`feat/panel-asignar`): Asignar con ajuste por alumno (2026-12-16)
+
+`AssignDialog` (programa → alumnos con buscador → tabla de ajuste → «Asignar a N alumnos»), abierta desde /alumnos y desde «Cambiar programa» de la ficha; el armador la abre pasándole `routineId` (export en `components/panel/AssignDialog.tsx`). Lógica pura en `lib/panel/assign.ts` (con tests). Verificación en `docs/verificacion/panel-asignar/` (el diseño es solo texto en S13: sin tablero). Decisiones en DECISIONS (2026-12-16).
+
+- Mirar en el navegador: Tab / Shift+Tab / Enter dentro de la tabla con muchos alumnos (scroll horizontal) y «-10%» en el nombre de un alumno. Pasos para el dueño: ninguno.
+- Consumo: 0 subagentes.
+
 ## V3 · etapa 3, PR3 (`feat/panel-estados`): estados del panel y pantalla del alumno (2026-12-15)
 
 W5: cartel «Sin conexión» arriba de todo el panel (con «Reintentar»), ventana «Tu sesión venció» sobre lo que se estaba haciendo (mandar código y seguir en el mismo lugar), estados vacíos (alumnos, programas, invitaciones y «Todavía no entrenó» para la ficha) y W-1a: el alumno que entra al panel ve «Tu Kalk está en el teléfono» con un QR (de `EXPO_PUBLIC_SITE_URL`, con `uqr` + `react-native-svg`), «Soy profe» y «Salir». La barra lateral usa el mail o «P» si el profe no tiene nombre; el profe demo ya tiene nombre. Verificación contra W5 en `docs/verificacion/panel-estados/` (1440 contra el diseño, 1024 solo la app: el diseño no tiene tablero a 1024). Decisiones en DECISIONS (`feat/panel-estados`).
@@ -1164,5 +1171,5 @@ Resumen y el formato de duración.
 
 - `app/programas/index.tsx` (lista: buscar con `/`, «Programa nuevo», ⋯ Abrir / Duplicar / Archivar) y `app/programas/[routineId].tsx` (W4: días en columnas, celdas con Tab/Enter, copiar/pegar entre días, duplicar día y rutina, deshacer con ⌘Z o el cartel, panel lateral). Lógica en `lib/panel/` (`builder.ts` ampliado, `keys.ts`, `useBuilder.ts`, `programList.ts`); piezas en `components/panel/Builder*.tsx` y `ExercisePickerDialog.tsx`. El teléfono no cambia: fuera del panel las dos rutas redirigen a `/rutinas`.
 - Verificación: `docs/verificacion/panel-armador/` (1440 y 1024). Mirar en el navegador real: Tab y Enter en las celdas (probado con Playwright a velocidad humana).
-- Falta (PR siguiente): asignar a alumnos desde el armador y la lista.
+- «Asignar a alumnos» abre `AssignDialog` desde el armador y desde el ⋯ de la lista; el contador de Programas se refresca con `countersBus`.
 - Consumo: 0 subagentes.

@@ -16,6 +16,7 @@ import type { CellKey, FocusHandle } from '../../components/panel/BuilderCell';
 import { BuilderShortcuts } from '../../components/panel/BuilderShortcuts';
 import { BuilderSidePanel, SIDE_PANEL_WIDTH } from '../../components/panel/BuilderSidePanel';
 import { BuilderToast } from '../../components/panel/BuilderToast';
+import { AssignDialog } from '../../components/panel/AssignDialog';
 import { ExercisePickerDialog } from '../../components/panel/ExercisePickerDialog';
 import { Icon } from '../../components/icons';
 import { LoadingState } from '../../components/LoadingState';
@@ -58,6 +59,7 @@ function Builder({ routineId, isNew }: { routineId: ID; isNew: boolean }) {
   const [areaHeight, setAreaHeight] = useState(0);
   const [pendingFocus, setPendingFocus] = useState<ID | null>(null);
   const [title, setTitle] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState(false);
   const [editingTitle, setEditingTitle] = useState(isNew);
 
   const cellRefs = useRef(new Map<string, FocusHandle>());
@@ -342,15 +344,28 @@ function Builder({ routineId, isNew }: { routineId: ID; isNew: boolean }) {
             </Pressable>
           )}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Duplicar rutina"
-          onPress={() => void duplicateRoutine()}
-          style={styles.headButton}
-        >
-          <Icon name="copy" size={18} color="textPrimary" />
-          <Text variant="authRowTitle">Duplicar rutina</Text>
-        </Pressable>
+        <View style={styles.headButtons}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Duplicar rutina"
+            onPress={() => void duplicateRoutine()}
+            style={styles.headButton}
+          >
+            <Icon name="copy" size={18} color="textPrimary" />
+            <Text variant="authRowTitle">Duplicar rutina</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Asignar a alumnos"
+            onPress={() => setAssigning(true)}
+            style={[styles.headButton, styles.headPrimary]}
+          >
+            <Icon name="students" size={18} color="onAccent" />
+            <Text variant="authRowTitle" color="onAccent">
+              Asignar a alumnos
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <View
@@ -428,6 +443,9 @@ function Builder({ routineId, isNew }: { routineId: ID; isNew: boolean }) {
         onPick={(e) => void pick(e)}
         onClose={() => setPickerDayId(null)}
       />
+      {assigning ? (
+        <AssignDialog routineId={routine.id} onClose={() => setAssigning(false)} />
+      ) : null}
     </View>
   );
 }
@@ -452,6 +470,8 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   titleRead: { height: 46, justifyContent: 'center' },
+  headButtons: { flexDirection: 'row', gap: space.sm + 2 },
+  headPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
   headButton: {
     height: 44,
     paddingHorizontal: 18,

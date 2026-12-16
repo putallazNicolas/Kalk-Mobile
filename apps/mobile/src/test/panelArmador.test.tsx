@@ -3,12 +3,17 @@ import { createInMemoryRepositories, type Repositories } from '@gym/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { DataProvider } from '../data/DataProvider';
+import { CoachProvider } from '../lib/coach/CoachProvider';
+import { idleSyncEngine, SyncProvider } from '../lib/sync/SyncProvider';
+import { createCoachCache } from '@gym/core';
+import { fakeClient } from './coachHarness';
 
 import { pathname, routeParams, router } from './routerMock';
 
 import ProgramaRoute from '../app/programas/[routineId]';
 import ProgramasIndex from '../app/programas/index';
 
+jest.mock('../lib/useNow', () => ({ useNow: () => Date.now() }));
 jest.mock(
   'expo-router',
   () => (jest.requireActual('./routerMock') as typeof import('./routerMock')).expoRouterMock,
@@ -216,6 +221,46 @@ describe('panel builder', () => {
     await mount(<ProgramaRoute />);
     await screen.findByLabelText('Agregar día');
     expect(screen.queryByLabelText('Atajos del teclado')).toBeNull();
+  });
+});
+
+describe('assign from the builder and the list', () => {
+  async function renderWithCoach(el: React.ReactElement) {
+    const client = fakeClient();
+    const cache = createCoachCache();
+    const snapshot = {
+      ...idleSyncEngine.getSnapshot(),
+      hasAccount: true,
+      status: 'todoSubido' as const,
+    };
+    const engine = { ...idleSyncEngine, getSnapshot: () => snapshot };
+    await render(
+      <DataProvider repositories={repos as Repositories}>
+        <SyncProvider engine={engine} preview={null}>
+          <CoachProvider engine={engine} client={client} cache={cache}>
+            {el}
+          </CoachProvider>
+        </SyncProvider>
+      </DataProvider>,
+    );
+  }
+
+  it('the builder button opens the dialog with this routine', async () => {
+    setScreen('web', 1440);
+    const id = await seedRoutine(1, 1);
+    routeParams.current = { routineId: id };
+    await renderWithCoach(<ProgramaRoute />);
+    await fireEvent.press(await screen.findByLabelText('Asignar a alumnos'));
+    expect(await screen.findByLabelText('Buscar alumno')).toBeTruthy();
+  });
+
+  it('the list menu opens the dialog', async () => {
+    setScreen('web', 1440);
+    await seedRoutine(1, 1);
+    await renderWithCoach(<ProgramasIndex />);
+    await fireEvent.press(await screen.findByLabelText('Más opciones de Fuerza'));
+    await fireEvent.press(await screen.findByLabelText('Asignar a alumnos'));
+    expect(await screen.findByLabelText('Buscar alumno')).toBeTruthy();
   });
 });
 
