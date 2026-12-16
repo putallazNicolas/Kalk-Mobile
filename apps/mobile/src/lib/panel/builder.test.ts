@@ -317,3 +317,72 @@ describe('big routine: 6 days x 10 exercises', () => {
     expect(back.days.map((d) => d.exercises.length)).toEqual([10, 10, 10, 10, 10, 10]);
   });
 });
+
+describe('builder actions for the UI', () => {
+  it('adds an exercise with the default plan, and a timed one with timed sets; undo removes it', async () => {
+    const { repos, dayIds, builder } = await seed(1, 0);
+    const all = await repos.exercises.list();
+    const reps = all.find((e) => e.trackingType === 'reps')!;
+    const timed = all.find((e) => e.trackingType === 'time')!;
+    const a = await builder.addExercise(dayIds[0]!, reps.id);
+    const b = await builder.addExercise(dayIds[0]!, timed.id);
+    expect(a.toast).toBe(`Agregado: ${reps.name} en Día 1`);
+    const d = await day(repos, dayIds[0]!);
+    expect(d.exercises[0]!.plannedSets).toHaveLength(3);
+    expect(d.exercises[1]!.plannedSets[0]!.durationSeconds).toBeDefined();
+    expect(b.createdIds).toEqual([d.exercises[1]!.id]);
+    await builder.undo();
+    expect((await day(repos, dayIds[0]!)).exercises).toHaveLength(1);
+  });
+
+  it('adds, renames and moves days and renames the routine, each undoable', async () => {
+    const { repos, routineId, dayIds, builder } = await seed(2, 1);
+    const names = async () => (await repos.routines.getById(routineId))!.days.map((d) => d.name);
+    const added = await builder.addDay(routineId);
+    expect(await names()).toEqual(['Día 1', 'Día 2', 'Día 3']);
+    await builder.renameDay(added.dayId, 'Torso B');
+    await builder.moveDay(added.dayId, -1);
+    expect(await names()).toEqual(['Día 1', 'Torso B', 'Día 2']);
+    expect((await builder.moveDay(dayIds[0]!, -1)).toast).toMatch(/borde/);
+    await builder.renameRoutine(routineId, 'Otra');
+    expect((await repos.routines.getById(routineId))!.name).toBe('Otra');
+    await builder.undo();
+    expect((await repos.routines.getById(routineId))!.name).toBe('Fuerza 4 días');
+    await builder.undo(); // the edge move recorded nothing
+    expect(await names()).toEqual(['Día 1', 'Día 2', 'Torso B']);
+    await builder.undo();
+    expect(await names()).toEqual(['Día 1', 'Día 2', 'Día 3']);
+    await builder.undo();
+    expect(await names()).toEqual(['Día 1', 'Día 2']);
+  });
+
+  it('sets and clears the rest, groups with the next exercise and ungroups, with undo', async () => {
+    const { repos, dayIds, builder } = await seed(1, 3);
+    const d = await day(repos, dayIds[0]!);
+    const [a, b, c] = d.exercises;
+    await builder.setRest(a!.id, d.id, 120);
+    expect((await day(repos, d.id)).exercises[0]!.restSeconds).toBe(120);
+    await builder.setRest(a!.id, d.id, null);
+    expect((await day(repos, d.id)).exercises[0]!.restSeconds).toBeUndefined();
+    await builder.undo();
+    expect((await day(repos, d.id)).exercises[0]!.restSeconds).toBe(120);
+    await builder.undo();
+    expect((await day(repos, d.id)).exercises[0]!.restSeconds).toBe(90);
+
+    await builder.groupWithNext(a!.id, d.id);
+    let g = await day(repos, d.id);
+    expect(g.groups).toHaveLength(1);
+    expect(g.exercises[0]!.groupId).toBe(g.exercises[1]!.groupId);
+    await builder.groupWithNext(b!.id, d.id);
+    g = await day(repos, d.id);
+    expect(g.exercises.filter((e) => e.groupId)).toHaveLength(3);
+    await expect(builder.groupWithNext(c!.id, d.id)).rejects.toThrow();
+    await builder.undo();
+    expect((await day(repos, d.id)).exercises.filter((e) => e.groupId)).toHaveLength(2);
+    await builder.ungroup(a!.id, d.id);
+    expect((await day(repos, d.id)).groups).toHaveLength(0);
+    await builder.undo();
+    expect((await day(repos, d.id)).groups).toHaveLength(1);
+    await expect(builder.ungroup(c!.id, d.id)).rejects.toThrow('not in a group');
+  });
+});

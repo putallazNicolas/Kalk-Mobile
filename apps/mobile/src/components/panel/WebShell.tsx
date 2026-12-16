@@ -104,17 +104,19 @@ function Sidebar({ active }: { active: SectionKey }) {
   const invites = useInvites();
   const reloadStudents = students.reload;
   const reloadInvites = invites.reload;
+  const routines = useAsync(() => repos.routines.list(), [repos]);
+  const reloadRoutines = routines.reload;
   useOnCountersChanged(
     useCallback(() => {
       reloadStudents();
       reloadInvites();
-    }, [reloadStudents, reloadInvites]),
+      reloadRoutines();
+    }, [reloadStudents, reloadInvites, reloadRoutines]),
   );
-  const routines = useAsync(() => repos.routines.list(), [repos]);
 
   const counts: Record<SectionKey, number | null> = {
     alumnos: students.view?.data.students.length ?? null,
-    programas: routines.data?.length ?? null,
+    programas: routines.data?.filter((r) => !r.readOnly).length ?? null,
     invitaciones: invites.invites?.filter((i) => i.status === 'pending').length ?? null,
   };
   const name = profile.view?.data.displayName ?? '';

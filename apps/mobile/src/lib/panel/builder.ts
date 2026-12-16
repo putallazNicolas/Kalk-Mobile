@@ -234,6 +234,136 @@ export function createRoutineBuilder(repos: Repos) {
       return { toast: `Borrado: ${source.name}` };
     },
 
+    /** «+ Ejercicio»: appends the exercise with the default plan (3 × 10, or timed sets). */
+    async addExercise(dayId: ID, exerciseId: ID): Promise<ActionResult & { plannedId: ID }> {
+      const day = await editableDay(dayId);
+      const [created] = await routines.addPlannedExercises(dayId, [{ exerciseId }]);
+      if (!created) throw new ValidationError('The exercise was not added');
+      const name = (await namesOf([exerciseId]))(exerciseId);
+      push({ toast: `Deshecho: agregar ${name}`, run: () => removeQuietly([created.id]) });
+      return {
+        toast: `Agregado: ${name} en ${day.name}`,
+        plannedId: created.id,
+        createdIds: [created.id],
+      };
+    },
+
+    /** «+ Día»: appends a day (named «Día N» unless given). */
+    async addDay(routineId: ID, name?: string): Promise<ActionResult & { dayId: ID }> {
+      const routine = await routines.getById(routineId);
+      if (!routine) throw new NotFoundError('Routine', routineId);
+      if (routine.readOnly) throw new ValidationError('An assigned routine is read-only');
+      const label = name?.trim() || `Día ${routine.days.length + 1}`;
+      const day = await routines.addDay(routineId, { name: label });
+      push({ toast: `Deshecho: agregar ${label}`, run: () => routines.deleteDay(day.id) });
+      return { toast: `Agregado: ${label}`, dayId: day.id };
+    },
+
+    async renameDay(dayId: ID, name: string): Promise<ActionResult> {
+      const day = await editableDay(dayId);
+      const renamed = await routines.updateDay(dayId, { name });
+      push({
+        toast: `Deshecho: renombrar ${renamed.name}`,
+        run: async () => {
+          await routines.updateDay(dayId, { name: day.name });
+        },
+      });
+      return { toast: `Renombrado: ${renamed.name}` };
+    },
+
+    /** «Mover a la izquierda» (-1) or derecha (+1). A day at the edge stays where it is. */
+    async moveDay(dayId: ID, delta: -1 | 1): Promise<ActionResult> {
+      const source = await editableDay(dayId);
+      const routine = await routines.getById(source.routineId);
+      if (!routine) throw new NotFoundError('Routine', source.routineId);
+      const order = routine.days.map((d) => d.id);
+      const at = order.indexOf(dayId);
+      const to = at + delta;
+      if (at < 0 || to < 0 || to >= order.length)
+        return { toast: `${source.name} ya está en el borde` };
+      const next = [...order];
+      next.splice(at, 1);
+      next.splice(to, 0, dayId);
+      await routines.reorderDays(routine.id, next);
+      push({
+        toast: `Deshecho: mover ${source.name}`,
+        run: () => routines.reorderDays(routine.id, order),
+      });
+      return { toast: `Movido: ${source.name}` };
+    },
+
+    async renameRoutine(routineId: ID, name: string): Promise<ActionResult> {
+      const before = await routines.getById(routineId);
+      if (!before) throw new NotFoundError('Routine', routineId);
+      if (before.readOnly) throw new ValidationError('An assigned routine is read-only');
+      const renamed = await routines.update(routineId, { name });
+      push({
+        toast: `Deshecho: renombrar ${renamed.name}`,
+        run: async () => {
+          await routines.update(routineId, { name: before.name });
+        },
+      });
+      return { toast: `Renombrada: ${renamed.name}` };
+    },
+
+    /** Rest after each set from the side panel; undefined clears it (the app's default). */
+    async setRest(plannedId: ID, dayId: ID, seconds: number | null): Promise<ActionResult> {
+      const day = await editableDay(dayId);
+      const planned = day.exercises.find((e) => e.id === plannedId);
+      if (!planned) throw new NotFoundError('PlannedExercise', plannedId);
+      await routines.updatePlannedExercise(plannedId, { restSeconds: seconds });
+      push({
+        toast: 'Deshecho: cambio de descanso',
+        run: async () => {
+          await routines.updatePlannedExercise(plannedId, {
+            restSeconds: planned.restSeconds ?? null,
+          });
+        },
+      });
+      return { toast: 'Guardado' };
+    },
+
+    /** «Agrupar con el siguiente»: a superset of this exercise and the next one (or joins its group). */
+    async groupWithNext(plannedId: ID, dayId: ID): Promise<ActionResult> {
+      const day = await editableDay(dayId);
+      const at = day.exercises.findIndex((e) => e.id === plannedId);
+      const here = day.exercises[at];
+      if (!here) throw new NotFoundError('PlannedExercise', plannedId);
+      const next = day.exercises
+        .slice(at + 1)
+        .find((e) => e.groupId !== here.groupId || !e.groupId);
+      if (!next) throw new ValidationError('There is no exercise after this one');
+      if (next.groupId) throw new ValidationError('The next exercise is already in a group');
+      if (here.groupId) {
+        await routines.addToPlannedGroup(here.groupId, [next.id]);
+        push({
+          toast: 'Deshecho: agrupar',
+          run: () => routines.removeFromPlannedGroup(next.id),
+        });
+      } else {
+        const group = await routines.createPlannedGroup(dayId, [here.id, next.id]);
+        push({ toast: 'Deshecho: agrupar', run: () => routines.deletePlannedGroup(group.id) });
+      }
+      return { toast: 'Agrupados' };
+    },
+
+    /** «Desagrupar»: every member of the exercise's group goes back to single. */
+    async ungroup(plannedId: ID, dayId: ID): Promise<ActionResult> {
+      const day = await editableDay(dayId);
+      const planned = day.exercises.find((e) => e.id === plannedId);
+      if (!planned?.groupId) throw new ValidationError('The exercise is not in a group');
+      const groupId = planned.groupId;
+      const members = day.exercises.filter((e) => e.groupId === groupId).map((e) => e.id);
+      await routines.deletePlannedGroup(groupId);
+      push({
+        toast: 'Deshecho: desagrupar',
+        run: async () => {
+          await routines.restorePlannedGroup(groupId, members);
+        },
+      });
+      return { toast: 'Desagrupados' };
+    },
+
     canUndo: () => undoStack.length > 0,
     /** The toast of the next undo, or null. */
     undoLabel: () => undoStack[undoStack.length - 1]?.toast ?? null,
