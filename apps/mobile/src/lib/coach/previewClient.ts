@@ -409,6 +409,23 @@ export function createPreviewCoachClient(kind: string): CoachClient {
           completedSets: 3,
         })),
       }),
+    // The preview accepts every assignment (the dialog's «Asignado» state) and keeps nothing.
+    assign: (input) =>
+      down
+        ? fail()
+        : ok({
+            assignments: input.studentIds.map((studentId, i) => ({
+              id: `as-new-${i}`,
+              studentId,
+              routineId: `as-new-${i}`,
+              ...(input.sourceRoutineId ? { sourceRoutineId: input.sourceRoutineId } : {}),
+              startWeek: input.startWeek ?? 0,
+              name: input.program.name,
+              version: 1,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            })),
+          }),
     listAssignments: () =>
       ok({
         assignments: [

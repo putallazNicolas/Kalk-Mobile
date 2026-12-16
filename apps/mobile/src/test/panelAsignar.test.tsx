@@ -97,6 +97,15 @@ async function renderDialog(o: Options = {}) {
 const pick = async (name: string) => fireEvent.press(await screen.findByLabelText(name));
 
 describe('AssignDialog', () => {
+  it('the Space bar toggles a student (a browser only presses a checkbox with Enter)', async () => {
+    await renderDialog();
+    const row = await screen.findByLabelText('Alumno 1');
+    await fireEvent(row, 'keyDown', { nativeEvent: { key: ' ' }, preventDefault: jest.fn() });
+    expect(screen.getByText('ALUMNOS · 1 ELEGIDO')).toBeTruthy();
+    await fireEvent(row, 'keyDown', { nativeEvent: { key: ' ' }, preventDefault: jest.fn() });
+    expect(screen.getByText('ALUMNOS · 0 ELEGIDOS')).toBeTruthy();
+  });
+
   it('assigns one routine to 3 students with one adjustment', async () => {
     const { client, assign, routineId } = await renderDialog();
     await pick('Alumno 1');

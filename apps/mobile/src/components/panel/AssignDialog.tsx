@@ -364,6 +364,13 @@ function StudentRow({
       accessibilityLabel={student.displayName}
       accessibilityState={{ checked: on }}
       onPress={onPress}
+      // The browser only presses a checkbox with Enter; the Space bar toggles it too.
+      onKeyDown={(e) => {
+        if (e.nativeEvent.key === ' ') {
+          e.preventDefault();
+          onPress();
+        }
+      }}
       style={[styles.row, on && styles.rowOn]}
     >
       <Avatar name={student.displayName} size={36} />
