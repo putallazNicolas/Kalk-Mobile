@@ -47,7 +47,7 @@ const LABELS: Record<CellField, string> = {
   duration: 'Tiempo',
   kg: 'Peso en kilos',
 };
-const WIDTHS: Record<CellField, number> = { sets: 48, reps: 64, duration: 64, kg: 64 };
+const WIDTHS: Record<CellField, number> = { sets: 36, reps: 58, duration: 58, kg: 52 };
 
 /** One day of the routine as a column (design/W4): name, ⋯ menu, a row of cells per exercise. */
 export function BuilderDay({
@@ -293,8 +293,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: 'transparent',
-    padding: 14,
-    gap: space.sm,
+    padding: 10,
+    gap: 4,
   },
   copied: { borderColor: colors.textPrimary },
   raised: { zIndex: 20 },
@@ -307,11 +307,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.fillFaint,
   },
   more: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  rows: { gap: space.lg, paddingTop: space.xs },
-  row: { gap: 6, paddingLeft: 2 },
-  grouped: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 8 },
-  cells: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cellGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rows: { gap: 0 },
+  row: { gap: 6, padding: 8, borderRadius: radii.md },
+  grouped: { borderLeftWidth: 3, borderLeftColor: colors.accent },
+  cells: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  cellGroup: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   times: { width: 8, textAlign: 'center' },
   add: {
     height: 42,

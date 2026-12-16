@@ -22,6 +22,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { Text } from '../../components/Text';
 import { cellKey, moveCell, type Cell } from '../../lib/panel/cells';
 import { keyAction, type KeyAction } from '../../lib/panel/keys';
+import { notifyCountersChanged } from '../../lib/panel/countersBus';
 import { PANEL_WIDE_WIDTH, usePanelMode } from '../../lib/panel/mode';
 import { useBuilder } from '../../lib/panel/useBuilder';
 import { useDocKeys } from '../../lib/panel/useDocKeys';
@@ -197,7 +198,10 @@ function Builder({ routineId, isNew }: { routineId: ID; isNew: boolean }) {
   async function duplicateRoutine() {
     if (!routine) return;
     const res = await b.run(() => builder.duplicateRoutine(routine.id));
-    if (res) router.push(`/programas/${res.routineId}`);
+    if (res) {
+      notifyCountersChanged();
+      router.push(`/programas/${res.routineId}`);
+    }
   }
 
   async function saveTitle(text: string) {

@@ -12,6 +12,7 @@ import { useAsync } from '../../data/useAsync';
 import { normalizeSearch } from '../../lib/coach/students';
 import { programMeta, routineEdited } from '../../lib/panel/programList';
 import { createRoutineBuilder } from '../../lib/panel/builder';
+import { notifyCountersChanged } from '../../lib/panel/countersBus';
 import { usePanelMode } from '../../lib/panel/mode';
 import { useSlashFocus } from '../../lib/panel/useSlashFocus';
 import { colors, radii, space } from '../../theme';
@@ -52,6 +53,7 @@ function Programas() {
   async function create() {
     try {
       const made = await repos.routines.create({ name: 'Programa nuevo' });
+      notifyCountersChanged();
       router.push({
         pathname: '/programas/[routineId]',
         params: { routineId: made.id, nueva: '1' },
@@ -64,6 +66,7 @@ function Programas() {
     setMenuId(null);
     try {
       await createRoutineBuilder(repos).duplicateRoutine(id);
+      notifyCountersChanged();
       setVersion((v) => v + 1);
     } catch {
       setFailure('No pudimos duplicar la rutina. Probá de nuevo.');
@@ -73,6 +76,7 @@ function Programas() {
     setMenuId(null);
     try {
       await repos.routines.update(id, { archived: true });
+      notifyCountersChanged();
       setVersion((v) => v + 1);
     } catch {
       setFailure('No pudimos archivar la rutina. Probá de nuevo.');

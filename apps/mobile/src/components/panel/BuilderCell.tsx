@@ -163,7 +163,7 @@ export function BuilderCell({
 const styles = StyleSheet.create({
   cell: {
     ...inputType.repsSetTextInput,
-    height: 44,
+    height: 34,
     paddingHorizontal: 2,
     textAlign: 'center',
     color: colors.textPrimary,
