@@ -1173,3 +1173,8 @@ Resumen y el formato de duración.
 - Verificación: `docs/verificacion/panel-armador/` (1440 y 1024). Mirar en el navegador real: Tab y Enter en las celdas (probado con Playwright a velocidad humana).
 - «Asignar a alumnos» abre `AssignDialog` desde el armador y desde el ⋯ de la lista; el contador de Programas se refresca con `countersBus`.
 - Consumo: 0 subagentes.
+
+## Panel · verificación final (`docs/panel-verificacion`, 2026-12-16)
+
+- `tools/design-compare/w6.cjs` (W6 solo teclado) y `panel-sweep.cjs` (barrido a 1440 y 1024); resultados y lista «Mirar en el navegador del dueño» en `docs/verificacion/panel-final/README.md`.
+- Consumo: 0 subagentes.
