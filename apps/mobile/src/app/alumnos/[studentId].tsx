@@ -8,6 +8,7 @@ import { StudentProgress, StudentRecords } from '../../components/coach/StudentP
 import { StudentRoutines } from '../../components/coach/StudentRoutines';
 import { ErrorState } from '../../components/ErrorState';
 import { LoadingState } from '../../components/LoadingState';
+import { AssignDialog } from '../../components/panel/AssignDialog';
 import { ProfileHeader } from '../../components/panel/ProfileHeader';
 import { ProfileSide } from '../../components/panel/ProfileSide';
 import { ProfileStrip } from '../../components/panel/ProfileStrip';
@@ -55,6 +56,7 @@ function StudentProfile({ studentId }: { studentId: string }) {
   const now = useNow(60_000);
   const [tab, setTab] = useState<Tab>('entrenos');
   const [picked, setPicked] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState(false);
   const [removeFailure, setRemoveFailure] = useState<string | null>(null);
 
   const weekStart = weekStartIso(new Date(now));
@@ -213,9 +215,12 @@ function StudentProfile({ studentId }: { studentId: string }) {
         name={student.displayName}
         sub={sub}
         onBack={back}
-        onChangeProgram={() => router.navigate('/programas')}
+        onChangeProgram={() => setAssigning(true)}
         onRemove={() => void removeStudent()}
       />
+      {assigning ? (
+        <AssignDialog students={[studentId]} onClose={() => setAssigning(false)} />
+      ) : null}
       {stale && students.view ? (
         <SignalNotice nowMs={now} fetchedAt={students.view.fetchedAt} onRetry={students.reload} />
       ) : null}

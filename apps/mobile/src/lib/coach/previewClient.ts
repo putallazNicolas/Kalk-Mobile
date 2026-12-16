@@ -75,9 +75,9 @@ const ago = (days: number, hour = 18) => {
 
 function students(kind: string): CoachStudent[] {
   const mk = (name: string, since: number, done: number, last: number | null): CoachStudent => ({
-    userId: name.toLowerCase().replace(/[^a-z]/g, ''),
+    userId: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
     displayName: name,
-    email: `${name.toLowerCase().replace(/[^a-z]/g, '')}@mail.com`,
+    email: `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}@mail.com`,
     linkId: `l-${name}`,
     linkedAt: ago(since),
     workoutsSince: done,
