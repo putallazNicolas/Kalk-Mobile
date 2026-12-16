@@ -16,10 +16,19 @@ interface InviteListProps {
   onCancel: (invite: CoachInvite) => void;
   /** Id of the invite being renewed (its button is busy). */
   busyId?: string | null;
+  /** On the computer there is no swiping: a pending invite gets a «Cancelar» button instead. */
+  cancelButton?: boolean;
 }
 
 /** InviteList (design/S12 P2): one card, a row per invite; a pending one is cancelled by swiping. */
-export function InviteList({ invites, nowMs, onRenew, onCancel, busyId }: InviteListProps) {
+export function InviteList({
+  invites,
+  nowMs,
+  onRenew,
+  onCancel,
+  busyId,
+  cancelButton = false,
+}: InviteListProps) {
   return (
     <View style={styles.card}>
       {invites.map((invite, index) => (
@@ -29,6 +38,7 @@ export function InviteList({ invites, nowMs, onRenew, onCancel, busyId }: Invite
           nowMs={nowMs}
           first={index === 0}
           busy={busyId === invite.id}
+          cancelButton={cancelButton}
           onRenew={() => onRenew(invite)}
           onCancel={() => onCancel(invite)}
         />
@@ -42,6 +52,7 @@ function InviteRow({
   nowMs,
   first,
   busy,
+  cancelButton,
   onRenew,
   onCancel,
 }: {
@@ -49,6 +60,7 @@ function InviteRow({
   nowMs: number;
   first: boolean;
   busy: boolean;
+  cancelButton: boolean;
   onRenew: () => void;
   onCancel: () => void;
 }) {
@@ -89,9 +101,19 @@ function InviteRow({
           <Text variant="buttonS">Renovar</Text>
         </PressableScale>
       ) : null}
+      {view === 'pending' && cancelButton ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`Cancelar la invitación de ${name}`}
+          onPress={onCancel}
+          style={styles.renew}
+        >
+          <Text variant="buttonS">Cancelar</Text>
+        </PressableScale>
+      ) : null}
     </View>
   );
-  if (view !== 'pending') return row;
+  if (view !== 'pending' || cancelButton) return row;
   return (
     <SwipeToDelete actionLabel="Cancelar" radius={0} onDelete={onCancel}>
       <View style={styles.opaque}>{row}</View>

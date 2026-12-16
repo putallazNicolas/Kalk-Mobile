@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useRepositories } from '../../data/DataProvider';
@@ -8,14 +8,22 @@ import { useCoach } from '../../lib/coach/CoachProvider';
 import { useCoachLoad } from '../../lib/coach/useCoachLoad';
 import { weekStartIso } from '../../lib/coach/students';
 import { useInvites } from '../../lib/coach/useInvites';
+import { useOnCountersChanged } from '../../lib/panel/countersBus';
 import { sidebarCompact } from '../../lib/panel/mode';
-import { useSyncSnapshot } from '../../lib/sync/SyncProvider';
+import { useOnline } from '../../lib/panel/online';
+import { avatarInitials, displayLabel } from '../../lib/panel/profileName';
+import { useSessionEmail } from '../../lib/panel/sessionEmail';
+import { useSessionExpired } from '../../lib/panel/sessionExpired';
+import { useSyncEngine, useSyncSnapshot } from '../../lib/sync/SyncProvider';
 import { colors, radii, space } from '../../theme';
 import { KalkWordmark } from '../brand/KalkWordmark';
 import { Icon, type IconName } from '../icons';
 import { Text } from '../Text';
 
+import { OfflineBanner } from './OfflineBanner';
 import { PanelLogin } from './PanelLogin';
+import { PanelStudentNotice } from './PanelPhoneNotice';
+import { SessionExpiredDialog } from './SessionExpiredDialog';
 
 /** The sections of the panel (design/S13 §3) and where each one lives. */
 export const PANEL_SECTIONS = [
@@ -34,20 +42,17 @@ export function sectionOf(pathname: string): SectionKey | null {
   );
 }
 
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
-
 /**
  * WebShell (design/S13 §3): fixed sidebar (248, icons only at 72 between 1024 and 1279) plus the
  * content. Without a session it is the login (W1). The routes are placeholders for the next PRs.
  */
 export function WebShell({ children }: { children: ReactNode }) {
-  const { hasAccount } = useSyncSnapshot();
+  const snapshot = useSyncSnapshot();
+  const { hasAccount } = snapshot;
+  const { coachMode } = useCoach();
+  const engine = useSyncEngine();
+  const online = useOnline();
+  const expired = useSessionExpired();
   const pathname = usePathname();
   const router = useRouter();
   const section = sectionOf(pathname);
@@ -56,19 +61,32 @@ export function WebShell({ children }: { children: ReactNode }) {
     if (section === null) router.replace('/alumnos');
   }, [section, router]);
   // The navigator (children) stays mounted behind the login, so the route is kept while signing in.
+  if (!hasAccount) {
+    return (
+      <View style={styles.shell}>
+        <PanelLogin />
+        <View style={styles.hidden}>{children}</View>
+      </View>
+    );
+  }
+  // A student (the coach side is off for this account): their Kalk is the phone one (W-1a). While the
+  // first download runs the setting may not have arrived yet, so nothing is decided until it ends.
+  if (!coachMode) {
+    return (
+      <View style={styles.shell}>
+        {snapshot.bootstrap ? null : <PanelStudentNotice />}
+        <View style={styles.hidden}>{children}</View>
+      </View>
+    );
+  }
   return (
     <View style={styles.shell}>
-      {hasAccount ? (
-        <>
-          <Sidebar active={section ?? 'alumnos'} />
-          <View style={styles.content}>{children}</View>
-        </>
-      ) : (
-        <>
-          <PanelLogin />
-          <View style={styles.hidden}>{children}</View>
-        </>
-      )}
+      {online ? null : <OfflineBanner onRetry={() => void engine.syncNow()} />}
+      <View style={styles.body}>
+        <Sidebar active={section ?? 'alumnos'} />
+        <View style={styles.content}>{children}</View>
+      </View>
+      {expired ? <SessionExpiredDialog /> : null}
     </View>
   );
 }
@@ -84,6 +102,14 @@ function Sidebar({ active }: { active: SectionKey }) {
   const students = useCoachLoad(`students:${weekStart}`, () => client.students(weekStart));
   const profile = useCoachLoad('profile', () => client.getProfile());
   const invites = useInvites();
+  const reloadStudents = students.reload;
+  const reloadInvites = invites.reload;
+  useOnCountersChanged(
+    useCallback(() => {
+      reloadStudents();
+      reloadInvites();
+    }, [reloadStudents, reloadInvites]),
+  );
   const routines = useAsync(() => repos.routines.list(), [repos]);
 
   const counts: Record<SectionKey, number | null> = {
@@ -92,6 +118,7 @@ function Sidebar({ active }: { active: SectionKey }) {
     invitaciones: invites.invites?.filter((i) => i.status === 'pending').length ?? null,
   };
   const name = profile.view?.data.displayName ?? '';
+  const email = useSessionEmail();
   const offline = snapshot.status === 'sinSeñal';
 
   return (
@@ -140,12 +167,12 @@ function Sidebar({ active }: { active: SectionKey }) {
       <View style={styles.flex} />
       <View style={[styles.who, compact && styles.whoCompact]}>
         <View style={styles.avatar}>
-          <Text variant="authRowTitle">{initialsOf(name) || '·'}</Text>
+          <Text variant="authRowTitle">{avatarInitials(name, email)}</Text>
         </View>
         {compact ? null : (
           <View style={styles.flex}>
             <Text variant="panelUser" numberOfLines={1}>
-              {name || 'Profe'}
+              {displayLabel(name, email)}
             </Text>
             <View style={styles.status}>
               <View style={[styles.dot, offline && styles.dotOffline]} />
@@ -161,7 +188,8 @@ function Sidebar({ active }: { active: SectionKey }) {
 }
 
 const styles = StyleSheet.create({
-  shell: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
+  shell: { flex: 1, backgroundColor: colors.background },
+  body: { flex: 1, flexDirection: 'row' },
   content: { flex: 1, minWidth: 0 },
   hidden: { display: 'none' },
   flex: { flex: 1, minWidth: 0 },

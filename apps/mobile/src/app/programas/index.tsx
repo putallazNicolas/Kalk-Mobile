@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { Icon } from '../../components/icons';
 import { LoadingState } from '../../components/LoadingState';
+import { PanelEmpty } from '../../components/panel/PanelEmpty';
 import { Text } from '../../components/Text';
 import { useRepositories } from '../../data/DataProvider';
 import { useAsync } from '../../data/useAsync';
@@ -135,11 +136,18 @@ function Programas() {
         <LoadingState />
       ) : rows.length === 0 ? (
         <View style={styles.empty}>
-          <Text variant="bodyM" color="textBody">
-            {needle
-              ? 'Ningún programa se llama así.'
-              : 'Todavía no armaste ningún programa. Tocá «Programa nuevo» para empezar.'}
-          </Text>
+          {needle ? (
+            <Text variant="bodyM" color="textBody">
+              Ningún programa se llama así.
+            </Text>
+          ) : (
+            <PanelEmpty
+              icon="routines"
+              title="Todavía no tenés programas"
+              text="Armá el primero y asignáselo a un alumno. Los programas que armes acá aparecen también en tu app."
+              actions={[{ title: 'Programa nuevo', icon: 'add', onPress: () => void create() }]}
+            />
+          )}
         </View>
       ) : (
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>

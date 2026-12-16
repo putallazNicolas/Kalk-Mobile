@@ -1,5 +1,14 @@
 # Progreso
 
+## V3 · etapa 3, PR3 (`feat/panel-estados`): estados del panel y pantalla del alumno (2026-12-15)
+
+W5: cartel «Sin conexión» arriba de todo el panel (con «Reintentar»), ventana «Tu sesión venció» sobre lo que se estaba haciendo (mandar código y seguir en el mismo lugar), estados vacíos (alumnos, programas, invitaciones y «Todavía no entrenó» para la ficha) y W-1a: el alumno que entra al panel ve «Tu Kalk está en el teléfono» con un QR (de `EXPO_PUBLIC_SITE_URL`, con `uqr` + `react-native-svg`), «Soy profe» y «Salir». La barra lateral usa el mail o «P» si el profe no tiene nombre; el profe demo ya tiene nombre. Verificación contra W5 en `docs/verificacion/panel-estados/` (1440 contra el diseño, 1024 solo la app: el diseño no tiene tablero a 1024). Decisiones en DECISIONS (`feat/panel-estados`).
+
+- **Cambio de sesión web:** la sesión del panel ahora vive en `sessionStorage` (por pestaña, como el `deviceId`), no en `localStorage`: iniciar sesión en otra pestaña no pisa esta, y al cerrar la pestaña hay que volver a entrar con el código.
+- Mirar en el navegador: cortar el wifi con el panel abierto (aparece el cartel y se va al volver), y con la sesión revocada («Cerrar sesión en todos los dispositivos» desde el teléfono) tocar algo del panel: sale «Tu sesión venció».
+- Los botones que escriben (invitar, comentar, armador) tienen que usar `useOnline()` (`lib/panel/online.ts`) para deshabilitarse sin conexión: hoy esas pantallas son placeholders; lo hacen los PR de W2/W3/W4. Pasos para el dueño: ninguno.
+- Consumo: 0 subagentes.
+
 ## V3 · etapa 3, PR1 (`feat/panel-base`): base del panel web (2026-12-15)
 
 Hecho: Worker `apps/panel` (assets del export web, CSP estricta, `no-store`, SPA), workflow manual `deploy-panel.yml`, CORS del API
@@ -17,6 +26,22 @@ Verificación contra W1 en `docs/verificacion/panel-base/`. Decisiones en DECISI
 Mirar en el navegador: pegar el código con Ctrl V / ⌘ V y la sidebar entre 1024 y 1279.
 
 Consumo: 0 subagentes.
+
+## V3 · etapa 3, PR2 (`feat/panel-alumnos`): lista de alumnos del panel (2026-12-15)
+
+Hecho: `/alumnos` del panel (W2): `WeekStats` (Entrenaron, Sin entrenar 7+ días, Entrenos sin mirar con `unseenWorkouts`), `StudentTable`
+(filas de 60, orden P4, toda la fila abre `/alumnos/:id`), chips de filtro, filtro «Programa», buscador con `/`, ↑ ↓ Enter y Esc;
+de 1024 a 1279 sin los tres números ni «Estado». `InviteDialog` (520, mismas reglas que P2) con «Copiar mensaje para WhatsApp» y
+«Copiar link»; `/invitaciones` es la lista de P2 como página (con botón «Cancelar», sin deslizar). Los contadores de la barra se
+actualizan al invitar, renovar o cancelar. Verificación contra W2 en `docs/verificacion/panel-alumnos/`.
+
+Mirar en el navegador: atajos de teclado (`/`, ↑ ↓, Enter, Esc) y el menú «Programa». Sin pasos nuevos para el dueño.
+
+Consumo: 0 subagentes.
+
+## Panel · ficha del alumno (`feat/panel-ficha`, 2026-12-15)
+
+- `apps/mobile/src/app/alumnos/[studentId].tsx` + `components/panel/Profile*.tsx` + `lib/panel/profile.ts`: W3 en tres columnas (≥ 1280) o dos con pestañas (1024–1279), solo lectura salvo comentarios. Verificación en `docs/verificacion/panel-ficha/`. Mirar en el navegador real: ↑ ↓ entre entrenos, Ctrl/⌘ + Enter, menú ⋯. Consumo: 0 subagentes.
 
 ## Panel · armador web, lógica (`feat/panel-armador-logica`, 2026-12-15)
 

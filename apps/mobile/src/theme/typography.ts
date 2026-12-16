@@ -169,6 +169,15 @@ export const type = {
   panelHero: { fontFamily: fonts.display, fontSize: 92, lineHeight: 87.4, ...upper },
   /** Same headline between 1024 and 1279 (design: 68), so it stays on two lines. */
   panelHeroCompact: { fontFamily: fonts.display, fontSize: 68, lineHeight: 64.6, ...upper },
+  /** Title of an empty state of the panel (design/W5), 36; 30 inside a card. */
+  panelEmptyTitle: { fontFamily: fonts.display, fontSize: 36, lineHeight: 34, ...upper },
+  panelEmptyTitleSmall: { fontFamily: fonts.display, fontSize: 30, lineHeight: 28.5, ...upper },
+  /** Window title of the panel («Tu sesión venció»), 32. */
+  panelDialogTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 30.4, ...upper },
+  /** Panel student screen headline (W-1a), 44. */
+  panelStudentTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 42, ...upper },
+  /** Exercise name in the panel's workout detail (design/W3), 18. */
+  panelExercise: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 22, ...upper },
   /** Panel login form title, 40. */
   panelTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 38, ...upper },
   /** Panel brand paragraph, 19. */
@@ -187,6 +196,22 @@ export const type = {
   panelCount: { fontFamily: fonts.displayMedium, fontSize: 15, lineHeight: 18, ...tnum },
   /** Name of the coach in the sidebar, 14 Bold. */
   panelUser: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
+  /** Page title of the panel (design/W2), 44. */
+  panelPageTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 42, ...upper },
+  /** Column headers and stat labels of the panel tables, 11 Bold, 0.12 em. */
+  panelColumn: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 1.32,
+    ...upper,
+  },
+  /** Filter chips of the panel, 14 Bold. */
+  panelChip: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 18 },
+  /** Cells of the panel tables, 14. */
+  panelCell: { fontFamily: fonts.bodyRegular, fontSize: 14, lineHeight: 18 },
+  /** Name in a table row, 15 SemiBold. */
+  panelName: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20 },
   /** Keyboard key hint («Enter»), 13 Bold. */
   panelKey: { fontFamily: fonts.displayBold, fontSize: 13, lineHeight: 16 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
