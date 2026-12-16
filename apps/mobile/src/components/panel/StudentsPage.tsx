@@ -27,6 +27,7 @@ import { Icon } from '../icons';
 import { LoadingState } from '../LoadingState';
 import { Text } from '../Text';
 
+import { AssignDialog } from './AssignDialog';
 import { InviteDialog } from './InviteDialog';
 import { StudentTable } from './StudentTable';
 import { WeekStats } from './WeekStats';
@@ -50,6 +51,7 @@ export function StudentsPage() {
   const setProgram = (p: string | null) => (setProgramState(p), setActive(-1));
   const setSearch = (q: string) => (setSearchState(q), setActive(-1));
   const [inviting, setInviting] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const students = links.view?.data.students ?? null;
@@ -79,7 +81,7 @@ export function StudentsPage() {
         searchRef.current?.blur();
       },
     },
-    !inviting,
+    !inviting && !assigning,
   );
 
   if (!students) {
@@ -118,7 +120,7 @@ export function StudentsPage() {
               icon="routines"
               title="Asignar programa"
               fullWidth={false}
-              onPress={() => router.push('/programas')}
+              onPress={() => setAssigning(true)}
             />
             <Button
               size="sm"
@@ -244,6 +246,7 @@ export function StudentsPage() {
           </Text>
         </>
       )}
+      {assigning ? <AssignDialog onClose={() => setAssigning(false)} /> : null}
       {inviting ? <InviteDialog onClose={() => setInviting(false)} /> : null}
     </View>
   );
