@@ -12,7 +12,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import StudentPanelRoute from '../app/alumnos/[studentId]';
 
 import { fail, fakeClient, ok, renderCoach, student } from './coachHarness';
-import { router, routeParams } from './routerMock';
+import { routeParams } from './routerMock';
 
 jest.mock(
   'expo-router',
