@@ -1,5 +1,28 @@
 # Progreso
 
+## V3 · etapa 3: panel web para profes, listo (2026-12-16)
+
+Panel completo en `main`: login con código, Mis alumnos, ficha del alumno, armador con teclado, asignar con ajuste por alumno,
+sin conexión / sesión vencida / vacíos y la pantalla del alumno con QR. Camino W6 probado de punta a punta en Chromium
+(`docs/verificacion/panel-final/`).
+
+**Pasos para el dueño:**
+
+1. Desplegar en pruebas: Actions → Deploy panel → `test`; en Cloudflare, dominio personalizado `app-test.kalk.com.ar` en el
+   Worker `kalk-panel-test`; volver a desplegar el API de pruebas.
+2. Entrar a `app-test.kalk.com.ar` en la compu con la cuenta de profe de prueba (llega un código al mail).
+3. Programas → «Programa nuevo»: armar una rutina de 4 días solo con el teclado (Tab y Enter en las celdas, ⌘C / ⌘V para
+   copiar entre días, ⌘Z para deshacer).
+4. «Asignar a alumnos» → elegir la cuenta de alumno de prueba → ajustar un peso → «Asignar».
+5. En el teléfono, con Expo Go y la cuenta de alumno: la rutina aparece; entrenar un día.
+6. En la compu: Alumnos → abrir al alumno → ver el entreno y comentarlo (Ctrl / ⌘ + Enter). El comentario llega al teléfono.
+7. Probar lo mismo en Safari y Firefox (acá solo hay Chromium) y la lista «Mirar en el navegador del dueño» de
+   `docs/verificacion/panel-final/README.md`.
+8. Si todo anda: los mismos pasos del 1 con `production`, `kalk-panel` y `app.kalk.com.ar`, más volver a desplegar el API de
+   producción.
+
+Consumo de toda la etapa: 2 subagentes (sonnet), reusados en los 7 PR (#147–#153 y este); 0 con opus.
+
 ## V3 · etapa 3, PR4 (`feat/panel-asignar`): Asignar con ajuste por alumno (2026-12-16)
 
 `AssignDialog` (programa → alumnos con buscador → tabla de ajuste → «Asignar a N alumnos»), abierta desde /alumnos y desde «Cambiar programa» de la ficha; el armador la abre pasándole `routineId` (export en `components/panel/AssignDialog.tsx`). Lógica pura en `lib/panel/assign.ts` (con tests). Verificación en `docs/verificacion/panel-asignar/` (el diseño es solo texto en S13: sin tablero). Decisiones en DECISIONS (2026-12-16).
