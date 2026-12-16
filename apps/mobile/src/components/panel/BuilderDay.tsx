@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 48,
     right: 10,
-    width: 290,
+    left: 10,
     padding: 6,
     zIndex: 30,
     borderRadius: radii.lg,

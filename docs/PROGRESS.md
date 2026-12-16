@@ -1159,3 +1159,10 @@ Resumen y el formato de duración.
 | [#19](https://github.com/putallazNicolas/GymAppAI/pull/19) | R2 Hoy, Entrenando, Resumen          | ✅     |
 | [#20](https://github.com/putallazNicolas/GymAppAI/pull/20) | R4 Progreso y Perfil                 | ✅     |
 | (este)                                                     | Cierre del rediseño                  | ✅     |
+
+## Panel · armador web (`feat/panel-armador`, 2026-12-16)
+
+- `app/programas/index.tsx` (lista: buscar con `/`, «Programa nuevo», ⋯ Abrir / Duplicar / Archivar) y `app/programas/[routineId].tsx` (W4: días en columnas, celdas con Tab/Enter, copiar/pegar entre días, duplicar día y rutina, deshacer con ⌘Z o el cartel, panel lateral). Lógica en `lib/panel/` (`builder.ts` ampliado, `keys.ts`, `useBuilder.ts`, `programList.ts`); piezas en `components/panel/Builder*.tsx` y `ExercisePickerDialog.tsx`. El teléfono no cambia: fuera del panel las dos rutas redirigen a `/rutinas`.
+- Verificación: `docs/verificacion/panel-armador/` (1440 y 1024). Mirar en el navegador real: Tab y Enter en las celdas (probado con Playwright a velocidad humana).
+- Falta (PR siguiente): asignar a alumnos desde el armador y la lista.
+- Consumo: 0 subagentes.

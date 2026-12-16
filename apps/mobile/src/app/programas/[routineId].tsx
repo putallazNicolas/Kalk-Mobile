@@ -260,10 +260,12 @@ function Builder({ routineId, isNew }: { routineId: ID; isNew: boolean }) {
       else addRefs.current.delete(id);
     },
     onFocusCell: (cell) => {
+      setMenuDayId(null);
       setActive(cell);
       setActiveDayId(cell.dayId);
     },
     onSelectRow: (dayId, plannedId) => {
+      setMenuDayId(null);
       setSelected({ dayId, plannedId });
       setActiveDayId(dayId);
     },
@@ -456,7 +458,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
-  area: { flex: 1, minHeight: 0, flexDirection: 'row', gap: GAP },
+  // Above the click-away layer, so the day menu (inside the grid) can be clicked.
+  area: { flex: 1, minHeight: 0, flexDirection: 'row', gap: GAP, zIndex: 20 },
   vertical: { flex: 1, minWidth: 0 },
   columns: { flexDirection: 'row', gap: GAP, alignItems: 'stretch' },
   addDay: {
