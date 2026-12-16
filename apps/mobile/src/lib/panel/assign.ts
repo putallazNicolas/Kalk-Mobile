@@ -176,8 +176,14 @@ export function moveAssignCell(
   else if (move === 'up') r -= 1;
   else {
     c += move === 'next' ? 1 : -1;
-    if (c >= width) ((c = 0), (r += 1));
-    if (c < 0) ((c = width - 1), (r -= 1));
+    if (c >= width) {
+      c = 0;
+      r += 1;
+    }
+    if (c < 0) {
+      c = width - 1;
+      r -= 1;
+    }
   }
   const target = rows[r];
   const studentId = studentIds[Math.floor(c / COLUMNS.length)];
