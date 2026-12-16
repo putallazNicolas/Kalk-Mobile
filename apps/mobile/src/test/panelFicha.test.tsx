@@ -354,7 +354,9 @@ describe('Panel · ficha del alumno (W3)', () => {
     expect(client.deleteAssignment).not.toHaveBeenCalled();
     expect(client.cutLink).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Cambiar programa'));
-    expect(router.navigate).toHaveBeenCalledWith('/programas');
+    // Opens the assign window with this student already picked (it writes nothing by itself).
+    expect(await screen.findByText('Asignar programa')).toBeTruthy();
+    expect(client.assign).not.toHaveBeenCalled();
   });
 
   it('offline with nothing remembered says it clearly', async () => {
